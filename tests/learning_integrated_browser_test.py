@@ -50,8 +50,10 @@ def main():
             expect(page.locator('.lab-chat-assistant').last).to_contain_text('Do you play at the park?')
             page.evaluate('fx.finishAudio()');page.locator('#lab-coach-message').fill('Yes, at the park.');page.locator('[data-lab-form="coach"] button[type="submit"]').click()
             expect(page.locator('.lab-chat-assistant')).to_have_count(3);expect(page.locator('.lab-chat-user')).to_have_count(3)
-            assert page.locator('.lab-chat-user').last.evaluate('e=>getComputedStyle(e).alignSelf')=='flex-end'
-            assert page.locator('.lab-chat-assistant').last.evaluate('e=>getComputedStyle(e).alignSelf')=='flex-start'
+            # Assert the rendered side, not the computed keyword: newer Chromium serializes align-self:flex-end differently.
+            side="e=>{const b=e.getBoundingClientRect(),c=e.parentElement.getBoundingClientRect();return [Math.round(b.left-c.left),Math.round(c.right-b.right)]}"
+            left,right=page.locator('.lab-chat-user').last.evaluate(side);assert right<left,(left,right)
+            left,right=page.locator('.lab-chat-assistant').last.evaluate(side);assert left<right,(left,right)
             assert page.locator('#lab-coach-message').input_value()==''
             page.screenshot(path=str(out/f'integrated-chat-{width}.png'),full_page=True)
             page.evaluate('fx.finishAudio()');action('back').click();page.locator('[data-lesson-id="english-phonics"]').click()

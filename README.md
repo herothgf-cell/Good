@@ -1,3 +1,7 @@
+## 통합 1차-A: MazeMath 웹판 포함 (적용 준비된 변경)
+
+`games/mazemath/`에 모모의 공방 모험 15.2(모바일 웹판)를 히스토리와 함께 가져왔습니다. `npm run build`가 게임을 `dist/game/`에 함께 만들고, 배포 후 주소는 `…/Good/game/`입니다. 칭찬 앱 화면·별·쿠폰과는 아직 연결하지 않았습니다. [설계](docs/superpowers/specs/2026-12-01-mazemath-import-design.md) · [검증 기록](docs/verification/MAZEMATH_IMPORT.md). 게임 검사: `npm run test:game`, `npm run test:game:browser`.
+
 ## v0.11 통합 대화와 편지 관리
 
 AI 글·음성을 같은 말풍선 대화로 표시하고, 행동 삭제/순서 수정·새 편지/보관함 분리·칭찬일자 선택을 추가했습니다. [사용 안내](docs/technical/CHAT_LETTERS_V11.md)와 [검증 범위](docs/verification/CHAT_LETTERS_V11_REVIEW.md)를 참고하세요. 학습은 보호자 테스트 전용입니다.

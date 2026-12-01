@@ -9,6 +9,9 @@ console.log(`Building ${mode} mode.`);
 rmSync('dist',{recursive:true,force:true});
 execFileSync(process.platform==='win32'?'tsc.cmd':'tsc',['-p','tsconfig.json'],{stdio:'inherit',shell:process.platform==='win32'});
 cpSync('public','dist',{recursive:true});
+// MazeMath mobile web: build the tested release and publish it under /game/ (separate page, no shared runtime).
+execFileSync(process.execPath,['games/mazemath/quiz/build.cjs'],{stdio:'inherit'});
+cpSync('games/mazemath/_site','dist/game',{recursive:true});
 const styles=['src/styles.css','src/experience.css','src/learning.css','src/learning-lab.css','src/learning-realtime.css','src/learning-mobile.css'].map(file=>readFileSync(file,'utf8')).join('\n');
 writeFileSync('dist/styles.css',styles);
 writeFileSync('dist/config.js',`window.PRAISE_CONFIG = ${JSON.stringify(config)};\n`);

@@ -43,6 +43,29 @@ jobs:
             preview.html
             artifacts/
           retention-days: 7
+  game:
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: MazeMath legacy rules, exact 15.2 build, quiz rules and chapter routes
+        run: npm run test:game
+      - name: Install isolated browser test tools
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.63.0
+          npx playwright install --with-deps chromium webkit
+      - name: Continuous golem and visual reasoning HTTP tests in Chromium and WebKit
+        run: npm run test:game:browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mazemath-browser-screenshots
+          path: games/mazemath/TestResults/quiz
+          if-no-files-found: ignore
+          retention-days: 7
   database:
     timeout-minutes: 10
     runs-on: ubuntu-latest
