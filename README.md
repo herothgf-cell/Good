@@ -1,3 +1,7 @@
+## 통합 1차-B: 게임 진행 서버 저장 (적용 준비된 변경)
+
+`/game/`이 입구가 되어 아이 기기의 게임 진행을 Supabase에 저장하고 다른 기기에서 이어 합니다. 게임 소스는 그대로이며, 서버가 없거나 로그인하지 않아도 게임은 지금처럼 동작합니다. **DB 마이그레이션 1개를 적용해야 켜집니다.** [사용·적용 안내](docs/technical/GAME_CLOUD_SAVE.md) · [검증 기록](docs/verification/GAME_CLOUD_SAVE.md).
+
 ## 통합 1차-A: MazeMath 웹판 포함 (적용 준비된 변경)
 
 `games/mazemath/`에 모모의 공방 모험 15.2(모바일 웹판)를 히스토리와 함께 가져왔습니다. `npm run build`가 게임을 `dist/game/`에 함께 만들고, 배포 후 주소는 `…/Good/game/`입니다. 칭찬 앱 화면·별·쿠폰과는 아직 연결하지 않았습니다. [설계](docs/superpowers/specs/2026-12-01-mazemath-import-design.md) · [검증 기록](docs/verification/MAZEMATH_IMPORT.md). 게임 검사: `npm run test:game`, `npm run test:game:browser`.

@@ -1,3 +1,11 @@
+# 통합 1차-B — 게임 로그인 공유·진행 서버 저장 (2026-12-01)
+
+- `/game/` 입구가 칭찬 앱의 아이 세션으로 게임 저장을 서버와 맞춘 뒤 `/game/play.html`로 넘김. 플레이 중 변경분 업로드.
+- 새 테이블 `game_saves`와 함수 2개(마이그레이션 `20261201090000_game_saves.sql`). 가족 상태 JSON·Edge Function 변경 없음. **운영 DB 적용은 아직 하지 않음.**
+- 보호자 세션은 동기화하지 않음. 모든 실패는 기기 저장만으로 게임 진행(fail-open).
+- 칭찬 앱 메뉴의 게임 항목과 공개 설정은 1차-C에서 별 규칙과 함께.
+- [안내](technical/GAME_CLOUD_SAVE.md) / [검증과 미확인 항목](verification/GAME_CLOUD_SAVE.md).
+
 # 통합 1차-A — MazeMath 웹판 가져오기 (2026-12-01)
 
 - Good·MazeMath 통합의 첫 단계. `games/mazemath/`에 웹판 15.2를 가져오고 한 번의 빌드·검사로 `/game/`에 게시하도록 연결.

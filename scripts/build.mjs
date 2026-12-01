@@ -11,7 +11,14 @@ execFileSync(process.platform==='win32'?'tsc.cmd':'tsc',['-p','tsconfig.json'],{
 cpSync('public','dist',{recursive:true});
 // MazeMath mobile web: build the tested release and publish it under /game/ (separate page, no shared runtime).
 execFileSync(process.execPath,['games/mazemath/quiz/build.cjs'],{stdio:'inherit'});
-cpSync('games/mazemath/_site','dist/game',{recursive:true});
+// /game/play.html is the tested release plus one line that loads the cloud-save watcher; /game/ is a fail-open
+// launcher that reconciles the save first. The game sources and games/mazemath/_site stay untouched.
+const gameHtml=readFileSync('games/mazemath/_site/index.html','utf8');
+const gameSync='<script src="../config.js"></script><script type="module">import {watch} from "../src/game-sync.js";watch(window);</script>\n';
+if(gameHtml.split('</body>').length!==2)throw new Error('Unrecognized game page; review before injecting the sync line.');
+mkdirSync('dist/game',{recursive:true});
+writeFileSync('dist/game/play.html',gameHtml.replace('</body>',gameSync+'</body>'));
+writeFileSync('dist/game/index.html',`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#1d2433"><title>모모의 공방 모험</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1d2433;color:#f4f1e8;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;text-align:center}a{color:#f2b84b}</style></head><body><main><p>모험을 불러오는 중이에요…</p><p><a href="play.html">바로 시작하기</a></p></main><script>setTimeout(function(){location.replace('play.html'+location.search+location.hash);},7000);</script><script src="../config.js"></script><script type="module">import {launch} from "../src/game-sync.js";launch(window);</script></body></html>\n`);
 const styles=['src/styles.css','src/experience.css','src/learning.css','src/learning-lab.css','src/learning-realtime.css','src/learning-mobile.css'].map(file=>readFileSync(file,'utf8')).join('\n');
 writeFileSync('dist/styles.css',styles);
 writeFileSync('dist/config.js',`window.PRAISE_CONFIG = ${JSON.stringify(config)};\n`);

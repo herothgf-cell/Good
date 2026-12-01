@@ -90,6 +90,26 @@ child_code=invite('child')
 call('family_join',[child_code,'아이'],role='authenticated',user=users['child'],anonymous=True)
 call('family_issue_invite',[family,'admin'],role='authenticated',user=users['child'],anonymous=True,fail='권한')
 passed('anonymous child invitation allowed, admin elevation denied')
+assert call('game_save_get',['mazemath'],role='authenticated',user=users['child'],anonymous=True)==''
+save=json.dumps({'v':3,'seed':7,'xp':5})
+assert json.loads(call('game_save_put',['mazemath',0,save],role='authenticated',user=users['child'],anonymous=True))=={'revision':1}
+got=json.loads(call('game_save_get',['mazemath'],role='authenticated',user=users['child'],anonymous=True))
+assert got['save']=={'v':3,'seed':7,'xp':5} and got['revision']==1
+assert json.loads(call('game_save_put',['mazemath',0,save],role='authenticated',user=users['child'],anonymous=True))=={'conflict':True,'revision':1}
+assert json.loads(call('game_save_put',['mazemath',1,json.dumps({'v':3,'seed':7,'xp':9})],role='authenticated',user=users['child'],anonymous=True))=={'revision':2}
+assert json.loads(call('game_save_get',['mazemath'],role='authenticated',user=users['dad']))['save']['xp']==9
+passed('game save: child create, stale write conflict, CAS update and guardian read')
+call('game_save_put',['mazemath',2,save],role='authenticated',user=users['dad'],fail='아이 기기')
+call('game_save_put',['mazemath',2,save],role='authenticated',user=users['outsider'],fail='아이 기기')
+call('game_save_get',['mazemath'],role='authenticated',user=users['outsider'],fail='가족 구성원')
+call('game_save_get',['mazemath'],role='anon',fail='permission denied')
+call('game_save_put',['other',2,save],role='authenticated',user=users['child'],anonymous=True,fail='저장할 수 없는')
+call('game_save_put',['mazemath',2,'[1]'],role='authenticated',user=users['child'],anonymous=True,fail='저장할 수 없는')
+call('game_save_put',['mazemath',2,json.dumps({'pad':'x'*300001})],role='authenticated',user=users['child'],anonymous=True,fail='저장할 수 없는')
+sql('select * from game_saves;',role='authenticated',user=users['child'],anonymous=True,fail='permission denied')
+sql("update game_saves set revision=99;",role='authenticated',user=users['dad'],fail='permission denied')
+assert json.loads(call('game_save_get',['mazemath'],role='authenticated',user=users['child'],anonymous=True))['revision']==2
+passed('game save: guardian and outsider writes, unknown game, non-object, oversize and raw table access denied')
 revoked=invite('giver')
 call('family_revoke_invites',[family],role='authenticated',user=users['dad'])
 call('family_join',[revoked,'다른 사람'],role='authenticated',user=users['extra'],fail='사용할 수 없는')
