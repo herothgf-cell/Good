@@ -1,3 +1,7 @@
+## 통합 1차-C: 게임·학습으로 별 모으기 (적용 준비된 변경)
+
+게임의 새 장 클리어와 학습 완료가 보호자 설정에 따라 바로 또는 확인 후 별이 됩니다. **처음 값은 모두 미지급**이며 새로 깨는 장부터 셉니다. **Edge Function `family-action` 재배포가 필요합니다**(DB 변경 없음). [사용·적용 안내](docs/technical/UNIFIED_STARS.md) · [설계](docs/superpowers/specs/2026-12-01-unified-stars-design.md) · [검증 기록](docs/verification/UNIFIED_STARS.md).
+
 ## 통합 1차-B: 게임 진행 서버 저장 (적용 준비된 변경)
 
 `/game/`이 입구가 되어 아이 기기의 게임 진행을 Supabase에 저장하고 다른 기기에서 이어 합니다. 게임 소스는 그대로이며, 서버가 없거나 로그인하지 않아도 게임은 지금처럼 동작합니다. **DB 마이그레이션 1개를 적용해야 켜집니다.** [사용·적용 안내](docs/technical/GAME_CLOUD_SAVE.md) · [검증 기록](docs/verification/GAME_CLOUD_SAVE.md).

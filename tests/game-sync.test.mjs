@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {decide,fingerprint,progress,GameCloud,SAVE_KEY,MARK_KEY,BACKUP_KEY} from '../dist/src/game-sync.js';
+import {decide,fingerprint,progress,completed,noticeText,GameCloud,SAVE_KEY,MARK_KEY,BACKUP_KEY,STARS_KEY} from '../dist/src/game-sync.js';
 
 const FAMILY='a0000000-0000-4000-8000-000000000001';
 const save=(done,xp,flags=0)=>JSON.stringify({v:3,seed:1,chapter:'c1',xp,completedChapters:Array.from({length:done},(_,i)=>'c'+i),states:{c1:{flags:Array(flags).fill('f')}}});
@@ -84,4 +84,91 @@ test('play-time upload happens only after a reconciled launch, only on change, a
   assert.equal(auth.server.row.revision,3,'stale device did not overwrite');
   const puts=auth.server.puts;assert.equal(await cloud.pushIfChanged(),'conflict');assert.equal(auth.server.puts,puts,'no further uploads until the next launch');
   device.setItem(SAVE_KEY,'broken');assert.equal(await new GameCloud(fakeAuth(),device).pushIfChanged(),'skipped');
+});
+
+// ---- Phase 1-C: chapter-clear events ----
+const chapters=(...n)=>JSON.stringify({v:3,seed:1,xp:0,completedChapters:n.map(i=>`chapter-${String(i).padStart(2,'0')}`),states:{}});
+function starServer({role='child',answer=()=>({status:'paid',stars:2})}={}){
+  const sent=[];let down=false;
+  return {sent,set down(v){down=v;},async validSession(){return {user:{id:'u1'}};},
+    async api(path,body){
+      if(path.includes('family_members'))return role?[{family_id:FAMILY,role}]:[];
+      if(path==='/functions/v1/family-action'){if(down)throw new Error('network');sent.push(body);return {state:{},revision:1,result:{message:'',earn:answer(body.action.chapterId)}};}
+      throw new Error('unexpected '+path);
+    }};
+}
+let n=0;const ids=()=>`00000000-0000-4000-8000-${String(++n).padStart(12,'0')}`;
+
+test('completed lists only real chapter ids from a readable save',()=>{
+  assert.deepEqual(completed(chapters(1,3)),['chapter-01','chapter-03']);
+  assert.deepEqual(completed(JSON.stringify({completedChapters:['chapter-01','chapter-01','x',5,null]})),['chapter-01']);
+  assert.deepEqual(completed('broken'),[]);assert.deepEqual(completed(null),[]);
+});
+
+test('first run on a device marks earlier chapters as seen without sending them; later clears are sent once',async()=>{
+  const server=starServer();const device=memory({[SAVE_KEY]:chapters(1,2,3)});let time=0;
+  const cloud=new GameCloud(server,device,ids,()=>time);
+  assert.deepEqual(await cloud.reportChapters(completed(device.getItem(SAVE_KEY))),[]);
+  assert.equal(server.sent.length,0,'chapters finished before the star link never earn stars');
+  assert.deepEqual(JSON.parse(device.getItem(STARS_KEY)),{familyId:FAMILY,seen:['chapter-01','chapter-02','chapter-03']});
+  device.setItem(SAVE_KEY,chapters(1,2,3,4));
+  assert.deepEqual(await cloud.reportChapters([]),[{status:'paid',stars:2}]);
+  assert.equal(server.sent.length,1);
+  assert.deepEqual(server.sent[0].action,{type:'game/chapter-clear',chapterId:'chapter-04'},'the event carries no star count');
+  assert.equal(server.sent[0].familyId,FAMILY);assert.match(server.sent[0].requestId,/^[0-9a-f-]{36}$/);
+  assert.deepEqual(await cloud.reportChapters([]),[]);assert.equal(server.sent.length,1);
+  // A new page load (new GameCloud) on the same device does not resend either.
+  assert.deepEqual(await new GameCloud(server,device,ids,()=>time).reportChapters(completed(device.getItem(SAVE_KEY))),[]);
+  assert.equal(server.sent.length,1);
+});
+
+test('a chapter cleared right after the page opened is still new, even on a first run',async()=>{
+  const server=starServer();const device=memory({[SAVE_KEY]:chapters(1)});
+  const baseline=completed(device.getItem(SAVE_KEY));
+  device.setItem(SAVE_KEY,chapters(1,2)); // cleared before the first report could run
+  assert.deepEqual(await new GameCloud(server,device,ids).reportChapters(baseline),[{status:'paid',stars:2}]);
+  assert.deepEqual(server.sent.map(s=>s.action.chapterId),['chapter-02']);
+});
+
+test('only paid and pending answers become notices; "none" stays silent',async()=>{
+  const server=starServer({answer:id=>id==='chapter-02'?{status:'pending',stars:2}:id==='chapter-03'?{status:'none',stars:0}:{status:'paid',stars:1}});
+  const device=memory({[SAVE_KEY]:chapters()});const cloud=new GameCloud(server,device,ids);
+  await cloud.reportChapters([]);device.setItem(SAVE_KEY,chapters(1,2,3));
+  const notices=await cloud.reportChapters([]);
+  assert.deepEqual(notices,[{status:'paid',stars:1},{status:'pending',stars:2}]);
+  assert.equal(noticeText(notices[0]),'⭐ 별 1개를 받았어요!');assert.ok(noticeText(notices[1]).includes('보호자'));
+  assert.equal(JSON.parse(device.getItem(STARS_KEY)).seen.length,3);
+});
+
+test('a failed send is kept for later, retried after a pause, and given up after three failures per page',async()=>{
+  const server=starServer();const device=memory({[SAVE_KEY]:chapters()});let time=0;
+  const cloud=new GameCloud(server,device,ids,()=>time);
+  await cloud.reportChapters([]);device.setItem(SAVE_KEY,chapters(1,2));
+  server.down=true;
+  assert.deepEqual(await cloud.reportChapters([]),[]);
+  assert.deepEqual(JSON.parse(device.getItem(STARS_KEY)).seen,[],'nothing is marked as sent');
+  server.down=false;
+  assert.deepEqual(await cloud.reportChapters([]),[],'paused for a minute after a failure');assert.equal(server.sent.length,0);
+  time=60001;
+  assert.equal((await cloud.reportChapters([])).length,2);assert.equal(server.sent.length,2);
+  // Edge function not redeployed yet: every send is refused. The game must not keep hammering.
+  const refused=starServer();refused.down=true;const d2=memory({[SAVE_KEY]:chapters(),[STARS_KEY]:JSON.stringify({familyId:FAMILY,seen:[]})});
+  const c2=new GameCloud(refused,d2,ids,()=>time);d2.setItem(SAVE_KEY,chapters(1));
+  for(let i=0;i<3;i++){await c2.reportChapters([]);time+=60001;}
+  refused.down=false;assert.deepEqual(await c2.reportChapters([]),[]);assert.equal(refused.sent.length,0);
+  assert.equal((await new GameCloud(refused,d2,ids,()=>time).reportChapters(['chapter-01'])).length,1,'the next launch tries again and the earlier baseline is not re-applied');
+});
+
+test('guardians and unlinked devices send no game events',async()=>{
+  for(const role of ['admin','giver',null]){
+    const server=starServer({role});const device=memory({[SAVE_KEY]:chapters(1)});
+    assert.deepEqual(await new GameCloud(server,device,ids).reportChapters([]),[]);
+    assert.equal(server.sent.length,0);assert.equal(device.getItem(STARS_KEY),null);
+  }
+});
+
+test('a star record from another family is not trusted',async()=>{
+  const server=starServer();const device=memory({[SAVE_KEY]:chapters(1,2),[STARS_KEY]:JSON.stringify({familyId:'other',seen:[]})});
+  assert.deepEqual(await new GameCloud(server,device,ids).reportChapters(['chapter-01','chapter-02']),[]);
+  assert.equal(server.sent.length,0);assert.equal(JSON.parse(device.getItem(STARS_KEY)).familyId,FAMILY);
 });
