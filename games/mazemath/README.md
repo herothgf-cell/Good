@@ -19,14 +19,14 @@
 
 `index.html`은 이전 15.1의 완전한 기준 소스다. 인접한 예전 분리형 JS는 10.1 회귀 검사용으로만 남아 있다. 새 기능은 `quiz/`의 모듈로 관리한다.
 
-`node Web/Instant/quiz/build.cjs`가 기준 소스의 정확한 함수 경계와 삽입 위치를 검증해 `_site/index.html`을 만든다. 소스 구조가 달라지면 무조건 진행하지 않고 실패한다. GitHub Pages는 **검사를 통과한 `_site`만** 배포한다. `index.html`을 직접 열면 기준 버전이며, 15.2를 로컬에서 확인하려면 생성된 `_site`를 HTTP로 제공한다.
+`node games/mazemath/quiz/build.cjs`가 기준 소스의 정확한 함수 경계와 삽입 위치를 검증해 `_site/index.html`을 만든다. 소스 구조가 달라지면 무조건 진행하지 않고 실패한다. GitHub Pages는 **검사를 통과한 `_site`만** 배포한다. `index.html`을 직접 열면 기준 버전이며, 15.2를 로컬에서 확인하려면 생성된 `_site`를 HTTP로 제공한다.
 
 검사:
 
 ```sh
-node Web/Instant/quiz/build.cjs
-node --test Web/Instant/quiz/*.test.cjs
-node Web/Instant/quiz/browser.cjs
+node games/mazemath/quiz/build.cjs
+node --test games/mazemath/quiz/*.test.cjs
+node games/mazemath/quiz/browser.cjs
 ```
 
 Node 검사는 생성된 런타임의 카드/기호 정답, 유일해, 난이도, 반복 억제, 저장 호환, 15장 경로와 기계 진행을 확인한다. 브라우저 검사는 실제 HTTP로 생성 페이지를 로딩하고 Chromium/WebKit에서 15장 각각의 골렘 연속 문제, 필드 사고력 문제, 오답, 쉬기/타이머 취소, 저장/새로고침, 모바일 화면을 확인한다. 골렘 구간은 준비된 유효한 저장 fixture로 진입하며, 전체 필드 도보 완주와 동일한 검사는 아니다.

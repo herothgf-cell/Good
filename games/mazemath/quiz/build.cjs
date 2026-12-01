@@ -1,10 +1,10 @@
 /* Reproducible source adapter: keep the deployed 15.1 source, apply reviewed quiz modules,
    and test the exact generated page rather than the stale 10.1 modular copy. */
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const root=path.resolve(__dirname,'../../..');
+const root=path.resolve(__dirname,'..');
 function once(text,find,replacement){const parts=text.split(find);if(parts.length!==2)throw Error('Source anchor must match once: '+find.slice(0,100));return parts[0]+replacement+parts[1];}
 function replaceFunction(text,name,next,code){const start=text.indexOf('function '+name+'('),end=text.indexOf('function '+next+'(',start);if(start<0||end<0)throw Error('Function boundary missing: '+name);return text.slice(0,start)+code+'\n'+text.slice(end);}
-function build(input=path.join(root,'Web/Instant/index.html'),output=path.join(root,'_site')){
+function build(input=path.join(root,'index.html'),output=path.join(root,'_site')){
  let html=fs.readFileSync(input,'utf8'),scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]);if(scripts.length!==9||!scripts[0].includes('Original chapter content')||!scripts[3].includes('Campaign rules'))throw Error('Unrecognized baseline bundle; review before building.');
  const read=f=>fs.readFileSync(path.join(__dirname,f),'utf8');
  scripts[0]=once(scripts[0],'function freeze(o){','globalThis.MMQuiz.expand(chapters);\nfunction freeze(o){');

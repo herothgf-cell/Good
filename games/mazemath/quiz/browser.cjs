@@ -1,7 +1,7 @@
 /* Tests the exact _site release. MM_INLINE explicitly labels local-only storage stubs. */
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),vm=require('node:vm'),a=require('node:assert/strict');
 const PW=require(process.env.PLAYWRIGHT_NODE_PATH||'playwright'),{build}=require('./build.cjs');
-const root=path.resolve(__dirname,'../../..'),release=build(),ctx={console};ctx.globalThis=ctx;vm.createContext(ctx);for(const code of release.scripts){if(code.includes('Mobile UI for'))break;vm.runInContext(code,ctx);}const C=ctx.MM,D=ctx.MMChapters,P=ctx.MMPuzzles,Q=ctx.MMQuiz;
+const root=path.resolve(__dirname,'..'),release=build(),ctx={console};ctx.globalThis=ctx;vm.createContext(ctx);for(const code of release.scripts){if(code.includes('Mobile UI for'))break;vm.runInContext(code,ctx);}const C=ctx.MM,D=ctx.MMChapters,P=ctx.MMPuzzles,Q=ctx.MMQuiz;
 const output=path.join(root,'TestResults/quiz');fs.mkdirSync(output,{recursive:true});
 const server=http.createServer((req,res)=>{res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(release.html);});
 const KEY='mazemath.instant.v1',inline=process.env.MM_INLINE==='1';

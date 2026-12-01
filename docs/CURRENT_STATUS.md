@@ -1,3 +1,12 @@
+# 통합 1차-A — MazeMath 웹판 가져오기 (2026-12-01)
+
+- Good·MazeMath 통합의 첫 단계. `games/mazemath/`에 웹판 15.2를 가져오고 한 번의 빌드·검사로 `/game/`에 게시하도록 연결.
+- 게임 동작·저장(`mazemath.instant.v1`)·칭찬 앱 동작 변경 없음. 로그인 공유·클라우드 저장(1차-B), 별 연결(1차-C)은 다음 단계.
+- CI `game` 작업 추가: 게임 검사가 실패하면 Pages 배포도 진행되지 않음.
+- [설계](superpowers/specs/2026-12-01-mazemath-import-design.md) / [검증과 미확인 항목](verification/MAZEMATH_IMPORT.md). 실제 배포 여부는 Actions 참조.
+
+## 이전 기록
+
 # v0.9.0 보호자 실시간 음성 회화 (2026-11-02)
 
 - 기존 학습 테스트의 영어 회화에 **AI와 음성으로 대화하기** 추가. 아이 미공개, 별/쿠폰 자동 지급 없음.
