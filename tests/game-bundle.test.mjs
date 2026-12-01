@@ -30,3 +30,10 @@ test('the game stays out of the praise shell, worker cache and standalone previe
   assert.ok(!readFileSync('preview.html','utf8').includes("VERSION='15.2'"),'standalone preview does not embed the game runtime');
   assert.ok(!readFileSync('games/mazemath/_site/index.html','utf8').includes('supabase'),'game runtime itself has no backend access');
 });
+
+test('the guardian test copy /game/test.html isolates its save and never loads the sync or star module',()=>{
+  const page=readFileSync('dist/game/test.html','utf8');
+  assert.ok(page.indexOf('mazemath.guardian-test.')<page.indexOf('</head>'),'storage sandbox runs before the game');
+  assert.ok(!page.includes('game-sync')&&!page.includes('config.js'),'no cloud sync or star reports');
+  assert.ok(page.includes('보호자 테스트 모드'));
+});
