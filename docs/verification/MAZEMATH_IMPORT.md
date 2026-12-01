@@ -26,3 +26,7 @@
 - 실제 `https://herothgf-cell.github.io/Good/game/` 접속, 기존 기기의 저장 이어하기, iPad/휴대폰 플레이: 병합·배포 후 확인 필요.
 - Vercel 배포에서는 `vercel.json`의 CSP(`script-src 'self'`) 때문에 인라인 스크립트인 게임이 실행되지 않는다. 운영 배포는 Pages이므로 변경하지 않았다.
 - 옛 `…/MazeMath/` 주소 안내 전환은 하지 않았다(계획 6번, 보호자 확인 후).
+
+## CI에서 발견한 기존 검사 문제 (이 변경과 무관)
+
+첫 CI 실행에서 `tests/learning_integrated_browser_test.py`가 실패했다. `main`(40d622a)을 그대로 받아 최신 Chromium으로 실행해도 같은 줄에서 실패하므로 가져오기 때문이 아니다. 원인은 새 Chromium이 `align-self:flex-end`의 계산값을 `flex-end`가 아닌 다른 문자열(`flow-end`)로 돌려주는 것이다. CSS와 화면은 그대로다. 검사를 문자열 비교에서 **실제 말풍선 위치(사용자 오른쪽, AI 왼쪽) 비교**로 바꿨고, 검사를 건너뛰거나 끄지 않았다. 수정 후 Good 브라우저 시나리오 9개 파일을 이 환경의 Chromium으로 모두 실행해 통과했다.
