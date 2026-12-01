@@ -6,6 +6,9 @@ export const GAME='mazemath';
 export const SAVE_KEY='mazemath.instant.v1';
 export const MARK_KEY='mazemath.cloud.v1';
 export const BACKUP_KEY='mazemath.instant.cloud-backup';
+/** Phase 1-C: chapters this device has already reported (or that were finished before stars existed). */
+export const STARS_KEY='mazemath.stars.v1';
+export interface EarnNotice {status:'paid'|'pending';stars:number}
 export interface Mark {familyId:string;revision:number;hash:string}
 export interface Remote {save:unknown;revision:number}
 export type Decision={type:'none'}|{type:'push';expected:number;backupRemote:boolean}|{type:'pull';backupLocal:boolean};
@@ -29,6 +32,14 @@ export function progress(text:string|null):[number,number,number]|null {
   let flags=0;if(raw.states&&typeof raw.states==='object')for(const st of Object.values(raw.states as Record<string,any>))if(Array.isArray(st?.flags))flags+=st.flags.length;
   return [done,xp,flags];
 }
+/** Finished chapter ids in a save, in the game's own order. */
+export function completed(text:string|null):string[] {
+  const raw=parseSave(text);
+  return raw&&Array.isArray(raw.completedChapters)?[...new Set(raw.completedChapters.filter((id:unknown):id is string=>typeof id==='string'&&/^chapter-\d{2}$/.test(id)))]:[];
+}
+export function noticeText(notice:EarnNotice):string {
+  return notice.status==='paid'?`⭐ 별 ${notice.stars}개를 받았어요!`:`⭐ 별 ${notice.stars}개는 보호자가 확인해 줄 거예요`;
+}
 function ahead(a:[number,number,number],b:[number,number,number]):boolean {
   for(let i=0;i<3;i++){if(a[i]!==b[i])return a[i]!>b[i]!;}return false;
 }
@@ -48,8 +59,8 @@ export function decide(local:string|null,rawMark:Mark|null,remote:Remote|null,fa
 }
 
 export class GameCloud {
-  private family:string|null|undefined;private stopped=false;
-  constructor(private cloud:CloudPort,private storage:StoragePort){}
+  private family:string|null|undefined;private stopped=false;private starFailures=0;private starRetryAt=0;
+  constructor(private cloud:CloudPort,private storage:StoragePort,private newId:()=>string=()=>crypto.randomUUID(),private clock:()=>number=()=>Date.now()){}
   private mark():Mark|null {
     try{const m=JSON.parse(this.storage.getItem(MARK_KEY)??'null');return m&&typeof m.familyId==='string'&&Number.isSafeInteger(m.revision)&&typeof m.hash==='string'?m:null;}catch{return null;}
   }
@@ -100,6 +111,32 @@ export class GameCloud {
       return status;
     }catch{return 'skipped';}
   }
+  /**
+   * Tell the family server which chapters were newly finished; it alone decides about stars.
+   * `baseline` is what was already finished when this page opened: on a device's first run those are
+   * marked as seen without being sent, so only chapters cleared from now on can ever earn stars.
+   * A failed send is retried later (the server counts each chapter once). Never throws.
+   */
+  async reportChapters(baseline:string[]):Promise<EarnNotice[]> {
+    const notices:EarnNotice[]=[];
+    if(this.starFailures>=3||this.clock()<this.starRetryAt)return notices;
+    try{
+      const familyId=await this.childFamily();if(!familyId)return notices;
+      let seen:string[]|null=null;
+      try{const m=JSON.parse(this.storage.getItem(STARS_KEY)??'null');if(m&&m.familyId===familyId&&Array.isArray(m.seen))seen=m.seen.filter((id:unknown)=>typeof id==='string');}catch{/* unreadable: start again from the baseline */}
+      const remember=(list:string[])=>this.storage.setItem(STARS_KEY,JSON.stringify({familyId,seen:list}));
+      if(!seen){seen=[...baseline];remember(seen);}
+      for(const chapterId of completed(this.storage.getItem(SAVE_KEY))){
+        if(seen.includes(chapterId))continue;
+        const response=await this.cloud.api('/functions/v1/family-action',{familyId,requestId:this.newId(),action:{type:'game/chapter-clear',chapterId}});
+        seen=[...seen,chapterId];remember(seen);
+        const earn=response?.result?.earn;
+        if(earn&&(earn.status==='paid'||earn.status==='pending')&&Number.isSafeInteger(earn.stars)&&earn.stars>0)notices.push({status:earn.status,stars:earn.stars});
+      }
+      this.starFailures=0;
+    }catch{this.starFailures++;this.starRetryAt=this.clock()+60000;}
+    return notices;
+  }
 }
 
 function connect(win:Window):GameCloud|null {
@@ -108,6 +145,17 @@ function connect(win:Window):GameCloud|null {
     if(!config||!validateConfig(config))return null;
     return new GameCloud(new AuthClient(config,win.localStorage),win.localStorage);
   }catch{return null;}
+}
+/** A short notice above the game that never takes input away from it. */
+function announce(win:Window,text:string):void {
+  try{
+    const doc=win.document,box=doc.createElement('div');
+    box.setAttribute('role','status');box.dataset.starNotice='';box.textContent=text;
+    box.style.cssText='position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);z-index:2147483000;pointer-events:none;max-width:90vw;padding:10px 18px;border-radius:999px;background:#fff8dc;color:#4a3200;font:700 18px/1.3 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);text-align:center';
+    const waiting=doc.querySelectorAll('[data-star-notice]').length;
+    if(waiting)box.style.marginTop=`${waiting*52}px`;
+    doc.body.append(box);win.setTimeout(()=>box.remove(),4500);
+  }catch{/* the game keeps running without the notice */}
 }
 /** Launcher entry: reconcile for at most `limit` ms, then always continue to the game. */
 export async function launch(win:Window,limit=4000):Promise<void> {
@@ -120,6 +168,9 @@ export function watch(win:Window,every=15000):void {
   const cloud=connect(win);if(!cloud)return;
   let busy=false;const run=()=>{if(busy)return;busy=true;void cloud.pushIfChanged().finally(()=>{busy=false;});};
   win.setInterval(run,every);
+  const baseline=completed(win.localStorage.getItem(SAVE_KEY));
+  let telling=false;const stars=()=>{if(telling)return;telling=true;void cloud.reportChapters(baseline).then(list=>{for(const notice of list)announce(win,noticeText(notice));}).finally(()=>{telling=false;});};
+  win.setInterval(stars,3000);stars();
   win.document.addEventListener('visibilitychange',()=>{if(win.document.visibilityState==='hidden')run();});
   win.addEventListener('pagehide',run);
 }

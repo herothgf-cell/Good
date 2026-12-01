@@ -8,16 +8,20 @@ export interface Reward {
   cost: number; stock: number | null; active: boolean; shop: boolean; gacha: boolean; version: number; durationMinutes?: number | null;
 }
 export interface Box { title: string; cost: number; dailyLimit: number; version: number; items: { rewardId: string; weight: number }[] }
-export interface Praise { id: string; actorId: string; actorName: string; stars: number; category: string; reason: string; createdAt: string; praiseDate?: string; reversed: boolean; ruleId?: string; learningRunId?: string }
+export interface Praise { id: string; actorId: string; actorName: string; stars: number; category: string; reason: string; createdAt: string; praiseDate?: string; reversed: boolean; ruleId?: string; learningRunId?: string; auto?: boolean; gameChapterId?: string }
 export interface Ledger { id: string; kind: 'praise' | 'reversal' | 'purchase' | 'draw' | 'grant' | 'gift' | 'revoke'; delta: number; balance: number; reason: string; actorId: string; actorName: string; createdAt: string; refId: string }
 export type CouponStatus = 'available' | 'requested' | 'approved' | 'used' | 'revoked';
 export interface CouponUsage { id: string; minutes: number; usedAt: string; actorId: string; actorName: string }
 export interface Coupon { durationMinutes?: number | null; remainingMinutes?: number; requestedMinutes?: number; usageVersion?: number; usageHistory?: CouponUsage[]; id: string; rewardId: string; title: string; description: string; icon: string; source: 'shop' | 'draw' | 'gift'; grantedById?: string; grantedByName?: string; grantReason?: string; stockConsumed?: boolean; status: CouponStatus; createdAt: string; requestedAt?: string; approvedAt?: string; usedAt?: string; note?: string; revokedAt?: string; revokedBy?: string; revokeReason?: string }
 export interface Draw { id: string; cost: number; couponId: string; rewardId: string; boxTitle: string; day: string; createdAt: string; odds: { rewardId: string; title: string; probability: number }[] }
 export interface PraiseRule {id:string;title:string;description:string;icon:string;stars:number;dailyLimit:number;active:boolean;featured:boolean;version:number;deleted?:boolean;deletedAt?:string}
+export type EarnMode = 'instant' | 'confirm';
+/** Guardian rules for stars earned by playing and learning. Every default pays nothing automatically. */
+export interface EarnSettings { gameMenu: boolean; chapterStars: number; gameMode: EarnMode; learningMode: EarnMode; dailyCap: number; version: number }
+export interface GameAward { id: string; chapterId: string; stars: number; status: 'paid' | 'pending' | 'dismissed' | 'none'; day: string; createdAt: string; praiseId?: string }
 export interface State {
   schema: 1; familyName: string; childName: string; balance: number; lifetimeEarned: number; goalRewardId: string | null;
-  praiseRules?: PraiseRule[]; praiseRulesVersion?: number; readPraiseIds?: string[]; gachaEnabled?: boolean; learning?: LearningState; learningLab?: LearningLabState;
+  praiseRules?: PraiseRule[]; praiseRulesVersion?: number; readPraiseIds?: string[]; gachaEnabled?: boolean; learning?: LearningState; learningLab?: LearningLabState; earn?: EarnSettings; gameAwards?: GameAward[];
   rewards: Reward[]; box: Box; praises: Praise[]; ledger: Ledger[]; inventory: Coupon[]; draws: Draw[];
 }
 export type Action =
@@ -37,13 +41,16 @@ export type Action =
   | {type: 'reward/save'; reward: Omit<Reward, 'version'> & {version?: number}}
   | {type: 'box/save'; box: Omit<Box, 'version'>}
   | {type: 'gacha/set-enabled'; enabled: boolean}
+  | {type: 'earn/save-settings'; settings: Omit<EarnSettings, 'version'>; version: number}
+  | {type: 'game/chapter-clear'; chapterId: string}
+  | {type: 'earn/confirm' | 'earn/dismiss'; awardId: string}
   | {type: 'spend/shop'; rewardId: string; version: number}
   | {type: 'spend/draw'; quote: string}
   | {type: 'coupon/request' | 'coupon/cancel' | 'coupon/approve' | 'coupon/reject' | 'coupon/use'; id: string; note?: string; minutes?: number; usageVersion?: number}
   | {type: 'goal/set'; rewardId: string}
   | {type: 'profile/save'; familyName: string; childName: string};
 export interface Context { actor: Actor; now: string; newId: () => string; random: () => number }
-export interface Result { message: string; coupon?: Coupon; praiseId?: string; learningRunId?: string; coachReservationId?: string }
+export interface Result { message: string; coupon?: Coupon; praiseId?: string; learningRunId?: string; coachReservationId?: string; earn?: {status: GameAward['status']; stars: number} }
 export interface Transition { state: State; result: Result }
 export class DomainError extends Error {
   constructor(public code: string, message: string) { super(message); this.name = 'DomainError'; }
@@ -114,6 +121,38 @@ export function dayKey(time: string): string {
   if (!Number.isFinite(ms)) fail('INVALID_TIME', '날짜를 확인해 주세요.');
   return new Date(ms + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
+/** MazeMath chapter order → title. Must match the published game (tests/earn-domain.test.mjs compares them). */
+export const GAME_CHAPTERS: readonly string[] = ['광산 입구','용암 제련소','하늘 창고','수정 회로 연구소','별빛 코어 타워','초록 물레방아 숲','얼음 기계 동굴','사막 태양 발전소','구름 시계 공방','별빛 세계수 성채','이끼 다리 숲','추와 도르래 광산','멈춤 시계 공방','바람개비 하늘길','기계 세계수 정상'];
+export const AUTO_SENDER = '칭찬 별나라';
+function chapterOrder(id: unknown): number {
+  const match = typeof id === 'string' ? /^chapter-(\d{2})$/.exec(id) : null, order = match ? Number(match[1]) : 0;
+  if (order < 1 || order > GAME_CHAPTERS.length) fail('INVALID_INPUT', '모험 챕터를 확인해 주세요.');
+  return order;
+}
+/** Legacy families get settings that change nothing: menu hidden, no game stars, every payout waits for a guardian. */
+export function earnFor(state: State): EarnSettings {
+  return state.earn ?? {gameMenu: false, chapterStars: 0, gameMode: 'confirm', learningMode: 'confirm', dailyCap: 5, version: 0};
+}
+/** Stars paid without a guardian on the Korean day of `now`; reversed payouts free their share again. */
+export function autoPaidOn(state: State, day: string): number {
+  return state.praises.reduce((n, p) => p.auto === true && !p.reversed && dayKey(p.createdAt) === day ? n + p.stars : n, 0);
+}
+export function autoRemaining(state: State, now: string): number { return Math.max(0, earnFor(state).dailyCap - autoPaidOn(state, dayKey(now))); }
+/** One decision for both sources. Over the daily cap nothing is lost: it waits for a guardian. */
+export function earnDecision(state: State, stars: number, mode: EarnMode, now: string): 'none' | 'pending' | 'paid' {
+  if (stars < 1) return 'none';
+  if (mode !== 'instant') return 'pending';
+  return stars <= autoRemaining(state, now) ? 'paid' : 'pending';
+}
+export function pendingGameAwards(state: State): GameAward[] { return (state.gameAwards ?? []).filter(a => a.status === 'pending'); }
+function payGame(s: State, ctx: Context, award: GameAward, auto: boolean): string {
+  const reason = `모모의 공방 모험 ${chapterOrder(award.chapterId)}장 「${GAME_CHAPTERS[chapterOrder(award.chapterId) - 1]}」을 처음 끝냈어요`;
+  const praise: Praise = {id: ctx.newId(), actorId: ctx.actor.id, actorName: auto ? AUTO_SENDER : ctx.actor.name, stars: award.stars, category: '게임 모험', reason, createdAt: ctx.now, reversed: false, gameChapterId: award.chapterId, ...(auto ? {auto: true} : {})};
+  appendLedger(s, ctx, 'praise', award.stars, reason, praise.id);
+  s.praises.push(praise); s.lifetimeEarned += award.stars;
+  award.status = 'paid'; award.praiseId = praise.id;
+  return praise.id;
+}
 /** Drawing stays hidden for legacy families until a guardian explicitly enables it. */
 export function isGachaEnabled(state: State): boolean { return state.gachaEnabled === true; }
 export function poolFor(state: State) {
@@ -179,14 +218,14 @@ export function applyAction(original: State, input: unknown, ctx: Context): Tran
     case 'learning/unpublish':
     case 'learning/complete':
     case 'learning/praise': {
-      result=applyLearningAction(s,action,ctx,(run,lesson)=>{
+      result=applyLearningAction(s,action,ctx,(run,lesson,auto=false)=>{
         const reason=`${lesson.title} 활동을 끝까지 해냈어요`;
-        const praise:Praise={id:ctx.newId(),actorId:ctx.actor.id,actorName:ctx.actor.name,stars:run.stars,
-          category:'학습 노력',reason,createdAt:ctx.now,reversed:false,learningRunId:run.id};
+        const praise:Praise={id:ctx.newId(),actorId:ctx.actor.id,actorName:auto?AUTO_SENDER:ctx.actor.name,stars:run.stars,
+          category:'학습 노력',reason,createdAt:ctx.now,reversed:false,learningRunId:run.id,...(auto?{auto:true}:{})};
         appendLedger(s,ctx,'praise',run.stars,reason,praise.id);
         s.praises.push(praise);s.lifetimeEarned+=run.stars;
         return praise.id;
-      });break;
+      },stars=>earnDecision(s,stars,earnFor(s).learningMode,ctx.now)==='paid');break;
     }
     case 'rule/save': {
       allow(ctx.actor,['admin']);
@@ -344,6 +383,41 @@ export function applyAction(original: State, input: unknown, ctx: Context): Tran
       if(isGachaEnabled(s)!==action.enabled)s.box.version++;
       s.gachaEnabled=action.enabled;
       result={message:action.enabled?'아이 화면에 뽑기를 열었어요.':'아이 화면에서 뽑기를 숨겼어요.'};break;
+    }
+    case 'earn/save-settings': {
+      allow(ctx.actor,['admin']);
+      const current=earnFor(s),next=action.settings;
+      if(!next||typeof next!=='object')fail('INVALID_INPUT','별 모으기 설정을 확인해 주세요.');
+      if(action.version!==current.version)fail('QUOTE_CHANGED','다른 기기에서 별 모으기 설정을 바꿨어요. 최신 설정을 확인해 주세요.');
+      if(current.version>=Number.MAX_SAFE_INTEGER)fail('LIMIT','설정 버전 한도에 도달했어요.');
+      if(typeof next.gameMenu!=='boolean')fail('INVALID_INPUT','게임 메뉴 공개 설정을 확인해 주세요.');
+      integer(next.chapterStars,0,5,'챕터 별은 0~5개의 정수로 정해 주세요.');
+      integer(next.dailyCap,1,20,'하루 자동 지급 한도는 1~20개의 정수로 정해 주세요.');
+      for(const mode of [next.gameMode,next.learningMode])if(mode!=='instant'&&mode!=='confirm')fail('INVALID_INPUT','별 지급 방식을 확인해 주세요.');
+      s.earn={gameMenu:next.gameMenu,chapterStars:next.chapterStars,gameMode:next.gameMode,learningMode:next.learningMode,dailyCap:next.dailyCap,version:current.version+1};
+      result={message:'별 모으기 설정을 저장했어요. 지금부터 새로 하는 활동에 적용돼요.'};break;
+    }
+    case 'game/chapter-clear': {
+      allow(ctx.actor,['child']);
+      const order=chapterOrder(action.chapterId),awards=s.gameAwards??[];
+      // A chapter is judged exactly once, with the settings of that moment; resends and other devices change nothing.
+      const known=awards.find(a=>a.chapterId===action.chapterId);
+      if(known){result={message:'이미 기록한 모험이에요.',earn:{status:known.status==='dismissed'?'none':known.status,stars:known.stars}};break;}
+      const settings=earnFor(s),stars=settings.chapterStars;
+      const award:GameAward={id:ctx.newId(),chapterId:action.chapterId,stars,status:'none',day:dayKey(ctx.now),createdAt:ctx.now};
+      const decision=earnDecision(s,stars,settings.gameMode,ctx.now);
+      if(decision==='paid')payGame(s,ctx,award,true);else award.status=decision;
+      s.gameAwards=[...awards,award];
+      result={message:decision==='paid'?`${order}장을 끝내고 별 ${stars}개를 받았어요!`:decision==='pending'?`${order}장을 끝냈어요. 별 ${stars}개는 보호자가 확인해 줄 거예요.`:`${order}장을 끝냈어요.`,
+        earn:{status:decision,stars},...(award.praiseId?{praiseId:award.praiseId}:{})};break;
+    }
+    case 'earn/confirm': case 'earn/dismiss': {
+      allow(ctx.actor,['admin']);
+      const award=(s.gameAwards??[]).find(a=>a.id===action.awardId);
+      if(!award)fail('NOT_FOUND','확인할 별 기록을 찾지 못했어요.');
+      if(award.status!=='pending')fail('INVALID_STATE','이미 처리한 기록이에요. 최신 목록을 확인해 주세요.');
+      if(action.type==='earn/dismiss'){award.status='dismissed';result={message:'이 기록은 별 없이 닫았어요.'};break;}
+      result={message:`확인하고 칭찬 별 ${award.stars}개를 보냈어요!`,praiseId:payGame(s,ctx,award,false)};break;
     }
     case 'box/save': {
       allow(ctx.actor,['admin']); const b=action.box;

@@ -50,12 +50,13 @@ function currentContent(version:unknown):void {
 }
 function savedResult(run:LearningRun):Result {
   return {message:run.mode==='preview'?'보호자 테스트를 저장했어요. 실제 별은 지급하지 않았어요.':
-    run.stars>0?'학습을 마쳤어요. 보호자가 확인하면 칭찬 별을 보내요.':'오늘의 학습을 마쳤어요.',learningRunId:run.id};
+    run.praiseId?`학습을 마치고 칭찬 별 ${run.stars}개를 받았어요!`:run.stars>0?'학습을 마쳤어요. 보호자가 확인하면 칭찬 별을 보내요.':'오늘의 학습을 마쳤어요.',
+    learningRunId:run.id,...(run.praiseId?{praiseId:run.praiseId}:{})};
 }
 
 /** Mutates only the clone supplied by applyAction; reward writes use its existing ledger path. */
 export function applyLearningAction(state:State,action:LearningAction,ctx:Context,
-  praise:(run:LearningRun,lesson:LearningLesson)=>string):Result {
+  praise:(run:LearningRun,lesson:LearningLesson,auto?:boolean)=>string,instant:(stars:number)=>boolean=()=>false):Result {
   const expectedRole=action.type==='learning/complete'?'child':'admin';
   if(ctx.actor.role!==expectedRole)fail('FORBIDDEN','이 작업을 할 권한이 없어요. 보호자에게 요청해 주세요.');
   const learning=structuredClone(learningFor(state));
@@ -120,6 +121,8 @@ export function applyLearningAction(state:State,action:LearningAction,ctx:Contex
       }
       const run:LearningRun={id:action.runId,lessonId:lesson.id,contentVersion:LEARNING_CONTENT_VERSION,mode,
         actorId:ctx.actor.id,actorName:ctx.actor.name,completedAt:ctx.now,day:dayKey(ctx.now),publicationVersion,stars,...evaluation};
+      // "Pay right away" setting: within the daily cap the star arrives now; otherwise the run waits for learning/praise as before.
+      if(mode==='child'&&stars>0&&instant(stars))run.praiseId=praise(run,lesson,true);
       if(mode==='preview')learning.previews=[...learning.previews,run].slice(-30);
       else learning.runs=[...learning.runs,run].slice(-60);
       return savedResult(run);
