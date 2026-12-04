@@ -112,22 +112,21 @@
 <div class="shots">
 <figure><img src="img/dev_guardian_open.png" alt="연준이에게 열기"><figcaption><b>연준이에게 열기</b> 보호자 학습 화면</figcaption></figure>
 <figure><img src="img/dev_child_home.png" alt="새 아이 홈"><figcaption><b>새 아이 홈</b> 오늘의 모험과 새 메뉴</figcaption></figure>
-<figure><img src="img/dev_child_calc.png" alt="아이 계산 화면"><figcaption><b>활동 중</b> 메뉴를 숨기고 진행 점만</figcaption></figure>
-<figure><img src="img/dev_child_done.png" alt="완료 화면"><figcaption><b>완료</b> 별을 그 자리에서</figcaption></figure>
+<figure><img src="img/dev_child_calc.png" alt="아이 계산 화면"><figcaption><b>활동 중</b> 문제는 위, 숫자판은 아래</figcaption></figure>
 </div>
 <div class="tw"><table>
 <tr><th>항목</th><th>동작</th></tr>
 <tr><td>보호자 설정</td><td>학습 화면의 "연준이에게 열기"에서 공개 여부, 열어 줄 활동, 하루에 별을 받는 횟수(1~4), 한 번에 받는 별(0~3)을 정한다. 난이도는 기존 "영역별 다음 활동 설정"을 그대로 쓴다</td></tr>
 <tr><td>열 수 있는 활동</td><td>파닉스, 두 자리 덧셈과 뺄셈, 돈·그림·식, 시계, 달력, 같은 수 묶기, 규칙 찾기. AI 영어 회화는 보호자 전용으로 남아 있다</td></tr>
-<tr><td>아이 홈</td><td>맨 위에 모은 별과 "오늘의 모험"(영어 하나, 수학 하나). 수학은 계산을 기본으로 하고 사흘에 한 번 다른 열린 활동이 나온다. 그날 끝낸 것은 ✓로 바뀐다</td></tr>
-<tr><td>아래 메뉴</td><td>홈 · 배우기 · 놀기(게임 메뉴를 켰을 때만) · 상점 · 내 쿠폰</td></tr>
+<tr><td>아이 홈</td><td>윗줄에 별 개수를 늘 보여 주고, 맨 위에 오늘 할 일 두 개(영어 하나, 수학 하나)를 큰 버튼으로 둔다. 그 아래 이번 주 요일 칸과 칭찬 편지가 있다(<a href="07_ux_review_v1.html">07</a> 2장)</td></tr>
+<tr><td>아래 메뉴</td><td>홈 · 배우기 · 놀기(게임 메뉴를 켰을 때만) · 상점. 내 쿠폰과 뽑기는 상점 안의 탭이다</td></tr>
 <tr><td>활동 화면</td><td>메뉴를 숨기고 "그만하기", 진행 점, "쉬기"만 둔다. 보호자용 안내 문장은 뺐다</td></tr>
 <tr><td>별</td><td>맞힌 수가 아니라 끝까지 한 것에 준다. 하루 횟수 안의 완료만 별을 받고, 그 뒤에도 연습은 할 수 있다. 바로 줄지 보호자가 확인할지는 기존 "별 모으기 설정"의 학습 지급 방식과 하루 한도를 따른다. 기다리는 별은 보호자 홈 "확인할 별"에 나온다</td></tr>
 <tr><td>기록</td><td>아이 기록과 진도는 보호자 테스트 기록과 따로 쌓인다. 최근 80개를 보관하고, 확인을 기다리는 기록은 지우지 않는다. 보호자 학습 화면에서 최근 8개를 볼 수 있다</td></tr>
 <tr><td>파닉스 소리</td><td>파닉스를 열어 둔 동안에만 아이 기기에서 AI 읽어주기를 쓸 수 있다(가족 합계 하루 120회 제한은 그대로)</td></tr>
 <tr><td>설정이 바뀌면</td><td>보호자가 난이도나 공개 활동을 바꾸면 하던 활동은 기록되지 않고 처음부터 다시 한다</td></tr>
 </table></div>
-<p class="note"><b>아직 안 된 것</b>: 파닉스 단원이 자동으로 넘어가지 않는다(보호자가 단원을 바꾼다). 계산 화면은 숫자판까지 한 화면에 들어오지 않는다. 실제 아이 기기에서 파닉스 소리가 나오는지는 운영에서 확인하지 않았다. 구현 위치: <code>supabase/functions/_shared/learning-lab.ts</code>, <code>src/learning-lab.ts</code>, <code>src/experience.ts</code>, 검사 <code>tests/learning-lab-child.test.mjs</code>.</p>
+<p class="note"><b>아직 안 된 것</b>: 활동을 중간에 그만두면 그때까지 한 것이 저장되지 않는다. 실제 아이 기기에서 파닉스 소리가 나오는지는 운영에서 확인하지 않았다. 구현 위치: <code>supabase/functions/_shared/learning-lab.ts</code>, <code>src/learning-lab.ts</code>, <code>src/experience.ts</code>, 검사 <code>tests/learning-lab-child.test.mjs</code>.</p>
 
 <h2>6. AI 영어 대화 <span class="st part">일부 구현</span></h2>
 <ul>
