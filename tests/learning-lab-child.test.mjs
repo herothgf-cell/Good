@@ -29,7 +29,8 @@ test('nothing is open to the child until a guardian saves it, and only a guardia
  fails(()=>open(state,{},3),'QUOTE_CHANGED');
  const opened=open(state);
  assert.deepEqual(lab.labChildLessons(opened),['english-phonics','math-calculation']);
- assert.deepEqual(tabsFor('child',opened),['home','learning','shop','inventory']);
+ assert.deepEqual(tabsFor('child',opened),['home','learning','shop']);
+ assert.equal(canVisit('child','inventory',opened),true);
  assert.equal(canVisit('child','learning',opened),true);
  assert.deepEqual(lab.labChildLessons(open(opened,{enabled:false},1)),[]);
 });
