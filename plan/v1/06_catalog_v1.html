@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>06 학습 도감 v1 | 연준이의 칭찬 별나라</title><link rel="stylesheet" href="plan.css"></head>
+<body><div class="wrap">
+<header class="doc"><div class="line"><span class="num">06</span><span>연준이의 칭찬 별나라 · 기획서</span><span class="tag v">v1</span><span class="tag">신규</span><span class="tag">초안 2026-12-04</span></div>
+<h1>학습 도감</h1><p>영어는 어떤 낱말·주제·대화가 나오는지, 수학은 어떤 문제 유형이 있는지, 게임은 어떤 사고력을 쓰는지 한곳에 모은 목록</p></header>
+
+<h2>보는 법</h2>
+<p><span class="st ok">구현됨</span>은 지금 코드에 들어 있는 내용을 그대로 옮긴 것이다(2026-12-04, <code>supabase/functions/_shared/</code>와 <code>games/mazemath/quiz/rules.js</code> 기준). <span class="st new">기획</span>은 새로 넣을 내용이다. 새 활동을 만들 때마다 이 문서에 줄을 더한다.</p>
+<p class="status">차례: <a href="#e1">1 파닉스 단원</a> · <a href="#e2">2 그 밖의 영어 낱말</a> · <a href="#e3">3 영어 대화 주제</a> · <a href="#e4">4 AI 톡 규칙과 새 주제</a> · <a href="#m1">5 수학 문제 유형</a> · <a href="#m2">6 새 수학 유형</a> · <a href="#g1">7 게임의 사고력</a></p>
+
+<h2 id="e1">1. 영어: 파닉스 단원과 낱말 <span class="st ok">구현됨</span></h2>
+<p class="status">서울시교육청 「15분 파닉스」의 단원 순서. 한 회차에 두 낱말씩 나간다. 한국어 뜻과 그림은 앱이 붙인 것이다.</p>
+<div class="tw"><table>
+<tr><th>#</th><th>구간</th><th>소리</th><th>낱말</th><th>예문</th></tr>
+<tr><td>1</td><td rowspan="5">A<br>짧은 모음</td><td>짧은 a</td><td>fat 뚱뚱한, jam 잼, can 깡통, hat 모자, ham 햄, fan 선풍기</td><td>I am sad.</td></tr>
+<tr><td>2</td><td>짧은 e</td><td>bed 침대, pen 펜, tell 말하다, red 빨간색, men 남자들, bell 종</td><td>The bell is red.</td></tr>
+<tr><td>3</td><td>짧은 i</td><td>pig 돼지, win 이기다, kid 아이, wig 가발, bin 쓰레기통, did 했다</td><td>Don't kick the bin. It is bad.</td></tr>
+<tr><td>4</td><td>짧은 o</td><td>cop 경찰관, hot 뜨거운, sock 양말, top 팽이, pot 냄비, rock 바위</td><td>The black pot in the shop is hot.</td></tr>
+<tr><td>5</td><td>짧은 u</td><td>up 위로, bug 벌레, us 우리를, cup 컵, hug 안다, bus 버스</td><td>Dad hugs us.</td></tr>
+<tr><td>6</td><td rowspan="5">B<br>긴 모음</td><td>긴 a</td><td>name 이름, tape 테이프, plane 비행기, table 탁자, cable 케이블</td><td>My name is Jane.</td></tr>
+<tr><td>7</td><td>긴 e (ee, ea)</td><td>bee 벌, tree 나무, queen 여왕, tea 차, peach 복숭아, dream 꿈</td><td>The queen drinks tea.</td></tr>
+<tr><td>8</td><td>긴 i</td><td>rice 밥, slice 한 조각, hide 숨다, ride 타다, wide 넓은, kite 연</td><td>Mike rides a bike.</td></tr>
+<tr><td>9</td><td>긴 o (o, oa)</td><td>nose 코, cone 콘, phone 전화기, toe 발가락, boat 배</td><td>The coat is pink.</td></tr>
+<tr><td>10</td><td>긴 u (u, ue)</td><td>glue 풀, blue 파란색, tube 튜브, cube 정육면체, huge 거대한</td><td>The tube is blue.</td></tr>
+<tr><td>11</td><td rowspan="5">C<br>자음 짝</td><td>sh</td><td>ship 배, sheep 양, shark 상어, fish 물고기, sheet 한 장</td><td>The fish is on the ship.</td></tr>
+<tr><td>12</td><td>ch</td><td>beach 해변, bench 벤치, chess 체스, peach 복숭아, cherry 체리</td><td>They are playing chess.</td></tr>
+<tr><td>13</td><td>th (쓰)</td><td>bath 목욕, math 수학, teeth 이, thumb 엄지, throw 던지다</td><td>She is brushing her teeth.</td></tr>
+<tr><td>14</td><td>th (드)</td><td>this 이것, that 저것, those 저것들, father 아버지, they 그들, these 이것들, mother 어머니</td><td>That is my book.</td></tr>
+<tr><td>15</td><td>ng</td><td>king 왕, sing 노래하다, long 긴, ring 반지, wing 날개, song 노래</td><td>The king sings a song.</td></tr>
+<tr><td>16</td><td rowspan="4">D<br>모음 짝</td><td>oo</td><td>moon 달, tool 도구, room 방, spoon 숟가락, pool 수영장, broom 빗자루</td><td>She cleans a room with a broom.</td></tr>
+<tr><td>17</td><td>ow</td><td>low 낮은, slow 느린, crow 까마귀, blow 불다, row 줄, grow 자라다</td><td>The crow is flying low.</td></tr>
+<tr><td>18</td><td>aw</td><td>law 법, saw 톱, draw 그리다, claw 발톱, seesaw 시소, straw 빨대</td><td>The saw is in the drawer.</td></tr>
+<tr><td>19</td><td>강세 없는 a</td><td>agree 동의하다, attack 공격하다, again 다시, alive 살아 있는, away 멀리, around 주위에</td><td>I agree with you.</td></tr>
+<tr><td>20</td><td rowspan="3">E<br>r 소리와 예외</td><td>ar</td><td>car 자동차, jar 단지, arm 팔, far 멀리, star 별, dark 어두운</td><td>I have a car.</td></tr>
+<tr><td>21</td><td>er</td><td>her 그녀의, sister 여자 형제, winter 겨울, water 물, dinner 저녁 식사, singer 가수</td><td>I like winter.</td></tr>
+<tr><td>22</td><td>ild, ind</td><td>mild 온화한, kind 친절한, child 아이, find 찾다, wild 야생의, mind 마음</td><td>You are a kind child!</td></tr>
+<tr><td>보충</td><td>앱 보충</td><td>ai, ay</td><td>rain 비, day 낮, mail 우편물, play 놀다</td><td>I play in the rain.</td></tr>
+</table></div>
+<h3>한 회차에서 하는 일 (두 낱말)</h3>
+<ol>
+<li>AI 음성을 듣고 따라 읽기 → 먼저 듣지 않고 읽기 → 보고 철자 쓰기 (낱말마다)</li>
+<li>뜻만 보고 영어로 말하기 → 안 보고 철자 쓰기</li>
+<li>단원 예문 읽기 → 예문의 뜻 고르기</li>
+</ol>
+
+<h2 id="e2">2. 영어: 그 밖의 낱말 묶음 <span class="st ok">구현됨</span></h2>
+<div class="tw"><table>
+<tr><th>활동</th><th>묶음</th><th>낱말</th><th>문장</th></tr>
+<tr><td rowspan="3">뜻에서 낱말 꺼내기 / 낱말에서 짧은 글 읽기 (v0.8)</td><td>ai, ay</td><td>rain, tail, mail, day, say, May, play, train</td><td>May can play. / I see rain. / The train has mail.</td></tr>
+<tr><td>끝에 e가 붙는 긴 모음</td><td>cake, kite, home, game, name, lake</td><td>I make a cake. / The kite is at home. / I like the game.</td></tr>
+<tr><td>짧은 모음 세 글자</td><td>cat, hat, mat, map, bag, cap</td><td>The cat is on the mat. / A cap is in the bag. / The cat has a hat.</td></tr>
+<tr><td>영어로 색깔 찾기 (v0.7, 아이 공개 가능)</td><td>색</td><td>red, blue, yellow, green, pink</td><td>Find red.</td></tr>
+<tr><td>영어로 동물 찾기 (v0.7)</td><td>동물</td><td>cat, dog, bird, fish, rabbit</td><td>Find the cat.</td></tr>
+<tr><td>무엇을 달라고 할까요? (v0.7)</td><td>물건과 부탁</td><td>ball, book, water, apple, pencil</td><td>A ball, please.</td></tr>
+</table></div>
+<p class="status">v0.8의 두 활동은 파닉스 활동으로 합쳐졌고 옛 기록만 남아 있다. v0.7 세 활동은 소리를 듣고 그림 3개 중 하나를 고르는 5문항이다.</p>
+
+<h2 id="e3">3. 영어: 대화 주제와 표현 <span class="st ok">구현됨</span></h2>
+<p class="status">고정 상황 연습(실제 AI 대화 전의 연습)에 들어 있는 주제 3개, 상황 15개. 한 번에 4개 상황이 나온다. "도움 많이"는 왼쪽 안내, "도움 적게"는 짧은 질문만 보여 준다.</p>
+<div class="tw"><table>
+<tr><th>주제</th><th>상황 (도움 많이)</th><th>짧은 질문 (도움 적게)</th><th>목표 표현</th></tr>
+<tr><td rowspan="5">놀이</td><td>같이 놀고 싶은 친구에게 무엇을 하고 싶은지 말하기</td><td>무엇을 하고 싶나요?</td><td>Let's play.</td></tr>
+<tr><td>공과 블록 중 고른 것을 말하기</td><td>어느 것을 고르나요?</td><td>A ball, please.</td></tr>
+<tr><td>내 차례라고 말하기</td><td>누구 차례인가요?</td><td>My turn, please.</td></tr>
+<tr><td>친구가 건네준 공을 받았을 때</td><td>받았을 때 하고 싶은 말은?</td><td>Thank you.</td></tr>
+<tr><td>놀이가 재미있었다고 알려 주기</td><td>기분이 어떤가요?</td><td>It is fun.</td></tr>
+<tr><td rowspan="5">가게</td><td>사과를 골라 점원에게 말하기</td><td>무엇을 원하나요?</td><td>An apple, please.</td></tr>
+<tr><td>몇 개 필요한지 말하기</td><td>몇 개 필요한가요?</td><td>One, please.</td></tr>
+<tr><td>점원이 사과를 건네주었을 때</td><td>어떤 말을 할까요?</td><td>Thank you.</td></tr>
+<tr><td>더 필요 없다고 말하기</td><td>더 필요한가요?</td><td>No, thank you.</td></tr>
+<tr><td>가게를 떠나며 인사하기</td><td>어떤 인사를 할까요?</td><td>Goodbye.</td></tr>
+<tr><td rowspan="5">블록 만들기</td><td>무엇을 만들지 말하기</td><td>무엇을 만들까요?</td><td>A tower.</td></tr>
+<tr><td>파란 블록을 부탁하기</td><td>어떤 것이 필요한가요?</td><td>A blue block, please.</td></tr>
+<tr><td>도움을 부탁하기</td><td>어떻게 부탁할까요?</td><td>Help me, please.</td></tr>
+<tr><td>높아진 탑을 보라고 말하기</td><td>무엇을 보여 주고 싶나요?</td><td>Look at my tower.</td></tr>
+<tr><td>완성했다고 말하기</td><td>끝나서 기분이 어떤가요?</td><td>I did it.</td></tr>
+</table></div>
+
+<h2 id="e4">4. 영어: AI 톡의 규칙과 새 주제</h2>
+<h3>4.1 지금 AI가 지키는 규칙 <span class="st ok">구현됨</span></h3>
+<div class="tw"><table>
+<tr><th>항목</th><th>규칙 (서버의 지시문 기준)</th></tr>
+<tr><td>수준</td><td>아주 쉬운 초급 영어. 한 번에 짧은 문장 한두 개</td></tr>
+<tr><td>질문</td><td>한 번에 질문 하나만. 글 대화는 답이 30단어 이내</td></tr>
+<tr><td>한국어</td><td>한국어나 한 낱말로 답해도 받아 준다. 그 뜻을 쉬운 영어 표현(10단어 이내)으로 다시 들려준다</td></tr>
+<tr><td>고쳐 주기</td><td>문법보다 뜻을 듣는다. 꼭 필요할 때만 바른 표현을 부드럽게 보여 준다. 매번 따라 말하게 하지 않는다</td></tr>
+<tr><td>힌트</td><td>뜻이 안 통하면 짧은 한국어 힌트 하나</td></tr>
+<tr><td>하지 않는 것</td><td>발음 채점, 진단, 점수나 보상 주기, 사람인 척하기</td></tr>
+<tr><td>묻지 않는 것</td><td>실제 이름, 학교, 주소, 나이, 연락처, 비밀, 사진</td></tr>
+<tr><td>안전</td><td>맞지 않는 주제는 놀이 상황으로 돌린다. 힘들어하는 말이 나오면 믿을 수 있는 어른과 이야기하라고 권한다</td></tr>
+<tr><td>음성 대화</td><td>첫 인사에서 AI라고 밝힌다. 따뜻하고 또렷하게, 천천히 말한다</td></tr>
+</table></div>
+<h3>4.2 새로 넣을 주제 <span class="st new">기획</span></h3>
+<p class="status">연준이가 좋아하는 것에서 고른 초안이다. 주제마다 목표 표현 5개, 상황 5개를 3장과 같은 표로 만든다. 표현은 파닉스에서 배운 낱말을 먼저 쓴다.</p>
+<div class="tw"><table>
+<tr><th>주제</th><th>상황 예</th><th>목표 표현 예</th><th>이어지는 파닉스 낱말</th></tr>
+<tr><td>블록 섬에서 재료 구하기</td><td>주민에게 필요한 재료 말하기, 몇 개인지 말하기</td><td>I need wood. / Two, please. / Here you are.</td><td>rock, top, tool, saw</td></tr>
+<tr><td>무엇을 지을까</td><td>지을 것 말하기, 색과 크기 고르기, 완성 보여 주기</td><td>A big house. / A red roof. / Look at this.</td><td>red, big, wide, long, blue</td></tr>
+<tr><td>동물 친구</td><td>좋아하는 동물, 어디 있는지, 무엇을 하는지</td><td>I like pigs. / It is on the rock. / It can run.</td><td>pig, bug, sheep, fish, crow, bee</td></tr>
+<tr><td>먹을 것</td><td>먹고 싶은 것, 더 달라고 하기, 맛 말하기</td><td>I want rice. / More, please. / It is hot.</td><td>jam, ham, rice, peach, cherry, tea</td></tr>
+<tr><td>내 기분</td><td>지금 기분 말하기, 왜 그런지 한마디</td><td>I am happy. / I am sad. / I am tired.</td><td>sad, hug, kind</td></tr>
+<tr><td>오늘 한 일</td><td>한 일 한 가지 말하기, 재미있었는지</td><td>I did math. / I rode a bike. / It was fun.</td><td>math, ride, bath, play, draw</td></tr>
+<tr><td>날씨와 밖</td><td>오늘 날씨, 밖에서 하고 싶은 것</td><td>It is cold. / I see the moon. / Let's go.</td><td>hot, moon, star, winter, rain</td></tr>
+</table></div>
+
+<h2 id="m1">5. 수학: 지금 있는 문제 유형 <span class="st ok">구현됨</span></h2>
+<div class="tw"><table>
+<tr><th>활동</th><th>문제 유형</th><th>예</th><th>보여 주는 그림</th><th>쓰는 생각</th></tr>
+<tr><td rowspan="4">두 자리 덧셈과 뺄셈</td><td>덧셈, 받아올림 없음</td><td>42 + 35 = ?</td><td rowspan="4">십 막대와 낱개 블록</td><td rowspan="4">자릿값, 일 10개와 십 1개 바꾸기</td></tr>
+<tr><td>덧셈, 받아올림</td><td>13 + 57 = ?</td></tr>
+<tr><td>뺄셈, 받아내림 없음</td><td>68 − 24 = ?</td></tr>
+<tr><td>뺄셈, 받아내림</td><td>63 − 28 = ?</td></tr>
+<tr><td rowspan="4">돈에서 그림과 식으로</td><td>돈으로 합치기</td><td>1,000원짜리 지폐 4장과 6장을 합치면 모두 몇 원?</td><td>동전·지폐</td><td rowspan="4">같은 관계를 다른 모습으로 옮기기 (유추의 바탕)</td></tr>
+<tr><td>같은 수량을 묶음으로</td><td>물건 4개와 6개를 2개씩 묶으니 5묶음. 모두 몇 개?</td><td>묶음</td></tr>
+<tr><td>그림에서 식으로</td><td>그림 없이 4 + 6 = ?</td><td>막대 그림</td></tr>
+<tr><td>새 상황에 적용</td><td>새 상자에 블록 6개와 8개. 모두 몇 개?</td><td>막대 그림</td></tr>
+<tr><td rowspan="3">시계와 시간</td><td>끝 시각 찾기</td><td>09:15부터 20분 동안 놀아요. 끝나는 시각은?</td><td rowspan="3">시계</td><td rowspan="3">앞으로·거꾸로 세기, 60분 넘기기</td></tr>
+<tr><td>시작 시각 찾기 (3단계)</td><td>놀이가 10:30에 끝났어요. 35분 놀았다면 시작은?</td></tr>
+<tr><td>걸린 시간 찾기 (3단계)</td><td>09:45에 시작해 10:20에 끝났어요. 몇 분?</td></tr>
+<tr><td rowspan="2">달력으로 날짜 생각하기</td><td>같은 달 안</td><td>2026년 4월 8일에서 6일 뒤는?</td><td rowspan="2">달력</td><td rowspan="2">차례로 세기, 달의 길이</td></tr>
+<tr><td>다음 달로 넘어감</td><td>2026년 12월 28일에서 7일 뒤는?</td></tr>
+<tr><td rowspan="4">같은 수씩 묶기</td><td>그림 세기</td><td>접시 4개에 사과가 2개씩. 모두 몇 개?</td><td rowspan="4">묶음</td><td rowspan="4">묶음 수와 한 묶음의 수 구분, 곱셈의 뜻</td></tr>
+<tr><td>반복 덧셈</td><td>2 + 2 + 2 + 2 = ?</td></tr>
+<tr><td>곱셈 표현</td><td>2 × 4 = ?</td></tr>
+<tr><td>새 묶음에 적용</td><td>상자 5개에 공이 2개씩. 모두 몇 개?</td></tr>
+<tr><td rowspan="2">규칙과 빈칸</td><td>같은 수만큼 커지기</td><td>매번 3씩 커져요. 12 → 15 → □ → 21</td><td rowspan="2">수 배열</td><td rowspan="2">규칙 적용, 차례 따라가기</td></tr>
+<tr><td>두 변화가 번갈아</td><td>2를 더하고 5를 더하기를 번갈아. 10 → 12 → 17 → □</td></tr>
+<tr><td>10을 채워요 (v0.7)</td><td>10 만들기</td><td>10칸 중 6칸이 채워졌어요. 몇 칸 더?</td><td>열 칸 틀</td><td>10의 짝</td></tr>
+<tr><td>수의 집을 찾아요 (v0.7)</td><td>자릿값 읽기</td><td>100 묶음 1개, 10 묶음 0개, 낱개 5개는?</td><td>백·십·일 블록</td><td>자릿값과 0</td></tr>
+<tr><td>그림 속 수 이야기 (v0.7)</td><td>10 안의 덧셈·뺄셈 이야기</td><td>쿠키 7개 중 3개를 먹었어요. 몇 개 남을까요?</td><td>물건 그림</td><td>늘어남과 줄어듦</td></tr>
+</table></div>
+<p class="status">v0.8 활동은 답을 직접 입력하고 힌트·풀이를 볼 수 있다. v0.7 활동은 보기 3개 중에서 고른다. 예의 수는 실제로 나오는 범위 안에서 지어 적었다.</p>
+
+<h2 id="m2">6. 수학: 새로 넣을 문제 유형 <span class="st new">기획</span></h2>
+<p class="status">단계와 진행 방식은 <a href="03_math_v1.html">03 수학</a>에 있다. 여기에는 유형마다 "무엇을 보여 주고 무엇을 하게 하는지"를 적는다.</p>
+<div class="tw"><table>
+<tr><th>영역</th><th>유형</th><th>화면에 보이는 것</th><th>연준이가 하는 일</th><th>예</th><th>쓰는 생각</th></tr>
+<tr><td rowspan="3">계산</td><td>두 자리 ± 한 자리 (유지)</td><td>식과 십 막대 그림</td><td>답 입력</td><td>37 + 8, 52 − 7</td><td>10 만들어 넘기기</td></tr>
+<tr><td>□ 찾기</td><td>빈칸이 있는 식</td><td>답 입력</td><td>45 + □ = 72</td><td>거꾸로 생각하기</td></tr>
+<tr><td>세 수 계산, 짧은 문장제</td><td>한두 문장과 그림</td><td>답 입력</td><td>블록 25개에 18개를 더 캐고 9개를 썼어요</td><td>차례대로 하기, 식 세우기</td></tr>
+<tr><td rowspan="4">도형</td><td>같은 모양 찾기</td><td>기준 모양 1개, 보기 3개</td><td>고르기</td><td>돌려 놓은 ㄱ자 블록 찾기</td><td>모양의 특징 보기</td></tr>
+<tr><td>돌리기와 뒤집기</td><td>모양과 화살표</td><td>고르기 → 직접 돌려 맞추기</td><td>반 바퀴 돌리면 어떤 모양?</td><td>머릿속으로 돌려 보기</td></tr>
+<tr><td>조각 맞추기</td><td>빈 틀과 조각 2~4개</td><td>끌어 놓기</td><td>세모 2개로 네모 채우기</td><td>부분과 전체</td></tr>
+<tr><td>쌓기 블록 세기</td><td>쌓인 블록 그림</td><td>답 입력</td><td>뒤에 가려진 블록까지 몇 개?</td><td>보이지 않는 것 헤아리기</td></tr>
+<tr><td rowspan="2">규칙</td><td>반복 무늬</td><td>무늬 줄과 빈칸</td><td>끌어 놓기</td><td>🟥🟦🟥🟦□</td><td>되풀이 단위 찾기</td></tr>
+<tr><td>규칙 만들기</td><td>규칙 설명 한 줄</td><td>블록으로 이어 놓기</td><td>"빨강 둘, 파랑 하나"로 6칸 채우기</td><td>규칙을 말에서 행동으로</td></tr>
+<tr><td rowspan="2">순서</td><td>일의 순서</td><td>그림 3~5장</td><td>차례대로 줄 세우기</td><td>씨앗 → 새싹 → 꽃</td><td>앞뒤 관계, 원인과 결과</td></tr>
+<tr><td>줄 세우기</td><td>단서 1~2개와 인물 3명</td><td>키 순서로 놓기</td><td>민수는 지호보다 크다. 지호는 하나보다 크다</td><td>단서 잇기</td></tr>
+<tr><td rowspan="5">유추·추론</td><td>짝 관계</td><td>짝 한두 쌍과 물음 쌍</td><td>고르기 → 이유 고르기</td><td>강아지 → 뼈다귀, 토끼 → ?</td><td>관계 찾아 옮기기</td></tr>
+<tr><td>하나만 달라요</td><td>그림 4개</td><td>고르기 → 이유 고르기</td><td>사과, 배, 당근, 포도</td><td>공통점 찾기</td></tr>
+<tr><td>빠진 칸 찾기</td><td>2×2 또는 3×3 표</td><td>고르기</td><td>가로로 색이, 세로로 개수가 변하는 표</td><td>두 규칙을 함께 보기</td></tr>
+<tr><td>단서 추리</td><td>인물 3~4명과 단서 카드</td><td>단서를 짚으며 아닌 것 지우기</td><td>모자를 썼다. 안경은 쓰지 않았다</td><td>범위 좁히기, "아니다" 다루기</td></tr>
+<tr><td>왜 그럴까</td><td>결과 그림 1장, 보기 2~3장</td><td>원인 또는 다음 일 고르기</td><td>길이 젖어 있어요. 무슨 일이 있었을까요?</td><td>보이지 않는 것 짐작하기</td></tr>
+</table></div>
+
+<h2 id="g1">7. 게임: 문제와 사고력</h2>
+<h3>7.1 지금 게임 (모모의 공방 모험 15.2) <span class="st ok">구현됨</span></h3>
+<div class="tw"><table>
+<tr><th>문제</th><th>하는 일</th><th>예</th><th>쓰는 사고력</th><th>난이도가 오르면</th></tr>
+<tr><td>덧셈, 뺄셈</td><td>답 입력</td><td>14 + 9, 23 − 6</td><td>계산</td><td>수가 커진다 (1장 12까지 → 15장 40까지)</td></tr>
+<tr><td>곱셈, 나눗셈</td><td>답 입력</td><td>5 × 4, 15 ÷ 3</td><td>묶어 세기, 똑같이 나누기</td><td>2·3·5단에서 곱하는 수가 8까지</td></tr>
+<tr><td>□ 찾기</td><td>답 입력</td><td>7 + □ = 12</td><td>거꾸로 생각하기</td><td>수가 커진다</td></tr>
+<tr><td>두 단계 계산</td><td>답 입력</td><td>12 + 5 − 3, (15 ÷ 3) + 2</td><td>차례대로 하기, 중간 값 기억</td><td></td></tr>
+<tr><td>수 규칙</td><td>답 입력 또는 3개 중 고르기</td><td>4, 7, 10, □</td><td>규칙 찾기</td><td>커지는 수가 2·3에서 5까지</td></tr>
+<tr><td>조건에 맞는 수</td><td>3개 중 고르기</td><td>6보다 크고 11보다 작은 짝수</td><td>두 조건을 함께 만족하기</td><td>7장부터 나온다</td></tr>
+<tr><td>카드 위치 바꾸기</td><td>카드를 옮긴 뒤의 줄을 따라가 답 입력</td><td>카드 4장에서 2번째와 4번째를 바꾸면 왼쪽에서 3번째는?</td><td>순서 따라가기, 바뀌는 상태 기억</td><td>카드 4장·1번 이동 → 9장·3번 이동. 묻는 것도 "몇 번째" → "제자리 카드 수" → "제자리 카드의 차"</td></tr>
+<tr><td>같은 모양의 값 찾기</td><td>단서를 이어 숨은 수 입력</td><td>★ + ★ = 6, ★ + ● = 8, ● = ?</td><td>단서 잇기, 아는 것을 넣어 보기 (추론)</td><td>모양 2개 → 3개, 단서 2개 → 3개</td></tr>
+<tr><td>관 잇기</td><td>3×3 칸의 관을 돌려 물길 잇기</td><td></td><td>공간 감각, 길 계획</td><td>길이 길어진다</td></tr>
+<tr><td>레이저와 거울</td><td>거울을 돌려 빛을 목표에 맞추기</td><td></td><td>방향 예측, 결과 미리 그려 보기</td><td>거울 2개 → 3개</td></tr>
+<tr><td>상자 밀기</td><td>상자를 밀어 목표 칸에 놓기</td><td></td><td>몇 수 앞 내다보기, 되돌릴 수 없는 수 피하기</td><td></td></tr>
+<tr><td>제작 (3×3)</td><td>재료를 모양대로 놓기</td><td></td><td>모양 기억, 배치</td><td></td></tr>
+<tr><td>발판, 도르래, 기계 정지</td><td>끌어서 움직이고 때를 맞추기</td><td></td><td>차례와 타이밍, 원인과 결과</td><td></td></tr>
+</table></div>
+<p class="status">골렘은 장 끝에서 이 문제들을 5~9개 이어서 낸다. 각 장 2층의 "모모의 생각 장치"는 카드 위치 바꾸기나 같은 모양의 값 찾기를 낸다.</p>
+<h3>7.2 새 게임 (모모의 블록 섬) <span class="st new">기획</span></h3>
+<div class="tw"><table>
+<tr><th>게임 안의 일</th><th>쓰는 사고력</th><th>도감의 어느 유형과 같은가</th></tr>
+<tr><td>작업대 제작</td><td>계산, 모자란 수 찾기</td><td>6장 계산: □ 찾기, 세 수 계산</td></tr>
+<tr><td>재료 상자 정리</td><td>묶어 세기, 자릿값</td><td>5장: 같은 수씩 묶기, 자릿값</td></tr>
+<tr><td>아이템 이름표, 주문 블록</td><td>소리와 글자 잇기</td><td>1장: 파닉스 낱말</td></tr>
+<tr><td>주민과의 대화</td><td>듣고 뜻 전하기</td><td>4장: AI 톡 주제</td></tr>
+<tr><td>설계도 건축</td><td>대칭, 돌리기, 규칙 잇기, 블록 수 헤아리기</td><td>6장 도형과 규칙 전체</td></tr>
+<tr><td>유적의 문</td><td>관계 찾기, 단서 잇기, 범위 좁히기</td><td>6장 유추·추론 전체, 7.1의 같은 모양의 값</td></tr>
+<tr><td>다리와 길 놓기</td><td>몇 수 앞 내다보기, 필요한 재료 미리 세기</td><td>7.1의 상자 밀기, 관 잇기와 같은 계획 세우기</td></tr>
+<tr><td>밤의 몬스터</td><td>배운 것 다시 꺼내기</td><td>복습 차례가 된 낱말과 계산</td></tr>
+</table></div>
+
+<nav class="foot"><a href="05_star_economy_v1.html">← 05 별 경제 연결</a><a href="index.html">목록</a><a href="07_ux_review_v1.html">07 UI/UX 검토 →</a></nav>
+</div></body></html>

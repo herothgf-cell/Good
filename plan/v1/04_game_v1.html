@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>04 게임 v1 | 연준이의 칭찬 별나라</title><link rel="stylesheet" href="plan.css"></head>
+<body><div class="wrap">
+<header class="doc"><div class="line"><span class="num">04</span><span>연준이의 칭찬 별나라 · 기획서</span><span class="tag v">v1</span><span class="tag">신규</span><span class="tag">초안 2026-12-04</span></div>
+<h1>게임</h1><p>블록 세계형 새 게임, 학습을 도구로 녹이는 방법, 지금 게임의 처리</p></header>
+
+<h2>구현 현황 (2026-12-04 기준)</h2>
+<div class="tw"><table>
+<tr><th>장</th><th>내용</th><th>상태</th><th>비고</th></tr>
+<tr><td>2</td><td>지금 게임 (모모의 공방 모험 15.2)</td><td><span class="st ok">구현됨</span></td><td>15개 장, 서버 저장, 장 클리어 별</td></tr>
+<tr><td>3~6</td><td>블록 세계 게임</td><td><span class="st new">기획</span></td><td>방향 결정과 시안이 먼저</td></tr>
+<tr><td>7</td><td>학습 프로필 연결</td><td><span class="st new">기획</span></td><td></td></tr>
+<tr><td>8</td><td>화면 방식, 지금 게임 처리</td><td><span class="st wait">결정 대기</span></td><td>화면 방식은 2D로 결정(2026-12-04). 지금 게임 처리와 게임 시간이 남음</td></tr>
+</table></div>
+
+<h2>1. 목적</h2>
+<ul>
+<li>연준이가 좋아하는 블록 세계 놀이(캐고, 만들고, 짓기)를 중심에 둔다.</li>
+<li>학습은 게임을 막는 문이 아니라 <b>게임을 더 잘하게 해 주는 도구</b>로 넣는다. 문제를 풀면 더 빨리, 더 좋은 것을 얻는다. 풀지 않아도 놀 수는 있다.</li>
+<li>문제 난이도는 학습 화면과 같은 프로필에서 가져온다. 게임에서 푼 것도 학습 기록에 더한다.</li>
+</ul>
+<p class="note">블록 세계 "방식"의 게임을 우리 것으로 새로 만든다. 다른 게임의 이름, 캐릭터, 그림, 소리, 지도를 가져오지 않는다. 주인공은 지금의 모모와 공방 세계를 이어 쓴다. 제목은 가칭 <b>"모모의 블록 섬"</b>.</p>
+
+<h2>2. 지금 게임에서 이어 갈 것 <span class="st ok">구현됨</span></h2>
+<div class="tw"><table>
+<tr><th>이어 간다</th><th>바꾼다</th></tr>
+<tr><td>모모와 공방 세계, 친근한 몬스터</td><td>정해진 길을 따라가는 15개 장 → 자유롭게 돌아다니는 섬</td></tr>
+<tr><td>채굴, 3×3 제작, 도구</td><td>장 끝 골렘의 연속 문제 → 놀이 중간의 짧은 문제</td></tr>
+<tr><td>제한 시간과 벌점 없음, "쉬기 · 저장"</td><td>장 번호로 정하는 난이도 → 학습 프로필로 정하는 난이도</td></tr>
+<tr><td>문제 생성기(계산, 규칙, 카드, 같은 모양의 값), 반복 줄이기</td><td>수학만 → 영어와 추론 포함</td></tr>
+<tr><td>서버 저장(<code>game_saves</code>), 별 연결</td><td>장 클리어 별 → 퀘스트 완료 별</td></tr>
+</table></div>
+
+<h2>3. 놀이의 뼈대 <span class="st new">기획</span></h2>
+<div class="flow">
+<div><b>돌아다닌다</b>섬의 숲, 동굴, 바닷가</div>
+<div><b>캔다</b>나무, 돌, 광석 블록</div>
+<div><b>만든다</b>작업대에서 도구와 건축 재료</div>
+<div><b>짓는다</b>집, 다리, 공방. 자유 건축과 설계도 건축</div>
+<div class="s"><b>돕는다</b>주민의 부탁(퀘스트)을 끝내면 새 섬이 열린다</div>
+</div>
+<ul>
+<li>한 번 놀이는 10~15분을 기준으로 한다. 퀘스트 하나가 5분 안쪽에 끝난다.</li>
+<li>싸움과 죽음은 없다. 밤에는 몬스터가 장난을 치고(재료를 숨김), 문제를 풀어 달래면 친구가 된다.</li>
+<li>자유 건축은 언제나 열려 있다. 학습을 하지 않아도 지을 수 있다.</li>
+</ul>
+
+<h3>화면 시안</h3>
+<div class="mock">
+<div class="phone land">
+<div class="top"><span>🏝️ 시작 섬 · 다리를 놓자</span><span>🪵 15 &nbsp; 🪨 8 &nbsp; <b style="color:var(--ink)">✦ 23</b></span></div>
+<div class="world">
+<span style="left:14px;top:22px">🌳</span><span style="left:52px;top:30px">🌳</span><span style="left:300px;top:26px">🏠</span><span style="left:352px;top:40px">🧑‍🌾</span>
+<span style="left:118px;top:58px">🤖</span>
+<i class="blk" style="left:176px;top:87px;background:#b98a56"></i><i class="blk" style="left:198px;top:87px;background:#b98a56"></i><i class="blk" style="left:220px;top:87px;background:none;border:1.5px dashed #fff"></i><i class="blk" style="left:242px;top:87px;background:none;border:1.5px dashed #fff"></i>
+<i class="blk" style="left:176px;top:109px;background:#3f8fb5;width:88px;height:41px;border:none"></i>
+<i class="blk" style="left:66px;top:109px;background:#6d6f7a"></i><i class="blk" style="left:88px;top:109px;background:#6d6f7a"></i><i class="blk" style="left:44px;top:131px;background:#c9a13b"></i>
+</div>
+<div class="row" style="justify-content:space-between;margin-top:8px"><span>← → ↑ ↓</span><span>⛏️ 🪓 🧱 ▣</span><span><b>캐기</b> · 놓기</span></div>
+</div>
+<div class="phone">
+<div class="top"><span>🔨 작업대</span><span>× 닫기</span></div>
+<div class="say">🤖 다리에 나무 27개가 필요해. 지금 15개 있어.</div>
+<div class="q">몇 개 더 캐야 할까?</div>
+<div class="big" style="font-size:24px">15 + □ = 27</div>
+<div class="row"><div class="cell">1</div><div class="cell">2</div><div class="cell">3</div><div class="cell">…</div></div>
+<span class="btn">확인</span>
+<span class="btn ghost">그냥 만들기</span>
+</div>
+<div class="cap"><p><b>왼쪽: 섬 화면(가로).</b> 지금 게임처럼 옆에서 본다. 땅과 물 위에 블록을 캐고 놓는다. 점선 칸은 설계도가 알려 주는 놓을 자리다. 위에 재료와 별 개수가 있다.</p><p><b>오른쪽: 제작 문제.</b> 작업대를 열면 문제 하나가 나온다. 맞히면 재료를 더 받고, "그냥 만들기"로 지나갈 수도 있다.</p><p>그림은 구성을 보여 주는 약도이고 실제 그림체는 지금 게임을 따른다.</p></div>
+</div>
+
+<h2>4. 학습을 넣는 자리 <span class="st new">기획</span></h2>
+<div class="tw"><table>
+<tr><th>게임 안의 일</th><th>들어가는 학습</th><th>예</th><th>풀면</th></tr>
+<tr><td>작업대 제작</td><td>계산 (<a href="03_math_v1.html">03</a> 3장)</td><td>"다리에 나무 27개가 필요해. 지금 15개 있어. 몇 개 더?"</td><td>재료 1.5배, 틀려도 제작은 된다</td></tr>
+<tr><td>재료 상자 정리</td><td>묶어 세기, 자릿값</td><td>돌 10개씩 묶어 34개 넣기</td><td>상자 칸이 늘어난다</td></tr>
+<tr><td>아이템 이름표</td><td>파닉스 읽기와 쓰기 (<a href="02_english_v1.html">02</a>)</td><td>소리를 듣고 <code>rock</code> 이름표 고르기 → 글자 블록으로 쓰기</td><td>이름표 붙은 아이템이 도감에 등록</td></tr>
+<tr><td>마법 주문 블록</td><td>지금 단원의 단어 읽기</td><td>문에 적힌 <code>ship</code>을 읽으면 배가 나타난다</td><td>새 길이 열린다</td></tr>
+<tr><td>주민과의 대화</td><td>AI 톡 회화 (<a href="02_english_v1.html">02</a> 6장)</td><td>주민이 "What do you need?" → "I need wood."</td><td>부탁한 재료를 받는다</td></tr>
+<tr><td>설계도 건축</td><td>도형, 대칭, 규칙 (<a href="03_math_v1.html">03</a> 4장)</td><td>반쪽 설계도를 보고 나머지 반 완성하기, 벽 무늬 규칙 이어 놓기</td><td>특별한 건물 완성</td></tr>
+<tr><td>유적의 문</td><td>유추·추론 (<a href="03_math_v1.html">03</a> 5장)</td><td>빠진 칸 찾기, 같은 모양의 값, 단서 추리</td><td>보물 방, 희귀 재료</td></tr>
+<tr><td>밤의 몬스터</td><td>복습 문제</td><td>복습 차례가 된 단어나 계산 1~2문제</td><td>몬스터가 친구가 되어 재료를 돌려준다</td></tr>
+</table></div>
+<h3>4.1 넣는 규칙</h3>
+<ul>
+<li>문제는 한 번에 1~3개. 지금 게임의 연속 5~9문제보다 짧게, 대신 자주.</li>
+<li>틀려도 잃는 것이 없다. 힌트를 본 뒤 다시 풀거나 그냥 지나갈 수 있다.</li>
+<li>같은 10분 안에 같은 종류의 문제가 이어지지 않게 한다.</li>
+<li>하루에 게임 안 문제 수에 상한을 둔다(가정값 15문제). 그 뒤로는 문제 없이 논다.</li>
+</ul>
+
+<h2>5. 섬과 진행 <span class="st new">기획</span></h2>
+<div class="tw"><table>
+<tr><th>섬</th><th>주된 놀이</th><th>주된 학습</th></tr>
+<tr><td>시작 섬 (숲과 공방)</td><td>캐기, 첫 제작, 첫 집</td><td>계산 C1~C3, 파닉스 구간 A</td></tr>
+<tr><td>돌 언덕 섬</td><td>동굴, 다리 짓기</td><td>계산 C4~C5, 파닉스 구간 B, 도형</td></tr>
+<tr><td>바닷가 마을 섬</td><td>주민, 거래, 배</td><td>AI 톡, 파닉스 구간 C, 순서</td></tr>
+<tr><td>유적 섬</td><td>퍼즐 방, 보물</td><td>유추·추론, 파닉스 구간 D~E</td></tr>
+</table></div>
+<p class="status">섬이 열리는 것은 퀘스트 수로 정한다. 학습 단계가 낮아도 다음 섬에 갈 수 있고, 섬의 문제는 그때의 프로필 단계로 나온다. 섬 구성은 초안이다.</p>
+
+<h2>6. 진행 순서 (시안 먼저)</h2>
+<div class="tw"><table>
+<tr><th>단계</th><th>산출물</th><th>확인할 것</th></tr>
+<tr><td>① 방향 결정</td><td>8장의 화면 방식 선택</td><td>연준이가 어떤 모습을 좋아하는지</td></tr>
+<tr><td>② 시안</td><td>게임 코드와 분리된 단독 HTML. 걷기, 블록 캐기, 놓기, 제작 문제 하나</td><td>iPad에서의 조작감, 연준이의 반응</td></tr>
+<tr><td>③ 첫 섬</td><td>시작 섬, 퀘스트 5개, 계산과 이름표 문제</td><td>10분 놀이가 이어지는지, 문제를 피하는지 푸는지</td></tr>
+<tr><td>④ 연결</td><td>학습 프로필, 서버 저장, 별</td><td>다른 기기에서 이어 하기</td></tr>
+<tr><td>⑤ 넓히기</td><td>나머지 섬, AI 톡 주민, 추론 유적</td><td></td></tr>
+</table></div>
+
+<h2>7. 학습 프로필 연결 <span class="st new">기획</span></h2>
+<ul>
+<li>게임은 시작할 때 프로필(영어 단원, 계산 단계, 추론 단계, 복습 목록)을 읽는다. 서버가 안 되면 기기에 남은 마지막 값을 쓴다.</li>
+<li>게임에서 푼 결과는 "게임에서 스스로 / 힌트 받음"으로 프로필에 보낸다. 단계를 올리고 내리는 판정은 학습 화면의 세트만 쓰고, 게임 결과는 참고 기록과 복습 처리에만 쓴다(게임은 서둘러 누르기 쉬워서).</li>
+<li>퀘스트 완료는 지금의 장 클리어와 같은 길(<code>game/chapter-clear</code> 방식)로 서버에 보내 별 규칙을 적용한다.</li>
+</ul>
+
+<h2>8. 미결 사항</h2>
+<div class="ask">
+<p><b>① 화면 방식</b></p>
+<div class="tw"><table>
+<tr><th>안</th><th>모습</th><th>좋은 점</th><th>부담</th></tr>
+<tr><td><b>A. 옆에서 보는 2D 블록 세계 (추천)</b></td><td>땅을 옆에서 자른 모습. 좌우로 걷고 위아래로 캐고 쌓는다</td><td>지금 게임의 Canvas 엔진, 조작, 저장을 이어 쓴다. iPad에서 가볍다. 시안이 빨리 나온다</td><td>3D 블록 게임과 모습이 다르다</td></tr>
+<tr><td>B. 3D 블록 세계</td><td>1인칭 또는 어깨 너머 시점의 입체 블록</td><td>연준이가 아는 모습과 가장 가깝다</td><td>새 엔진이 필요하다. 터치 조작(시점 돌리기 + 블록 놓기)이 어렵고 화면 정보가 많아 집중이 흩어질 수 있다. 개발 기간이 길다</td></tr>
+<tr><td>C. 위에서 보는 2D</td><td>지도를 내려다보며 걷고 블록을 놓는다</td><td>길 찾기와 건축 배치가 쉽다. 도형·대칭 퍼즐에 잘 맞는다</td><td>"캐서 내려가는" 재미가 약하다</td></tr>
+</table></div>
+<p><b>→ 결정(2026-12-04): 2D.</b> 추천안이었던 A(옆에서 보는 2D)로 시안을 만든다. 위에서 보는 C를 뜻하신 것이라면 알려 주시면 바꾼다. 3D(B)는 하지 않는다.</p>
+<p><b>② 지금 게임(모모의 공방 모험)</b>: 새 게임의 첫 섬이 나올 때까지는 그대로 둔다. 그 뒤 (가) 메뉴에 둘 다 두기, (나) 새 게임으로 완전히 바꾸기 중에서 정한다. 추천: (가)로 시작하고 연준이가 옛 게임을 하지 않으면 내린다. 저장 기록은 지우지 않는다.</p>
+<p><b>③ 게임 시간</b>: 게임을 시간 쿠폰으로만 열지, 자유롭게 둘지. (<a href="05_star_economy_v1.html">05</a> 4장)</p>
+<p><b>④ Unity 본편</b>(<code>D:\Git\MazeMath</code>): 이 계획은 웹판만 다룬다. Unity 쪽은 멈춰 두는 것으로 가정했다.</p>
+</div>
+
+<nav class="foot"><a href="03_math_v1.html">← 03 수학</a><a href="index.html">목록</a><a href="05_star_economy_v1.html">05 별 경제 연결 →</a></nav>
+</div></body></html>

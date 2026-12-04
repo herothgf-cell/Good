@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>07 UI/UX 검토 v1 | 연준이의 칭찬 별나라</title><link rel="stylesheet" href="plan.css"></head>
+<body><div class="wrap">
+<header class="doc"><div class="line"><span class="num">07</span><span>연준이의 칭찬 별나라 · 기획서</span><span class="tag v">v1</span><span class="tag">검토</span><span class="tag">2026-12-04</span></div>
+<h1>UI/UX 검토</h1><p>지금 화면을 직접 띄워 보고 찾은 문제와, 새 화면을 만들 때 지킬 기준</p></header>
+
+<h2>검토한 방법</h2>
+<ul>
+<li>2026-12-04에 저장소를 빌드한 <b>체험판</b>을 휴대폰 크기(390×844)로 띄워 아이·보호자 화면을 하나씩 캡처해 보았다. 게임은 가로(844×390)로 보았다.</li>
+<li>본 것: 화면 캡처 16장. 보지 못한 것: 실제 iPad·휴대폰에서의 터치, 소리, 실제 로그인 상태(공유 모드), 연준이가 쓰는 모습. 그래서 아래는 화면 구성에 대한 의견이고, 실제 사용성은 연준이가 써 보는 것으로 확인해야 한다.</li>
+<li>캡처 위쪽의 "체험 모드" 띠는 체험판에만 나온다.</li>
+</ul>
+<p>중요도: <span class="sev h">높음</span> 연준이가 혼자 쓰기 어렵게 만든다 · <span class="sev m">중간</span> 불편하거나 헷갈린다 · <span class="sev l">낮음</span> 다듬으면 좋다</p>
+
+<h2>1. 잘 되어 있는 것 (유지)</h2>
+<ul>
+<li>칭찬 편지가 아이 홈의 맨 위에 크게 온다. 누가, 무엇을 칭찬했는지가 한눈에 보인다.</li>
+<li>버튼이 크고 간격이 넉넉하다. 숫자 키패드가 화면에 있어 키보드를 띄우지 않아도 된다.</li>
+<li>학습 화면에 "서두르지 않아도 괜찮아요"가 있고 제한 시간이 없다. 힌트와 풀이가 벌점 없이 열려 있다.</li>
+<li>계산 문제에 십 막대와 낱개 그림이 함께 나온다.</li>
+<li>게임은 그림이 차분하고 한 화면에 할 일이 한 줄로 적혀 있다("오른쪽 숫자 장치로 가서 조사해요").</li>
+</ul>
+
+<h2>2. 아이 화면</h2>
+<div class="shots">
+<figure><img src="img/child_home.jpg" alt="아이 홈"><figcaption><b>아이 홈</b></figcaption></figure>
+<figure><img src="img/child_earn.jpg" alt="별 받기"><figcaption><b>별 받기</b></figcaption></figure>
+<figure><img src="img/child_shop.jpg" alt="상점"><figcaption><b>상점</b></figcaption></figure>
+</div>
+<div class="tw"><table>
+<tr><th>#</th><th>본 것</th><th>왜 문제인가</th><th>제안</th><th>중요도</th></tr>
+<tr><td>A1</td><td>아이 홈과 아래 메뉴(홈, 별 받기, 상점, 내 쿠폰)에 학습과 게임이 없다</td><td>배우고 노는 것이 이 계획의 중심인데 들어가는 문이 없다. 게임 카드는 보호자가 켜야 홈에 생긴다</td><td>아래 메뉴를 "홈 · 배우기 · 놀기 · 상점"으로 바꾸고, 내 쿠폰은 상점 안으로, 별 받기는 홈 안으로 옮긴다</td><td><span class="sev h">높음</span></td></tr>
+<tr><td>A2</td><td>홈에 "오늘 할 일"이 없다</td><td>무엇부터 할지 스스로 정해야 한다. 시작이 어려운 아이에게는 첫 버튼 하나가 필요하다</td><td>홈 맨 위에 "오늘의 모험" 카드: 영어 1회차, 수학 1세트를 큰 버튼 두 개로. 끝내면 체크와 별이 그 자리에서 보인다 (아래 5장 시안)</td><td><span class="sev h">높음</span></td></tr>
+<tr><td>A3</td><td>별 잔액("내가 모은 별 23개")이 편지 카드 아래에 있어 스크롤해야 보이기도 한다</td><td>별은 이 앱의 중심 숫자다. 어느 화면에서든 보여야 방금 받은 별이 실감 난다</td><td>윗줄 오른쪽에 별 개수를 항상 표시한다. 별을 받으면 그 숫자가 올라가는 움직임을 준다</td><td><span class="sev m">중간</span></td></tr>
+<tr><td>A4</td><td>상점 위에 영어 작은 글씨 "PICK YOUR LITTLE HAPPINESS", 그 아래 설명 두 문단</td><td>연준이가 읽지 못하거나 읽지 않는 글이 화면의 3분의 1을 쓴다</td><td>영어 문구를 빼고 설명은 한 줄로. 첫 선물이 스크롤 없이 보이게 한다</td><td><span class="sev m">중간</span></td></tr>
+<tr><td>A5</td><td>상점에서 한 화면에 선물이 하나만 보인다</td><td>고르려면 길게 내려야 한다. 비교가 어렵다</td><td>선물을 두 칸 격자로 줄이고(그림, 이름, 별 수), 누르면 자세히 본다. 지금 별로 살 수 있는 것에 표시를 한다</td><td><span class="sev m">중간</span></td></tr>
+<tr><td>A6</td><td>"별 받기"는 할 수 있는 행동 목록인데, 눌러도 아무 일이 없는 안내 카드다</td><td>버튼처럼 생겼는데 눌리지 않으면 헷갈린다</td><td>홈의 한 구역으로 옮기고 카드 모양을 목록 모양으로 낮춘다. 또는 "했어요"를 눌러 보호자에게 알리는 기능으로 만든다(결정 필요)</td><td><span class="sev l">낮음</span></td></tr>
+</table></div>
+
+<h2>3. 학습 화면</h2>
+<div class="shots">
+<figure><img src="img/lab_phonics_1.jpg" alt="파닉스"><figcaption><b>파닉스 한 단계</b></figcaption></figure>
+<figure><img src="img/lab_calc_1.jpg" alt="두 자리 계산"><figcaption><b>두 자리 계산</b></figcaption></figure>
+<figure><img src="img/lab_patterns_1.jpg" alt="규칙과 빈칸"><figcaption><b>규칙과 빈칸</b></figcaption></figure>
+<figure><img src="img/lab_conversation.jpg" alt="AI 영어 회화"><figcaption><b>AI 영어 회화</b></figcaption></figure>
+</div>
+<p class="status">지금은 보호자 테스트용 화면이다. 아래는 이 화면을 연준이에게 공개할 때 고쳐야 할 것이다.</p>
+<div class="tw"><table>
+<tr><th>#</th><th>본 것</th><th>왜 문제인가</th><th>제안</th><th>중요도</th></tr>
+<tr><td>B1</td><td>계산 화면에서 문제, 그림, 답 칸, 키패드가 한 화면에 다 들어오지 않는다. 키패드 7~0이 아래 메뉴에 가려 스크롤해야 한다</td><td>문제를 보려면 올리고 답을 누르려면 내려야 한다. 그 사이에 수를 머리에 들고 있어야 해서 기억 부담이 커진다(<a href="03_math_v1.html">03</a> 2.1)</td><td>학습 중에는 아래 메뉴를 숨긴다. 십 막대 그림을 작게(두 수를 옆으로 나란히) 하고, 키패드 높이를 줄여 한 화면에 넣는다</td><td><span class="sev h">높음</span></td></tr>
+<tr><td>B2</td><td>학습 중에도 아래에 보호자 메뉴 6개가 그대로 있다</td><td>잘못 누르면 문제에서 나가 버린다. 눈길을 끄는 것이 많다</td><td>활동 중에는 "← 그만하기" 하나만 남긴다. AI 회화 화면은 이미 그렇게 하고 있다</td><td><span class="sev h">높음</span></td></tr>
+<tr><td>B3</td><td>세트가 몇 문항 중 몇 번째인지 캡처한 화면 범위에서는 보이지 않는다</td><td>끝이 보이지 않으면 시작하기 어렵고 중간에 그만두기 쉽다</td><td>화면 맨 위에 칸 5개짜리 진행 표시를 고정한다. 푼 칸이 채워진다</td><td><span class="sev h">높음</span></td></tr>
+<tr><td>B4</td><td>파닉스 화면에 안내 문장이 다섯 군데 있다(위 안내, "오늘의 소리", "AI가 생성한 음성이에요", 계정 안내, "서두르지 않아도")</td><td>보호자에게는 필요한 설명이지만 아이에게는 읽을 것이 너무 많다. 정작 낱말 <code>fat</code>은 그 사이에 묻힌다</td><td>아이 화면에는 그림, 낱말, 듣기 버튼, 다음 버튼만 둔다. 안내는 모모가 한 줄로 말하고, 나머지 설명은 보호자 화면에만 둔다</td><td><span class="sev h">높음</span></td></tr>
+<tr><td>B5</td><td>첫 낱말이 <code>fat</code>(뚱뚱한)이고 그림은 고양이다</td><td>그림과 뜻이 바로 이어지지 않는다. 교재 순서대로이긴 하다</td><td>회차의 첫 낱말은 그림이 분명한 것(hat, jam)으로 시작한다. fat은 뒤로 보낸다</td><td><span class="sev l">낮음</span></td></tr>
+<tr><td>B6</td><td>규칙 문제의 수 배열이 줄을 넘어가 15만 다음 줄에 떨어지고, 화살표가 끝에 남는다</td><td>차례를 따라가야 하는 문제에서 줄이 끊기면 규칙이 안 보인다</td><td>칸을 줄여 한 줄에 넣거나, 넘칠 때는 3개씩 두 줄로 나눈다</td><td><span class="sev m">중간</span></td></tr>
+<tr><td>B7</td><td>규칙 문제의 안내가 세 줄짜리 긴 문장이다("매번 1씩 커지는 규칙이에요. 첫 수에서부터 차례로 적용하면…")</td><td>문장을 읽는 것이 문제를 푸는 것보다 어렵다</td><td>"1씩 커져요. 빈칸은?"으로 줄인다. 긴 설명은 힌트 안으로</td><td><span class="sev m">중간</span></td></tr>
+<tr><td>B8</td><td>"답 확인" 버튼이 답 칸 옆에 있고 키패드는 그 아래에 있다</td><td>숫자를 누른 뒤 손이 위로 다시 올라가야 한다</td><td>확인 버튼을 키패드의 오른쪽 아래 칸으로 옮긴다</td><td><span class="sev l">낮음</span></td></tr>
+<tr><td>B9</td><td>AI 회화 화면 위에 "AI 연결 상태 확인", "음성만 멈추기", "새 대화" 버튼 세 개가 있고, 아래는 글 입력 칸이 크다</td><td>연결 확인은 보호자가 할 일이다. 연준이는 글을 치기보다 말한다</td><td>아이 화면은 큰 마이크 버튼 하나를 가운데 아래에 두고, 글 입력은 작은 "글로 쓰기"로 접는다. 연결은 들어올 때 자동으로 확인한다. 위에는 남은 차례(예: 6번 중 2번)를 보여 준다</td><td><span class="sev h">높음</span></td></tr>
+<tr><td>B10</td><td>답을 맞혔을 때와 세트를 끝냈을 때의 화면은 이번 캡처에 없다</td><td>보상이 바로 보이는지가 이 계획에서 가장 중요하다(<a href="05_star_economy_v1.html">05</a> 3장)</td><td>세트 끝 화면: 큰 별 +1, 오늘 한 것 체크, "한 번 더"와 "오늘은 여기까지"를 같은 크기로. 구현 때 이 화면부터 시안으로 확인한다</td><td><span class="sev h">높음</span></td></tr>
+</table></div>
+
+<h2>4. 보호자 화면과 게임</h2>
+<div class="shots">
+<figure><img src="img/guardian_home.jpg" alt="보호자 홈"><figcaption><b>보호자 홈</b></figcaption></figure>
+<figure><img src="img/lab_home.jpg" alt="학습 테스트"><figcaption><b>학습 테스트 첫 화면</b></figcaption></figure>
+</div>
+<div class="shots wide">
+<figure><img src="img/game_title.jpg" alt="게임 첫 화면"><figcaption><b>게임 첫 화면</b></figcaption></figure>
+<figure><img src="img/game_play.jpg" alt="게임 진행"><figcaption><b>게임 진행 (1장)</b></figcaption></figure>
+</div>
+<div class="tw"><table>
+<tr><th>#</th><th>본 것</th><th>왜 문제인가</th><th>제안</th><th>중요도</th></tr>
+<tr><td>C1</td><td>보호자 홈의 빠른 버튼 5개가 좁아 글자가 "별 / 직접 지 / 급", "학 / 습 테스 / 트"처럼 끊긴다</td><td>읽기 어렵고 깨져 보인다</td><td>버튼을 2줄(3개 + 2개)로 하거나 글자를 "칭찬, 별 지급, 보상, 학습, 게임"으로 줄인다</td><td><span class="sev m">중간</span></td></tr>
+<tr><td>C2</td><td>보호자 홈에 연준이의 학습 상황이 없다. 별, 승인 대기, 제공 대기만 있다</td><td>학습이 공개되면 "오늘 무엇을 했나, 어디가 막히나"가 보호자가 가장 먼저 보고 싶은 것이 된다</td><td>"오늘 연준이" 카드: 한 것(영어 1회차, 수학 1세트), 지금 단계, 확인할 별. 누르면 주간 기록</td><td><span class="sev h">높음</span></td></tr>
+<tr><td>C3</td><td>학습 테스트 첫 화면이 안내 카드로 시작해 첫 활동은 스크롤해야 나온다</td><td>매번 같은 안내를 지나가야 한다</td><td>안내 카드는 접어 두고 활동 목록을 위로 올린다</td><td><span class="sev l">낮음</span></td></tr>
+<tr><td>C4</td><td>앱은 보라색과 흰색, 게임은 청록색과 크림색이다. 글꼴과 버튼 모양도 다르다</td><td>다른 앱으로 넘어간 느낌이 든다. 게임에서 받은 별이 같은 별이라는 것이 잘 전해지지 않는다</td><td>색을 통일하지는 않는다(게임의 분위기는 장점이다). 대신 별 모양(✦)과 별 개수 표시, 모모 캐릭터를 양쪽에 똑같이 쓴다. 학습 화면의 안내자를 모모로 한다</td><td><span class="sev m">중간</span></td></tr>
+<tr><td>C5</td><td>게임 아래 도구 칸에 숫자 1~5가 작게 붙어 있고 아이콘이 흐리다(아직 없는 도구)</td><td>무엇인지, 왜 흐린지 처음에는 알기 어렵다</td><td>새 게임에서는 가진 것만 보여 주고 빈 칸은 비워 둔다</td><td><span class="sev l">낮음</span></td></tr>
+<tr><td>C6</td><td>게임은 가로 화면, 앱은 세로 화면이다</td><td>오갈 때마다 기기를 돌려야 한다</td><td>새 게임은 가로로 유지한다(블록 세계는 가로가 낫다). 게임에서 앱으로 돌아오는 버튼에 "화면을 세워 주세요" 안내를 한 번 보여 준다</td><td><span class="sev l">낮음</span></td></tr>
+</table></div>
+
+<h2>5. 새 아이 홈 시안</h2>
+<div class="mock">
+<div class="phone">
+<div class="top"><span>✦ 칭찬 별나라</span><b style="color:var(--ink)">✦ 23</b></div>
+<div class="say">🤖 모모: 오늘은 두 가지만 하자!</div>
+<div class="row"><div class="cell sel">🔤<small>영어 한 번<br>5분 · ✦1</small></div><div class="cell">🧮<small>수학 한 번<br>5분 · ✦1</small></div></div>
+<div class="hint">이번 주 ●●○ (3일 채우면 ✦3)</div>
+<div class="say" style="margin-top:10px">💌 엄마의 칭찬 편지가 왔어요 <b>+3</b></div>
+<span class="btn ghost">🎮 모모의 블록 섬 · 20분 쿠폰 있음</span>
+<div class="row" style="margin-top:12px;font-size:11.5px;color:var(--sub)"><span>⌂ 홈</span><span>📚 배우기</span><span>🎮 놀기</span><span>🎁 상점</span></div>
+</div>
+<div class="cap"><p><b>바뀌는 점</b></p><ul>
+<li>별 개수가 윗줄에 항상 있다 (A3)</li>
+<li>오늘 할 일 두 개가 맨 위에 큰 버튼으로 있다. 걸리는 시간과 받는 별이 버튼에 적혀 있다 (A2)</li>
+<li>칭찬 편지는 한 줄 카드로 줄이고, 누르면 지금의 큰 편지 화면이 열린다</li>
+<li>연속 기록 대신 "이번 주 3일" 칸을 쓴다</li>
+<li>아래 메뉴가 홈, 배우기, 놀기, 상점이다 (A1)</li>
+</ul><p>편지를 맨 위에서 내리는 것이 걱정된다면, 새 편지가 온 날에는 편지 카드를 맨 위로 올리는 방법도 있다. 이 부분은 결정이 필요하다.</p></div>
+</div>
+
+<h2>6. 새 화면을 만들 때의 기준</h2>
+<div class="tw"><table>
+<tr><th>기준</th><th>내용</th></tr>
+<tr><td>한 화면</td><td>문제, 그림, 답하는 곳이 스크롤 없이 한 화면에 들어온다 (390×844 기준)</td></tr>
+<tr><td>글</td><td>아이 화면의 안내는 한 줄, 20자 안쪽. 긴 설명은 힌트 안이나 보호자 화면으로</td></tr>
+<tr><td>진행 표시</td><td>모든 활동의 맨 위에 남은 칸이 보인다</td></tr>
+<tr><td>나가는 길</td><td>활동 중에는 "그만하기" 하나만. 누르면 지금까지 한 것이 저장된다</td></tr>
+<tr><td>누르는 곳</td><td>버튼은 높이 48px 이상, 주 버튼은 화면 아래쪽 엄지가 닿는 곳에</td></tr>
+<tr><td>움직임</td><td>꾸미는 움직임은 정답과 별에만 쓴다. 문제를 푸는 동안에는 화면이 가만히 있다</td></tr>
+<tr><td>틀렸을 때</td><td>빨간색과 ×를 쓰지 않는다. "다시 볼까?"와 힌트 버튼이 나온다</td></tr>
+<tr><td>보상</td><td>세트가 끝나면 다음 화면이 아니라 그 화면에서 별이 올라간다</td></tr>
+<tr><td>안내자</td><td>학습과 게임 모두 모모가 안내한다</td></tr>
+<tr><td>확인</td><td>새 화면은 코드 전에 시안(HTML)을 먼저 만들어 연준이에게 보여 준다</td></tr>
+</table></div>
+
+<h2>7. 미결 사항</h2>
+<div class="ask"><ul>
+<li><b>아이 홈의 맨 위</b>: 오늘 할 일을 올릴지(5장 시안), 지금처럼 칭찬 편지를 둘지.</li>
+<li><b>아래 메뉴 바꾸기</b>: "홈 · 배우기 · 놀기 · 상점"으로 바꾸고 내 쿠폰을 상점 안으로 넣어도 될지.</li>
+<li><b>"별 받기"의 "했어요" 버튼</b>(A6)을 만들지.</li>
+<li><b>연준이가 쓰는 기기</b>: iPad가 주인지 휴대폰이 주인지. iPad라면 화면 기준을 768×1024로 잡는다.</li>
+</ul></div>
+
+<nav class="foot"><a href="06_catalog_v1.html">← 06 학습 도감</a><a href="index.html">목록</a><span></span></nav>
+</div></body></html>

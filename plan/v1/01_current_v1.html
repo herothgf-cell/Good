@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>01 현재 구현 정리 v1 | 연준이의 칭찬 별나라</title><link rel="stylesheet" href="plan.css"></head>
+<body><div class="wrap">
+<header class="doc"><div class="line"><span class="num">01</span><span>연준이의 칭찬 별나라 · 기획서</span><span class="tag v">v1</span><span class="tag">기록</span><span class="tag">2026-12-04 기준</span></div>
+<h1>현재 구현 정리</h1><p>지금 저장소에 들어 있는 기능을 기획서 형태로 다시 적은 문서</p></header>
+
+<h2>구현 현황 (2026-12-04 기준)</h2>
+<p class="status">코드와 <code>docs/</code>를 읽어 적었다. 운영 서버 반영 여부는 확인하지 않았고, 문서에 적힌 대로 옮겼다.</p>
+<div class="tw"><table>
+<tr><th>장</th><th>내용</th><th>상태</th><th>비고</th></tr>
+<tr><td>2</td><td>칭찬 별과 원장</td><td><span class="st ok">구현됨</span></td><td>운영 중</td></tr>
+<tr><td>3</td><td>상점·뽑기·보관함·시간 쿠폰</td><td><span class="st ok">구현됨</span></td><td>뽑기는 아이 화면에서 기본 숨김</td></tr>
+<tr><td>4</td><td>가족과 역할</td><td><span class="st ok">구현됨</span></td><td>가족당 아이 1명</td></tr>
+<tr><td>5</td><td>학습</td><td><span class="st part">일부 구현</span></td><td>새 활동은 보호자 테스트 전용</td></tr>
+<tr><td>6</td><td>AI 영어 대화</td><td><span class="st part">일부 구현</span></td><td>보호자 전용, 아이 음성 미공개</td></tr>
+<tr><td>7</td><td>게임</td><td><span class="st ok">구현됨</span></td><td>모모의 공방 모험 15.2</td></tr>
+<tr><td>8</td><td>게임·학습 별 연결</td><td><span class="st ok">구현됨</span></td><td>기본값은 모두 미지급. 운영 반영 확인 필요</td></tr>
+</table></div>
+
+<h2>1. 제품 한 줄</h2>
+<p>가족이 연준이의 좋은 행동에 별을 붙여 주고, 연준이는 모은 별로 선물과 쿠폰을 바꾸는 가족 공유 웹앱이다. 여기에 학습(영어·수학)과 게임이 붙어 있고, 2026-12-01부터 세 가지의 별이 한 잔액으로 모이는 구조가 들어갔다.</p>
+<ul>
+<li>주소: <a href="https://herothgf-cell.github.io/Good/">https://herothgf-cell.github.io/Good/</a> , 게임은 <a href="https://herothgf-cell.github.io/Good/game/">/Good/game/</a></li>
+<li>만든 방식: TypeScript 정적 PWA + Supabase(DB, 인증, Edge Function). 게임은 HTML/Canvas.</li>
+<li>배포: <code>main</code>에 올리면 검사 통과 뒤 GitHub Pages로 자동 배포. 서버 규칙(Edge Function)과 DB 변경은 따로 적용해야 한다.</li>
+</ul>
+
+<h3>지금 화면 (체험판 캡처, 2026-12-04)</h3>
+<div class="shots">
+<figure><img src="img/child_home.jpg" alt="아이 홈"><figcaption><b>아이 홈</b> 칭찬 편지와 모은 별</figcaption></figure>
+<figure><img src="img/child_earn.jpg" alt="별 받기"><figcaption><b>별 받기</b> 칭찬받을 수 있는 행동</figcaption></figure>
+<figure><img src="img/child_shop.jpg" alt="상점"><figcaption><b>상점</b> 별로 선물 교환</figcaption></figure>
+<figure><img src="img/child_inventory.jpg" alt="내 쿠폰"><figcaption><b>내 쿠폰</b> 사용 요청</figcaption></figure>
+<figure><img src="img/child_letters.jpg" alt="칭찬 편지"><figcaption><b>칭찬 편지</b> 새 편지 목록</figcaption></figure>
+<figure><img src="img/guardian_home.jpg" alt="보호자 홈"><figcaption><b>보호자 홈</b> 별, 승인 대기, 빠른 버튼</figcaption></figure>
+<figure><img src="img/guardian_praise.jpg" alt="칭찬하기"><figcaption><b>칭찬하기</b> 별 1~3개와 사유</figcaption></figure>
+<figure><img src="img/guardian_settings.jpg" alt="설정"><figcaption><b>설정</b> 가족과 초대</figcaption></figure>
+</div>
+<p class="status">체험판(서버 없이 예시 기록으로 도는 판)을 휴대폰 크기로 띄워 찍었다. 화면에 대한 의견은 <a href="07_ux_review_v1.html">07 UI/UX 검토</a>에 있다.</p>
+
+<h2>2. 칭찬 별과 원장 <span class="st ok">구현됨</span></h2>
+<ul>
+<li>칭찬 한 번에 별 1~3개. 사유와 준 사람을 기록하고, 잘못 준 별은 되돌릴 수 있다.</li>
+<li>보호자는 별을 직접 지급할 수 있다(1~10,000개, 사유와 최종 확인 필수). 칭찬 횟수에는 넣지 않는다.</li>
+<li>칭찬은 편지로 도착한다. 새 편지와 보관함이 나뉘고 칭찬 날짜를 고를 수 있다(v0.11).</li>
+<li>모든 별 변화는 원장에 남는다. 원장 합계와 잔액이 다르면 서버가 저장을 거절한다.</li>
+<li>같은 요청이 두 번 와도 한 번만 반영한다(요청 번호와 영수증).</li>
+</ul>
+
+<h2>3. 별을 쓰는 곳 <span class="st ok">구현됨</span></h2>
+<div class="tw"><table>
+<tr><th>기능</th><th>내용</th></tr>
+<tr><td>확정 상점</td><td>원하는 선물을 정해진 별로 교환. 잔액과 재고 검사, 목표 선물 지정</td></tr>
+<tr><td>뽑기</td><td>꽝 없는 뽑기. 비용, 하루 횟수, 확률을 보호자가 편집. 아이 화면에서는 기본 숨김이고 보호자가 켠다</td></tr>
+<tr><td>보관함</td><td>쿠폰 사용 요청 → 보호자 승인 → 사용 완료. 취소와 반려 가능</td></tr>
+<tr><td>시간 쿠폰</td><td>"TV 30분", "게임 1시간" 같은 쿠폰을 분 단위로 나눠 쓴다. 사용 완료 때만 차감하고 남은 시간이 보인다</td></tr>
+<tr><td>보호자 선물</td><td>별 차감 없이 등록된 보상을 쿠폰으로 직접 지급</td></tr>
+<tr><td>내보내기</td><td>기록을 JSON, CSV로 저장</td></tr>
+</table></div>
+
+<h2>4. 가족과 역할 <span class="st ok">구현됨</span></h2>
+<div class="tw"><table>
+<tr><th>역할</th><th>할 수 있는 일</th></tr>
+<tr><td>보호자(admin)</td><td>칭찬, 보상 설정, 교환·뽑기 대행, 쿠폰 승인, 가족 관리, 학습·게임 설정</td></tr>
+<tr><td>가족(giver)</td><td>칭찬 주기, 기록 보기</td></tr>
+<tr><td>아이(child)</td><td>기록 보기, 교환·뽑기, 쿠폰 사용 요청, 목표 바꾸기, 공개된 학습과 게임</td></tr>
+</table></div>
+<ul>
+<li>성인은 로그인, 아이 기기는 연결 코드, 다른 가족은 1회용 초대로 들어온다. 화면은 15초마다 갱신된다.</li>
+<li>거래 규칙은 서버 한곳(<code>supabase/functions/_shared/domain.ts</code>)에만 있고, 브라우저는 요청만 보낸다.</li>
+<li>한계: 가족당 아이 1명, 가족 상태 전체를 한 행에 JSON으로 저장(4MB 제한).</li>
+</ul>
+
+<h2>5. 학습 <span class="st part">일부 구현</span></h2>
+<h3>5.1 아이에게 공개할 수 있는 학습 (v0.7)</h3>
+<ul>
+<li>영어 3개, 수학 3개의 고정 활동. 활동당 5문항, 큰 선택 버튼, 힌트와 함께 답 보기.</li>
+<li>보호자가 먼저 해 본 뒤 공개한다. 완료하면 설정에 따라 보호자 확인 후 또는 바로 별이 지급된다.</li>
+</ul>
+<h3>5.2 새 학습 활동 (v0.8~v0.11, 보호자 테스트 전용)</h3>
+<p class="status">아래 활동은 <b>연준이 화면에 공개하는 기능이 없다</b>. 기록은 "보호자 테스트 진도"이며 아이의 실력 기록이 아니다.</p>
+<div class="tw"><table>
+<tr><th>활동</th><th>내용</th><th>조절할 수 있는 것</th></tr>
+<tr><td>파닉스 · 듣고 읽고 쓰기</td><td>서울시교육청 「15분 파닉스」 22개 단원 순서. 한 회차에 두 단어: AI 음성 듣고 따라 읽기 → 안 듣고 읽기 → 보고 쓰기 → 뜻 보고 말하기 → 안 보고 쓰기 → 예문 읽기 → 뜻 확인</td><td>시작 단원(보호자가 직접 선택)</td></tr>
+<tr><td>영어 회화</td><td>놀이, 가게, 블록 만들기 상황의 짧은 표현</td><td>주제, 도움 정도</td></tr>
+<tr><td>두 자리 덧셈과 뺄셈</td><td>답을 직접 입력. 자릿값 그림과 풀이 제공</td><td>받아올림, 받아내림 각각 없음·있음·섞음</td></tr>
+<tr><td>돈에서 다른 표현으로</td><td>동전·지폐를 묶음과 식으로 연결</td><td>100원, 1,000원, 10,000원</td></tr>
+<tr><td>시계와 시간</td><td>시각에서 시간 이동</td><td>1~3단계</td></tr>
+<tr><td>달력과 날짜</td><td>며칠 뒤 날짜</td><td>1~2단계</td></tr>
+<tr><td>같은 수씩 묶기</td><td>묶음 → 반복 덧셈 → 곱셈 표현</td><td>2개씩, 3개씩</td></tr>
+<tr><td>규칙과 빈칸</td><td>한 가지 또는 두 가지 변화 규칙</td><td>1~2단계</td></tr>
+</table></div>
+<ul>
+<li>답마다 "스스로 / 도움 받음 / 다시 연습"을 구분해 기록한다. 최근 40회 요약과 기술별 누적을 보관한다.</li>
+<li>철자는 프로그램이 채점한다. 읽기와 말하기는 사람이 보고 누른다. 발음 자동 채점과 손글씨 인식은 없다.</li>
+<li>없는 것: 자동 단계 조절, 숙달 판정, 복습 일정, 맞는 단원 추천.</li>
+</ul>
+
+<div class="shots">
+<figure><img src="img/lab_home.jpg" alt="학습 테스트"><figcaption><b>학습 테스트</b> 보호자 전용 표시</figcaption></figure>
+<figure><img src="img/lab_phonics_1.jpg" alt="파닉스"><figcaption><b>파닉스</b> 듣고 따라 읽기 단계</figcaption></figure>
+<figure><img src="img/lab_calc_1.jpg" alt="두 자리 계산"><figcaption><b>두 자리 계산</b> 자릿값 그림과 키패드</figcaption></figure>
+<figure><img src="img/lab_clock_1.jpg" alt="시계"><figcaption><b>시계와 시간</b></figcaption></figure>
+<figure><img src="img/lab_patterns_1.jpg" alt="규칙"><figcaption><b>규칙과 빈칸</b></figcaption></figure>
+<figure><img src="img/lab_conversation.jpg" alt="AI 영어 회화"><figcaption><b>AI 영어 회화</b> 연결 전 화면</figcaption></figure>
+</div>
+<p class="status">활동별 낱말, 대화 주제, 문제 유형의 전체 목록은 <a href="06_catalog_v1.html">06 학습 도감</a>에 있다.</p>
+
+<h2>6. AI 영어 대화 <span class="st part">일부 구현</span></h2>
+<ul>
+<li>글이나 15초 이내 녹음을 보내면 짧은 영어 답, 한국어 도움말, 본보기 표현이 말풍선으로 오고 AI 음성으로 읽어 준다.</li>
+<li>실시간 음성 대화(v0.9)도 있다. 지금은 주 화면이 아니라 보조로 남아 있다.</li>
+<li>한도: 가족당 하루 40턴, 세션당 12턴. 교재 읽어 주기는 하루 120회.</li>
+<li>음성과 대화 전문은 앱에 저장하지 않는다. 다만 AI 제공사의 보관 정책까지 보장하지는 않는다.</li>
+<li>보호자 목소리로만 시험한다. <b>아이 음성 공개는 조건 검토 후</b>로 미뤄 둔 상태다.</li>
+</ul>
+
+<h2>7. 게임: 모모의 공방 모험 15.2 <span class="st ok">구현됨</span></h2>
+<ul>
+<li>설치 없는 HTML/Canvas 모바일 웹 게임. 15개 장, 채굴, 3×3 제작, 도구, 이동·회전 발판, 도르래, 기계 정지, 친근한 몬스터.</li>
+<li>장 끝의 골렘이 문제를 연속으로 낸다(1~3장 5문제에서 13~15장 9문제까지). 각 장 2층에 "모모의 생각 장치"가 하나 있다.</li>
+<li>문제 종류: 덧셈, 뺄셈, 곱셈(2·3·5단), 나눗셈, □ 찾기, 수 규칙, 두 단계 계산, 조건에 맞는 수 고르기, <b>카드 위치 바꾸기</b>, <b>같은 모양의 값 찾기</b>, 관 잇기, 레이저와 거울, 상자 밀기.</li>
+<li>제한 시간과 오답 벌점이 없다. 최근 128문제와 비교해 반복을 줄인다. "쉬기 · 저장"으로 언제든 멈춘다.</li>
+<li>서버 저장: 아이 기기로 들어오면 진행을 Supabase <code>game_saves</code>에 저장하고 다른 기기에서 이어 한다. 서버가 안 되면 기기 저장만으로 그대로 진행한다.</li>
+<li>따로 있는 것: Unity 본편(<code>D:\Git\MazeMath</code>)은 별도 프로젝트이며 웹판과 저장이 다르다.</li>
+</ul>
+
+<div class="shots wide">
+<figure><img src="img/game_title.jpg" alt="게임 첫 화면"><figcaption><b>첫 화면</b></figcaption></figure>
+<figure><img src="img/game_play.jpg" alt="게임 진행"><figcaption><b>1장 광산 입구</b> 옆에서 보는 화면, 아래에 이동·도구·조사 버튼</figcaption></figure>
+</div>
+
+<h2>8. 게임·학습 별 연결 <span class="st ok">구현됨</span></h2>
+<div class="tw"><table>
+<tr><th>보호자 설정</th><th>처음 값</th><th>뜻</th></tr>
+<tr><td>아이 홈에 게임 보이기</td><td>꺼짐</td><td>켜면 아이 홈에 게임 카드가 생긴다</td></tr>
+<tr><td>게임 새 장을 끝냈을 때 별</td><td>주지 않음</td><td>1~5개, 장마다 평생 한 번</td></tr>
+<tr><td>게임 별 지급 방식</td><td>보호자 확인 후</td><td>"바로 지급"이면 하루 한도까지 즉시</td></tr>
+<tr><td>학습 별 지급 방식</td><td>보호자 확인 후</td><td>1회당 별 수는 학습 설정대로</td></tr>
+<tr><td>하루에 바로 지급할 수 있는 별</td><td>5</td><td>게임과 학습 합계. 넘으면 "확인할 별"로 대기</td></tr>
+</table></div>
+<ul>
+<li>별은 "칭찬 별나라"가 보낸 칭찬 편지로 도착하고 기존 원장에 기록된다.</li>
+<li>서버는 실제 플레이를 검증하지 못한다. 그래서 "장마다 1회 + 하루 한도 + 되돌리기"로 위험을 줄였다.</li>
+</ul>
+<p class="note">확인 필요: <code>docs/CURRENT_STATUS.md</code>에는 Edge <code>family-action</code> 재배포와 <code>game_saves</code> 마이그레이션이 "아직 하지 않음"으로 적혀 있다. 그 뒤 적용했는지는 이번에 확인하지 않았다.</p>
+
+<h2>9. 검사와 배포 <span class="st ok">구현됨</span></h2>
+<ul>
+<li>커밋마다 타입 검사, 규칙·동시성 검사, 브라우저 시나리오(Chromium, WebKit), PostgreSQL 검사, 게임 검사가 돈다. 실패하면 배포하지 않는다.</li>
+<li>실제 iPad·휴대폰에서의 사용과 유료 AI 음성 품질은 자동 검사 범위 밖이다.</li>
+</ul>
+
+<h2>10. 다음 목표에서 본 빈틈</h2>
+<div class="tw"><table>
+<tr><th>빈틈</th><th>영향</th><th>다루는 문서</th></tr>
+<tr><td>새 학습을 아이에게 공개하는 길이 없다</td><td>파닉스, 두 자리 계산을 연준이가 직접 쓸 수 없다</td><td><a href="index.html">목록</a> 진행 순서 1단계</td></tr>
+<tr><td>아이별 수준 기록과 자동 조절이 없다</td><td>맞는 단원과 단계를 사람이 매번 골라야 한다</td><td><a href="02_english_v1.html">02</a>, <a href="03_math_v1.html">03</a></td></tr>
+<tr><td>도형, 순서, 유추·추론 활동이 거의 없다</td><td>약한 추론을 연습할 곳이 없다</td><td><a href="03_math_v1.html">03</a></td></tr>
+<tr><td>학습과 게임이 서로의 수준을 모른다</td><td>게임 문제 난이도가 장 번호로만 정해진다</td><td><a href="04_game_v1.html">04</a></td></tr>
+<tr><td>아이 음성 공개 조건이 정해지지 않았다</td><td>AI 톡을 연준이가 쓸 수 없다</td><td><a href="02_english_v1.html">02</a></td></tr>
+</table></div>
+
+<nav class="foot"><span></span><a href="index.html">목록</a><a href="02_english_v1.html">02 영어 →</a></nav>
+</div></body></html>
