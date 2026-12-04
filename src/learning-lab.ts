@@ -29,16 +29,16 @@ export const labRole=(s:Snapshot):'admin'|'child'|null=>s.me.role==='admin'?'adm
 /** Today's two small jobs for the child home: one English and one math activity, with what is already done. */
 export function labToday(s:Snapshot,now=new Date().toISOString()):{lessonId:LabLessonId;title:string;icon:string;subject:typeof LAB_SUBJECTS[number];done:boolean}[] {
  const open=labChildLessons(s.state),done=labChildRunsOn(s.state,dayKey(now)),day=Math.floor(new Date(now).getTime()/86400000);
- return LAB_SUBJECTS.flatMap(subject=>{
+ return LAB_SUBJECTS.flatMap((subject:typeof LAB_SUBJECTS[number])=>{
   const list=LAB_CATALOG.filter(l=>l.subject===subject&&open.includes(l.id));if(!list.length)return [];
   if(subject==='english'){
    const today=open.includes('english-phonics')?englishToday(s.state,now):null,talked=englishFor(s.state).talks.some(t=>t.day===dayKey(now));
-   return [today?{lessonId:'english-phonics' as LabLessonId,title:today.title,icon:today.kind==='placement'?'🧭':'🔤',subject,done:today.done}:{lessonId:'english-conversation' as LabLessonId,title:'AI 톡',icon:'💬',subject,done:talked}];
+   return [today?{lessonId:'english-phonics' as LabLessonId,title:today.title,icon:today.kind==='placement'?'🧭':'🔤',subject:subject as typeof LAB_SUBJECTS[number],done:today.done}:{lessonId:'english-conversation' as LabLessonId,title:'AI 톡',icon:'💬',subject:subject as typeof LAB_SUBJECTS[number],done:talked}];
   }
   const finished=done.find(r=>list.some(l=>l.id===r.lessonId));
   // Calculation leads on most days; other open math activities take turns so the week is not one drill.
   const pick=finished?list.find(l=>l.id===finished.lessonId)!:list.length>1&&day%3===2?list[1+(Math.floor(day/3)%(list.length-1))]!:list[0]!;
-  return [{lessonId:pick.id,title:CHILD_TITLES[pick.id]??pick.title,icon:pick.icon,subject,done:!!finished}];
+  return [{lessonId:pick.id,title:CHILD_TITLES[pick.id]??pick.title,icon:pick.icon,subject:subject as typeof LAB_SUBJECTS[number],done:!!finished}];
  });
 }
 const CHILD_TITLES:Partial<Record<LabLessonId,string>>={'english-phonics':'파닉스','english-conversation':'AI 톡','math-calculation':'덧셈과 뺄셈','math-transfer':'돈으로 세기','math-clock':'시계 보기','math-calendar':'달력 보기','math-groups':'묶어 세기','math-patterns':'규칙 찾기','korean-dictation':'받아쓰기'};
