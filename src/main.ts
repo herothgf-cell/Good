@@ -2,6 +2,7 @@ import {LearningReader} from './learning-reader.ts';
 import {timeRequestForm} from './time-coupons.ts';
 import {LearningController} from './learning.ts';
 import {LearningLabController,labRole} from './learning-lab.ts';
+import {KoreanSpeaker} from './learning-speech.ts';
 import {isLearningPublished} from '../supabase/functions/_shared/learning.ts';
 import {LearningCoach} from './learning-coach.ts';
 import {LearningRealtime} from './learning-realtime.ts';
@@ -45,7 +46,7 @@ let legacyLearning=false;
 const coach=new LearningCoach({identity:()=>snapshot?{familyId:snapshot.familyId,actorId:snapshot.me.id,role:snapshot.me.role,mode}:null,render,request:async(body,signal)=>{if(!auth||mode!=='cloud')throw new Error('가족 공유 보호자 계정에서 AI 연결을 테스트해 주세요.');return auth.apiTransient('/functions/v1/learning-coach',body,signal);}});
 const realtime=new LearningRealtime({identity:()=>snapshot?{familyId:snapshot.familyId,actorId:snapshot.me.id,role:snapshot.me.role,mode}:null,render:()=>{if(!updateRealtimePanel(realtime.view()))render();},request:async(body,signal)=>{if(!auth||mode!=='cloud')throw new Error('가족 공유 보호자 계정에서 음성을 테스트해 주세요.');return auth.apiTransient('/functions/v1/learning-realtime',body,signal);}});
 const reader=new LearningReader({identity:()=>snapshot?{familyId:snapshot.familyId,actorId:snapshot.me.id,role:snapshot.me.role,mode}:null,render,request:async(body,signal)=>{if(!auth||mode!=='cloud')throw new Error('가족 공유 보호자 계정에서 AI 음성을 사용해 주세요.');return auth.apiTransient('/functions/v1/learning-coach',body,signal);}});
-const learningLab=new LearningLabController({snapshot:()=>snapshot,perform:action=>{const retry=!!pending&&!!snapshot&&pending.mode===mode&&pending.familyId===snapshot.familyId&&pending.actorId===snapshot.me.id&&canonical(pending.action)===canonical(action);return retry?doAction(undefined,true):doAction(action);},render,toast,coach,realtime,reader});
+const learningLab=new LearningLabController({snapshot:()=>snapshot,perform:action=>{const retry=!!pending&&!!snapshot&&pending.mode===mode&&pending.familyId===snapshot.familyId&&pending.actorId===snapshot.me.id&&canonical(pending.action)===canonical(action);return retry?doAction(undefined,true):doAction(action);},render,toast,coach,realtime,reader,speaker:new KoreanSpeaker()});
 function leaveLearning(){learning.leave();learningLab.leave();coach.leave();realtime.leave();}
 function labActive():boolean{return !!snapshot&&screen==='learning'&&(snapshot.me.role==='admin'?!legacyLearning:labRole(snapshot)==='child');}
 function learningView():string{if(!snapshot)return '';if(snapshot.me.role==='admin'&&!legacyLearning)return learningLab.render(snapshot);
