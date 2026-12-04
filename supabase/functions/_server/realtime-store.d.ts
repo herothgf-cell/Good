@@ -6,5 +6,5 @@ export interface RealtimeAdapter {
  receipt(family:string,id:string):Promise<{actorId:string;payload:unknown;result:unknown}|null>;
  commit(data:Record<string,unknown>):Promise<any>;
 }
-export function createRealtimeStore(adapter:RealtimeAdapter,now?:()=>number):RealtimeStore;
+export function createRealtimeStore(adapter:RealtimeAdapter,now?:()=>number,childOpen?:((state:Record<string,unknown>)=>boolean)|null):RealtimeStore;
 export function createRealtimeAdapter(config:ServerConfig,fetcher?:typeof fetch):RealtimeAdapter;
