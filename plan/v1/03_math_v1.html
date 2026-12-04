@@ -8,11 +8,12 @@
 <h2>구현 현황 (2026-12-04 기준)</h2>
 <div class="tw"><table>
 <tr><th>장</th><th>내용</th><th>상태</th><th>비고</th></tr>
-<tr><td>3</td><td>계산 사다리</td><td><span class="st part">일부 구현</span></td><td>두 자리 ± 두 자리 문제 생성은 있음. 단계와 자동 조절이 없음</td></tr>
-<tr><td>4</td><td>사고력: 도형</td><td><span class="st new">기획</span></td><td></td></tr>
-<tr><td>4</td><td>사고력: 규칙</td><td><span class="st part">일부 구현</span></td><td>규칙과 빈칸 1~2단계, 게임의 수 규칙</td></tr>
-<tr><td>4</td><td>사고력: 순서</td><td><span class="st part">일부 구현</span></td><td>게임의 카드 위치 바꾸기만 있음</td></tr>
-<tr><td>5</td><td>유추·추론</td><td><span class="st part">일부 구현</span></td><td>게임의 같은 모양 값 찾기만 있음</td></tr>
+<tr><td>3</td><td>계산 사다리</td><td><span class="st ok">구현됨</span></td><td>C1~C7과 단계 자동 조절. dev 미리보기에 있음. 틀린 종류는 그 자리에서 짚어 주지만 기록은 아직 안 함</td></tr>
+<tr><td>4</td><td>사고력: 도형</td><td><span class="st ok">구현됨</span></td><td>7단계. 조각 맞추기는 끌어 놓기 대신 맞는 조각 고르기</td></tr>
+<tr><td>4</td><td>사고력: 규칙</td><td><span class="st ok">구현됨</span></td><td>6단계 (반복 무늬, 이어 놓기, 수 규칙)</td></tr>
+<tr><td>4</td><td>사고력: 순서</td><td><span class="st ok">구현됨</span></td><td>6단계 (일의 순서, 키 순서). 차례로 눌러 놓는 방식</td></tr>
+<tr><td>5</td><td>유추·추론</td><td><span class="st ok">구현됨</span></td><td>6유형 모두. 5.1의 진행 방식(풀이 예시, 단서 짚기, 3단계 힌트, 이유 고르기) 포함</td></tr>
+<tr><td>6</td><td>일주일 구성</td><td><span class="st ok">구현됨</span></td><td>아이 홈의 "오늘의 모험"이 요일에 맞춰 고름</td></tr>
 </table></div>
 
 <h2>1. 목적</h2>
@@ -47,7 +48,7 @@
 <tr><td>성공으로 끝내기</td><td>세트의 마지막 문항은 한 단계 쉬운 것으로 둔다</td></tr>
 </table></div>
 
-<h2>3. 계산 사다리 <span class="st part">일부 구현</span></h2>
+<h2>3. 계산 사다리 <span class="st ok">구현됨</span></h2>
 <div class="tw"><table>
 <tr><th>단계</th><th>내용</th><th>예</th><th>연준이 위치(들은 내용 기준)</th></tr>
 <tr><td>C1</td><td>두 자리 ± 한 자리, 받아올림·내림 없음</td><td>34 + 5, 48 − 6</td><td>탄탄</td></tr>
@@ -58,7 +59,7 @@
 <tr><td>C6</td><td>C3~C5 섞기, □ 찾기</td><td>45 + □ = 72</td><td>다음</td></tr>
 <tr><td>C7</td><td>세 수 계산, 짧은 문장제</td><td>25 + 18 − 9</td><td>다음</td></tr>
 </table></div>
-<p class="status"><b>있는 것</b>: C3~C5에 해당하는 문제 생성, 자릿값 그림, 힌트와 풀이, 받아올림·내림 설정. <b>남은 것</b>: C1·C2(한 자리 더하고 빼기) 문제, C6·C7, 단계 자동 조절. 정확한 시작 단계는 첫 주 결과로 정한다.</p>
+<p class="status"><b>구현(2026-12-05, dev)</b>: 학습의 "계산 사다리" 활동. 한 세트 5문항(몸풀기 1, 지금 단계 3, 한 단계 쉬운 마무리 1), 3.1의 조절 규칙이 서버에서 돌아간다. 시작 단계는 C3이고, 보호자가 학습 화면의 "연준이의 단계"에서 바로 맞출 수 있다. 십 막대 그림은 풀이 예시와 첫 힌트에서 나온다. <b>남은 것</b>: 틀린 종류(받아올림 빠뜨림 등)는 그 자리에서 말해 주지만 다음 세트의 힌트에 쓰도록 기록하지는 않는다. C1·C2 유지는 "주 1회 2문제" 대신 4단계부터 몸풀기 문항의 3분의 1쯤을 C1·C2로 낸다.</p>
 <h3>3.1 단계 조절 규칙</h3>
 <ul>
 <li>한 세트 5문항. <b>4개 이상 스스로</b> 맞힌 세트가 서로 다른 날 두 번이면 한 단계 올린다.</li>
@@ -70,20 +71,21 @@
 <h2>4. 사고력: 도형, 규칙, 순서</h2>
 <div class="tw"><table>
 <tr><th>영역</th><th>활동</th><th>단계</th><th>상태</th></tr>
-<tr><td rowspan="4">도형</td><td>같은 모양 찾기</td><td>크기와 색이 달라도 같은 모양 → 돌려도 같은 모양</td><td><span class="st new">기획</span></td></tr>
-<tr><td>돌리기와 뒤집기</td><td>반 바퀴 돌린 모양 고르기 → 거울에 비친 모양 고르기</td><td><span class="st new">기획</span></td></tr>
-<tr><td>조각 맞추기</td><td>조각 2개로 모양 채우기 → 3~4개 (끌어 놓기)</td><td><span class="st new">기획</span></td></tr>
-<tr><td>쌓기 블록 세기</td><td>보이는 블록 → 가려진 블록까지</td><td><span class="st new">기획</span></td></tr>
-<tr><td rowspan="3">규칙</td><td>반복 규칙</td><td>AB → AAB, ABC → 빠진 칸이 가운데</td><td><span class="st new">기획</span></td></tr>
+<tr><td rowspan="4">도형</td><td>같은 모양 찾기</td><td>크기와 색이 달라도 같은 모양 → 돌려도 같은 모양</td><td><span class="st ok">구현됨</span></td></tr>
+<tr><td>돌리기와 뒤집기</td><td>반 바퀴 돌린 모양 고르기 → 거울에 비친 모양 고르기</td><td><span class="st ok">구현됨</span></td></tr>
+<tr><td>조각 맞추기</td><td>조각 2개로 모양 채우기 → 3~4개 (끌어 놓기)</td><td><span class="st ok">구현됨</span></td></tr>
+<tr><td>쌓기 블록 세기</td><td>보이는 블록 → 가려진 블록까지</td><td><span class="st ok">구현됨</span></td></tr>
+<tr><td rowspan="3">규칙</td><td>반복 규칙</td><td>AB → AAB, ABC → 빠진 칸이 가운데</td><td><span class="st ok">구현됨</span></td></tr>
 <tr><td>수 규칙</td><td>같은 수만큼 커지기 → 두 가지 변화가 번갈아</td><td><span class="st ok">구현됨</span></td></tr>
-<tr><td>규칙 만들기</td><td>보여 준 규칙을 블록으로 이어 놓기</td><td><span class="st new">기획</span></td></tr>
+<tr><td>규칙 만들기</td><td>보여 준 규칙을 블록으로 이어 놓기</td><td><span class="st ok">구현됨</span></td></tr>
 <tr><td rowspan="3">순서</td><td>위치 따라가기</td><td>카드 위치 바꾸기 (게임에 있음)</td><td><span class="st ok">구현됨</span></td></tr>
-<tr><td>일의 순서</td><td>그림 3장 → 4~5장을 일어난 차례로 놓기</td><td><span class="st new">기획</span></td></tr>
-<tr><td>줄 세우기</td><td>"민수는 지호보다 크다" 단서 1개 → 2개로 키 순서 정하기</td><td><span class="st new">기획</span></td></tr>
+<tr><td>일의 순서</td><td>그림 3장 → 4~5장을 일어난 차례로 놓기</td><td><span class="st ok">구현됨</span></td></tr>
+<tr><td>줄 세우기</td><td>"민수는 지호보다 크다" 단서 1개 → 2개로 키 순서 정하기</td><td><span class="st ok">구현됨</span></td></tr>
 </table></div>
+<p class="status"><b>구현(2026-12-05, dev)</b>: 도형·규칙·순서가 각각 한 활동이고, 한 세트 4문항이다. 표의 활동을 쉬운 것부터 단계로 이었다(도형 7단계, 규칙 6단계, 순서 6단계). 끌어 놓기와 직접 돌리기는 아직 없고, 고르기와 차례로 눌러 놓기로 한다.</p>
 <p class="status">블록 세기, 규칙 만들기, 조각 맞추기는 블록 세계 게임과 소재가 같다. 게임의 건축 퍼즐로도 쓴다(<a href="04_game_v1.html">04</a>).</p>
 
-<h2>5. 유추·추론 <span class="st part">일부 구현</span></h2>
+<h2>5. 유추·추론 <span class="st ok">구현됨</span></h2>
 <p>연준이에게 가장 필요한 영역이라 단계를 잘게 나눈다. 모든 유형은 그림에서 시작해 수와 말로 넘어간다.</p>
 <div class="tw"><table>
 <tr><th>유형</th><th>무엇을 묻나</th><th>1단계 (시작)</th><th>올라가면</th></tr>
@@ -133,6 +135,8 @@
 <li>수와 모양으로 된 유형(빠진 칸, 같은 모양의 값, 줄 세우기, 단서 추리)은 지금 게임처럼 규칙으로 자동 생성하고 답이 하나뿐인지 검사한다.</li>
 <li>그림과 말이 필요한 유형(짝 관계, 왜 그럴까)은 사람이 검토한 문제 묶음으로 시작한다. 유형마다 30문제쯤이 필요하다.</li>
 </ul>
+
+<p class="status"><b>구현(2026-12-05, dev)</b>: 여섯 유형이 각각 한 활동이다. 5.1의 항목이 모두 들어 있다: 세트 3문항과 첫 문항 풀이 예시, 관계 말 붙이기, 예 두 개 나란히, 세 칸 짚기(끝낸 세트가 3번이 되면 마지막 확인만 남음), 이유 고르기, 3단계 힌트와 기록, 단계 오르내림, 하루 한 세트. 그림 문제는 이모지로 시작했다(7장의 추천안): 짝 관계 37쌍과 말의 짝 19쌍, 원인 16개와 다음 일 14개. "힌트 사용이 줄어드는지"는 보호자 화면의 영역별 기록에서 유형마다 스스로·도움·다시의 횟수로 볼 수 있다.</p>
 
 <h2>6. 일주일 구성 초안</h2>
 <div class="tw"><table>

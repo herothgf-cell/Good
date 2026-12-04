@@ -72,7 +72,7 @@ def main():
             expect(tab.locator('#main-content')).to_be_visible();nav(tab,'learning');return tab
         tab=page()
         expect(tab.locator('.lab-heading')).to_contain_text('보호자 전용 · 아이 미공개')
-        expect(action(tab,'start')).to_have_count(9)
+        expect(action(tab,'start')).to_have_count(19)
         expect(tab.locator('[data-lab-form="settings"]')).to_be_visible()
         before=tab.evaluate("JSON.parse(localStorage.getItem('praise-star.demo.v1')).state.balance")
         tab.locator('[name="phonicsUnit"]').select_option('08');tab.locator('.lab-heading h1').click();poll(tab)
