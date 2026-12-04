@@ -1,0 +1,37 @@
+// 시작 섬의 부탁(퀘스트). id는 서버의 별 기록과 같아야 한다(supabase/functions/_shared/domain.ts ISLAND_QUESTS).
+import {bridgePlan,housePlan,planCount} from './world.js';
+export const QUESTS=[
+  {id:'island-q01',title:'나무를 캐자',text:'나무를 꾹 눌러서 캐 봐. 나무 5개가 필요해!',need:5,have:c=>c.mined.wood??0,gift:{wood:2}},
+  {id:'island-q02',title:'나무 곡괭이 만들기',text:'작업대 🔨 를 눌러서 나무 곡괭이를 만들자. 곡괭이가 있어야 돌을 캘 수 있어.',need:1,have:c=>c.pick>=1?1:0,gift:{plank:4}},
+  {id:'island-q03',title:'돌을 캐자',text:'오른쪽 돌 언덕에서 돌 8개를 캐 줘.',need:8,have:c=>c.mined.stone??0,gift:{stone:4}},
+  {id:'island-q04',title:'다리를 놓자',text:'물길 위 점선 칸에 나무판을 놓아 다리를 만들자. 나무판은 작업대에서 만들어.',need:bridgePlan().length,have:c=>planCount(c.grid,bridgePlan()),gift:{sand:8},plan:'bridge'},
+  {id:'island-q05',title:'돌 곡괭이 만들기',text:'작업대에서 돌 곡괭이를 만들자. 수정도 캘 수 있게 돼.',need:1,have:c=>c.pick>=2?1:0,gift:{brick:4}},
+  {id:'island-q06',title:'모모의 집 짓기',text:'다리 건너 집터에 집을 짓자. 설계도는 왼쪽 반만 있어. 오른쪽은 거울처럼 똑같이 놓아 봐!',need:housePlan().cells.length,have:c=>planCount(c.grid,housePlan().cells),gift:{lamp:2},plan:'house'},
+];
+/** 지금 할 퀘스트(다 했으면 null). */
+export function activeQuest(done){return QUESTS.find(q=>!done.includes(q.id))??null;}
+export function questProgress(quest,ctx){const have=Math.min(quest.need,quest.have(ctx));return {have,need:quest.need,done:have>=quest.need};}
+
+/** 작업대 제작법. out이 여러 개인 것은 문제를 맞히면 1.5배, 도구는 재료 일부를 돌려받는다. */
+export const RECIPES=[
+  {id:'plank',name:'나무판',icon:'🟧',cost:{wood:2},out:{plank:4}},
+  {id:'pick1',name:'나무 곡괭이',icon:'⛏️',cost:{wood:3,plank:2},tool:1,refund:{wood:2}},
+  {id:'brick',name:'돌벽돌',icon:'🧱',cost:{stone:4},out:{brick:4}},
+  {id:'pick2',name:'돌 곡괭이',icon:'⚒️',cost:{stone:6,wood:2},tool:2,needs:1,refund:{stone:3}},
+  {id:'glass',name:'유리',icon:'🔷',cost:{sand:4},out:{glass:2}},
+  {id:'lamp',name:'등불',icon:'🏮',cost:{copper:2,crystal:1},out:{lamp:1}},
+];
+export function canCraft(recipe,inv,pick){
+  if(recipe.tool&&pick>=recipe.tool)return false;
+  if(recipe.needs&&pick<recipe.needs)return false;
+  return Object.entries(recipe.cost).every(([k,n])=>(inv[k]??0)>=n);
+}
+/** 제작 결과를 인벤토리에 반영한다. bonus: 문제를 풀었는지. 얻은 것을 돌려준다. */
+export function craft(recipe,inv,bonus){
+  for(const [k,n] of Object.entries(recipe.cost))inv[k]=(inv[k]??0)-n;
+  const gained={};
+  if(recipe.out)for(const [k,n] of Object.entries(recipe.out))gained[k]=bonus?Math.ceil(n*1.5):n;
+  if(recipe.refund&&bonus)for(const [k,n] of Object.entries(recipe.refund))gained[k]=(gained[k]??0)+n;
+  for(const [k,n] of Object.entries(gained))inv[k]=(inv[k]??0)+n;
+  return gained;
+}

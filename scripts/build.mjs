@@ -28,6 +28,8 @@ writeFileSync('dist/game/index.html',`<!doctype html><html lang="ko"><head><meta
 const styles=['src/styles.css','src/experience.css','src/learning.css','src/learning-lab.css','src/learning-dictation.css','src/learning-realtime.css','src/learning-mobile.css','src/english.css','src/kid.css'].map(file=>readFileSync(file,'utf8')).join('\n');
 writeFileSync('dist/styles.css',styles);
 writeFileSync('dist/config.js',`window.PRAISE_CONFIG = ${JSON.stringify(config)};\n`);
+// 모모의 블록 섬 (/game/island/): 빌드 단계가 없는 모듈 그대로 복사한다. 테스트 파일은 올리지 않는다.
+cpSync('games/island','dist/game/island',{recursive:true,filter:src=>!/\.(test\.mjs|cjs|md)$/.test(src)});
 execFileSync(process.platform==='win32'?'tsc.cmd':'tsc',['-p','tsconfig.json','--module','CommonJS','--moduleResolution','Node','--outDir','.bundle'],{stdio:'inherit',shell:process.platform==='win32'});
 const modules=[];
 function walk(dir){for(const entry of readdirSync(dir,{withFileTypes:true})){const p=path.join(dir,entry.name);if(entry.isDirectory())walk(p);else if(p.endsWith('.js')){const id=path.relative('.bundle',p).split(path.sep).join('/');modules.push(`${JSON.stringify(id)}:function(module,exports,require){\n${readFileSync(p,'utf8')}\n}`);}}}

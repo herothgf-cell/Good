@@ -1,0 +1,52 @@
+// 그림: 모두 코드로 그린 우리 것. 16×16 점 그림 타일과 모모, 주민, 밤 친구.
+import {T} from './world.js';
+function lcg(seed){let s=seed>>>0;return()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296);}
+function tex(draw){const c=document.createElement('canvas');c.width=c.height=16;draw(c.getContext('2d'));return c;}
+function speck(g,base,colors,n,seed){const r=lcg(seed);g.fillStyle=base;g.fillRect(0,0,16,16);for(let i=0;i<n;i++){g.fillStyle=colors[Math.floor(r()*colors.length)];g.fillRect(Math.floor(r()*16),Math.floor(r()*16),r()<.3?2:1,1);}}
+function edge(g){g.fillStyle='rgba(255,255,255,.10)';g.fillRect(0,0,16,1);g.fillRect(0,0,1,16);g.fillStyle='rgba(0,0,0,.14)';g.fillRect(0,15,16,1);g.fillRect(15,0,1,16);}
+export function makeTiles(){
+  const a={};
+  a[T.DIRT]=tex(g=>{speck(g,'#8a5a3a',['#7a4d30','#9c6a45','#6d432a'],46,11);edge(g);});
+  a[T.GRASS]=tex(g=>{speck(g,'#8a5a3a',['#7a4d30','#9c6a45'],30,12);g.fillStyle='#57b44a';g.fillRect(0,0,16,4);g.fillStyle='#6fce5c';g.fillRect(0,0,16,2);g.fillStyle='#57b44a';for(const x of [1,4,6,9,12,14])g.fillRect(x,4,1,1+(x%2));g.fillStyle='#8ee07a';for(const x of [2,7,11])g.fillRect(x,0,2,1);});
+  a[T.STONE]=tex(g=>{speck(g,'#8d939e',['#7c828d','#a0a6b0','#6f7580'],40,13);g.fillStyle='#6f7580';g.fillRect(3,5,5,1);g.fillRect(9,11,4,1);edge(g);});
+  a[T.SAND]=tex(g=>{speck(g,'#e8d48a',['#dcc677','#f3e3a4','#cfb968'],40,14);edge(g);});
+  a[T.BEDROCK]=tex(g=>{speck(g,'#3b3f4a',['#2c3039','#4a4f5c','#23262e'],60,15);});
+  a[T.COPPER]=tex(g=>{g.drawImage(a[T.STONE],0,0);g.fillStyle='#d9803a';for(const [x,y] of [[3,3],[10,4],[6,9],[12,11],[2,12]]){g.fillRect(x,y,3,2);}g.fillStyle='#f4a860';for(const [x,y] of [[3,3],[10,4],[6,9],[12,11],[2,12]])g.fillRect(x,y,1,1);});
+  a[T.CRYSTAL]=tex(g=>{g.drawImage(a[T.STONE],0,0);for(const [x,y] of [[4,3],[10,8],[3,10]]){g.fillStyle='#5fd6e8';g.fillRect(x,y+1,3,3);g.fillRect(x+1,y,1,5);g.fillStyle='#d6fbff';g.fillRect(x+1,y+1,1,1);}});
+  a[T.TRUNK]=tex(g=>{g.fillStyle='#7b4f2c';g.fillRect(3,0,10,16);g.fillStyle='#63401f';g.fillRect(3,0,2,16);g.fillRect(8,2,1,5);g.fillRect(10,9,1,5);g.fillStyle='#96663a';g.fillRect(6,0,1,16);g.fillRect(11,0,1,16);});
+  a[T.LEAF]=tex(g=>{const r=lcg(16);g.fillStyle='#3f9a45';g.fillRect(0,0,16,16);for(let i=0;i<34;i++){g.fillStyle=['#58b85a','#2f7f39','#74cf6c'][Math.floor(r()*3)];g.fillRect(Math.floor(r()*16),Math.floor(r()*16),2,1);}});
+  a[T.PLANK]=tex(g=>{g.fillStyle='#d79a55';g.fillRect(0,0,16,16);g.fillStyle='#b97c3d';for(const y of [3,7,11,15])g.fillRect(0,y,16,1);g.fillRect(5,0,1,3);g.fillRect(11,4,1,3);g.fillRect(3,8,1,3);g.fillRect(9,12,1,3);g.fillStyle='#e9b371';for(const y of [0,4,8,12])g.fillRect(0,y,16,1);});
+  a[T.BRICK]=tex(g=>{g.fillStyle='#9aa0ab';g.fillRect(0,0,16,16);g.fillStyle='#6e7480';for(const y of [3,7,11,15])g.fillRect(0,y,16,1);for(const [x,y] of [[7,0],[3,4],[11,4],[7,8],[3,12],[11,12]])g.fillRect(x,y,1,3);g.fillStyle='#b4bac4';for(const y of [0,4,8,12])g.fillRect(0,y,16,1);});
+  a[T.GLASS]=tex(g=>{g.fillStyle='rgba(170,225,245,.55)';g.fillRect(0,0,16,16);g.strokeStyle='#e9fbff';g.lineWidth=1;g.strokeRect(.5,.5,15,15);g.fillStyle='rgba(255,255,255,.75)';g.fillRect(3,3,1,5);g.fillRect(4,3,3,1);g.fillRect(10,10,3,1);});
+  a[T.BENCH]=tex(g=>{g.fillStyle='#b97c3d';g.fillRect(0,4,16,4);g.fillStyle='#e9b371';g.fillRect(0,4,16,1);g.fillStyle='#7b4f2c';g.fillRect(1,8,3,8);g.fillRect(12,8,3,8);g.fillRect(4,10,8,2);g.fillStyle='#8d939e';g.fillRect(3,1,6,2);g.fillStyle='#7b4f2c';g.fillRect(8,2,5,1);g.fillStyle='#f2b84b';g.fillRect(11,0,3,3);});
+  a[T.DESK]=tex(g=>{g.fillStyle='#5b6b8c';g.fillRect(0,7,16,3);g.fillStyle='#3f4a66';g.fillRect(1,10,2,6);g.fillRect(13,10,2,6);g.fillStyle='#2b2f3a';g.fillRect(3,0,10,6);g.fillStyle='#8ee0ff';g.fillRect(4,1,8,4);g.fillStyle='#fff';g.fillRect(5,2,3,1);g.fillRect(5,4,5,1);g.fillStyle='#d8dde8';g.fillRect(3,6,10,1);});
+  a[T.LAMP]=tex(g=>{g.fillStyle='#63401f';g.fillRect(7,8,2,8);g.fillRect(5,15,6,1);g.fillStyle='#f2b84b';g.fillRect(5,2,6,6);g.fillStyle='#fff3b0';g.fillRect(6,3,4,4);g.fillStyle='#63401f';g.fillRect(4,1,8,1);g.fillRect(4,8,8,1);});
+  return a;
+}
+/** 모모: 공방의 작은 로봇. u는 점 하나의 크기(화면 픽셀), (x,y)는 발 가운데. */
+export function drawMomo(g,x,y,u,face,phase,mining){
+  const R=(px,py,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x+(face<0?-(px+w):px)*u),Math.round(y+py*u),Math.ceil(w*u),Math.ceil(h*u));};
+  const step=Math.sin(phase*10),leg=Math.round(step*1.5);
+  R(-4,-4+Math.min(0,leg),3,4-Math.min(0,leg),'#4d5a78');R(1,-4+Math.min(0,-leg),3,4-Math.min(0,-leg),'#4d5a78');   // 다리
+  R(-5,-14,10,10,'#f2b84b');R(-5,-14,10,1,'#ffd98a');R(-5,-5,10,1,'#c98f2c');                                     // 몸
+  R(-2,-11,4,4,'#fff3d0');R(-1,-10,2,2,'#ff7f6b');                                                                // 가슴 불빛
+  R(-6,-23,12,9,'#f6c768');R(-6,-23,12,1,'#ffe3a6');                                                              // 머리
+  R(-4,-21,9,5,'#2b3350');R(-1,-20,2,3,'#7df0ff');R(3,-20,2,3,'#7df0ff');                                         // 눈가리개와 눈
+  R(-1,-26,2,3,'#8d939e');R(-2,-28,4,3,'#ff7f6b');                                                                // 더듬이
+  const arm=mining?Math.round(Math.sin(mining*30)*2):0;
+  R(4,-13+arm,3,6,'#d99a35');if(mining){R(6,-16+arm,2,6,'#7b4f2c');R(4,-18+arm,7,2,'#b4bac4');}                    // 팔과 곡괭이
+  R(-7,-13,2,6,'#d99a35');
+}
+/** 주민 토리: 초록 두건을 쓴 섬 아이. */
+export function drawTori(g,x,y,u,t){
+  const bob=Math.round(Math.sin(t*2)*1),R=(px,py,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x+px*u),Math.round(y+(py+bob)*u),Math.ceil(w*u),Math.ceil(h*u));};
+  R(-4,-4,3,4,'#5a4636');R(1,-4,3,4,'#5a4636');R(-5,-13,10,9,'#4fa36a');R(-5,-13,10,1,'#74c78c');
+  R(-6,-22,12,9,'#3c8a56');R(-4,-20,8,6,'#ffd9b0');R(-2,-18,1,2,'#3a2a20');R(1,-18,1,2,'#3a2a20');R(-1,-15,2,1,'#e0705a');R(-1,-25,2,3,'#3c8a56');
+}
+/** 밤 친구 콩콩이: 둥글고 뿔이 작은 장난꾸러기. friend면 웃는다. */
+export function drawKong(g,x,y,u,t,friend){
+  const hop=Math.round(Math.abs(Math.sin(t*4))*-3),R=(px,py,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x+px*u),Math.round(y+(py+hop)*u),Math.ceil(w*u),Math.ceil(h*u));};
+  R(-6,-10,12,10,'#8f6ad8');R(-5,-12,10,2,'#8f6ad8');R(-6,-10,12,1,'#b494f0');R(-5,-15,2,3,'#ffd76a');R(3,-15,2,3,'#ffd76a');
+  R(-4,-8,3,3,'#fff');R(1,-8,3,3,'#fff');R(-3,-7,1,2,'#2b2040');R(2,-7,1,2,'#2b2040');
+  if(friend){R(-2,-3,4,1,'#2b2040');R(-3,-4,1,1,'#2b2040');R(2,-4,1,1,'#2b2040');}else R(-1,-3,2,2,'#2b2040');
+}

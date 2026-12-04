@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#6ec3f4">
+<title>모모의 블록 섬</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="블록 섬"></canvas>
+<div id="hud">
+  <button id="quest" class="chip quest" aria-label="지금 할 일"></button>
+  <div id="bag" aria-label="가방"></div>
+  <button id="dex" class="round" aria-label="도감과 이름표">📖</button>
+  <button id="menu" class="round" aria-label="쉬기와 저장">☰</button>
+</div>
+<div id="hotbar" aria-label="놓을 블록"></div>
+<div id="pad">
+  <div class="pad-move"><button data-pad="left" aria-label="왼쪽">◀</button><button data-pad="right" aria-label="오른쪽">▶</button></div>
+  <button data-pad="jump" class="pad-jump" aria-label="뛰기">▲</button>
+</div>
+<div id="toasts" role="status" aria-live="polite"></div>
+<div id="typing" hidden></div>
+<div id="layer"></div>
+<script>window.PRAISE_CONFIG=window.PRAISE_CONFIG||null;</script>
+<script src="../../config.js"></script>
+<script type="module" src="js/game.js"></script>
+</body>
+</html>

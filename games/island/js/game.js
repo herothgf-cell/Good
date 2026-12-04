@@ -1,0 +1,474 @@
+// 모모의 블록 섬: 옆에서 보는 2D 블록 세계. 걷고, 캐고, 만들고, 짓는다. 문제는 도구이지 문이 아니다.
+import {W,H,T,TILE,ITEMS,SEA,SPAWN,BENCH_X,VILLAGER_X,generate,surface,bridgePlan,housePlan,canMine,mineTime,canPlace,afterMine,diff,applyDiff,planNeeds} from './world.js';
+import {calcProblem,bundleProblem,patternProblem,labelProblem,reviewProblem,nextKind,remainingToday,countProblem,LABELS,CALC_LEVELS,LEVEL_NOTE} from './problems.js';
+import {QUESTS,RECIPES,activeQuest,questProgress,canCraft,craft} from './quests.js';
+import {load,store,fresh,SAVE_KEY,TEST_KEY} from './save.js';
+import {makeTiles,drawMomo,drawTori,drawKong} from './art.js';
+import {toast,sheet,askProblem,confirmBox,dialogOpen,esc} from './ui.js';
+import {openTyping,typingOpen} from './typing.js';
+import {flush} from './stars.js';
+
+const TEST=new URLSearchParams(location.search).has('test'),KEY=TEST?TEST_KEY:SAVE_KEY;
+let S=load(localStorage,KEY);
+const base=generate();
+let grid=applyDiff(generate(),S.diff);
+const canvas=document.getElementById('view'),g=canvas.getContext('2d');
+const tiles=makeTiles();
+const REACH=4.6,DAY=300,NIGHT_FROM=215,NIGHT_TO=290;
+const player={x:S.px,y:S.py,vx:0,vy:0,w:.7,h:1.5,ground:false,face:1,phase:0};
+const cam={x:player.x,y:player.y-2};
+const keys={left:false,right:false,jump:false};
+let ts=40,cw=0,ch=0,dpr=1,started=false,time=0,mine=null,goal=null,pointer=null,kong=null,hasKeyboard=matchMedia('(hover:hover) and (pointer:fine)').matches;
+const particles=[],floats=[];
+const plans={bridge:{cells:bridgePlan()},house:housePlan()};
+let lastToolToast=0,stuck=0,sessionNote=false;
+
+// ---------- 소리 (작은 삑 소리만) ----------
+let actx=null;
+function beep(freq,len=.07,type='square',vol=.04){
+  if(!S.settings.sound)return;
+  try{
+    actx??=new (window.AudioContext||window.webkitAudioContext)();
+    const o=actx.createOscillator(),v=actx.createGain();o.type=type;o.frequency.value=freq;v.gain.value=vol;
+    v.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+len);o.connect(v).connect(actx.destination);o.start();o.stop(actx.currentTime+len);
+  }catch{/* 소리 없이도 논다 */}
+}
+const jingle=()=>[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.14,'triangle',.06),i*90));
+
+// ---------- 세계 ----------
+const at=(x,y)=>x<0||x>=W||y<0||y>=H?T.BEDROCK:grid[y*W+x];
+const solid=(x,y)=>TILE[at(x,y)].solid;
+const give=(item,n=1)=>{S.inv[item]=(S.inv[item]??0)+n;};
+function persist(){
+  S.px=player.x;S.py=player.y;S.diff=diff(base,grid);
+  if(kong?.hidden)S.hidden=kong.hidden;else S.hidden=null;
+  store(localStorage,S,KEY);
+}
+function resize(){
+  dpr=Math.min(2,window.devicePixelRatio||1);cw=window.innerWidth;ch=window.innerHeight;
+  canvas.width=Math.round(cw*dpr);canvas.height=Math.round(ch*dpr);
+  ts=Math.round(Math.max(30,Math.min(56,Math.min(cw/10,ch/9))));
+}
+const toWorld=(sx,sy)=>({x:(sx-cw/2)/ts+cam.x,y:(sy-ch*.55)/ts+cam.y});
+const toScreen=(wx,wy)=>({x:(wx-cam.x)*ts+cw/2,y:(wy-cam.y)*ts+ch*.55});
+const inReach=(tx,ty)=>Math.hypot(tx+.5-player.x,ty+.5-(player.y-.8))<=REACH;
+function overlapsPlayer(tx,ty){return tx+1>player.x-player.w/2&&tx<player.x+player.w/2&&ty+1>player.y-player.h&&ty<player.y;}
+
+// ---------- 움직임 ----------
+function moveX(dx){
+  player.x+=dx;const top=Math.floor(player.y-player.h+.01),bot=Math.floor(player.y-.01);
+  let blocked=false;
+  if(dx>0){const r=Math.floor(player.x+player.w/2);for(let y=top;y<=bot;y++)if(solid(r,y)){player.x=r-player.w/2-.001;blocked=true;}}
+  else if(dx<0){const l=Math.floor(player.x-player.w/2);for(let y=top;y<=bot;y++)if(solid(l,y)){player.x=l+1+player.w/2+.001;blocked=true;}}
+  return blocked;
+}
+function moveY(dy){
+  player.y+=dy;const l=Math.floor(player.x-player.w/2),r=Math.floor(player.x+player.w/2);
+  player.ground=false;
+  if(dy>=0){const b=Math.floor(player.y);for(let x=l;x<=r;x++)if(solid(x,b)&&player.y-dy<=b+.001){player.y=b;player.vy=0;player.ground=true;}}
+  else{const t=Math.floor(player.y-player.h);for(let x=l;x<=r;x++)if(solid(x,t)){player.y=t+1+player.h+.001;player.vy=0;}}
+}
+function physics(dt){
+  let dir=(keys.right?1:0)-(keys.left?1:0),auto=false;
+  if(dir||keys.jump)goal=null;
+  if(goal&&!dir){
+    const dx=goal.tx+.5-player.x;
+    const arrived=goal.kind==='walk'?Math.abs(dx)<.3:goal.kind==='near'?Math.abs(dx)<2.2&&inReach(goal.tx,goal.ty):inReach(goal.tx,goal.ty);
+    if(arrived){const done=goal;goal=null;if(done.kind!=='walk')act(done.tx,done.ty,false,done.ent);}
+    else{dir=dx>0?1:-1;auto=true;goal.t=(goal.t??0)+dt;if(goal.t>6)goal=null;}
+  }
+  const water=at(Math.floor(player.x),Math.floor(player.y-.6))===T.WATER;
+  const speed=water?3:5.2;
+  player.vx=dir*speed;if(dir)player.face=dir;
+  player.vy+=(water?9:34)*dt;if(water)player.vy=Math.min(player.vy,2.2);else player.vy=Math.min(player.vy,22);
+  if(keys.jump&&(player.ground||water)){player.vy=water?-4.2:-12.6;player.ground=false;}
+  const blocked=moveX(player.vx*dt);
+  // 벽에 막히면 알아서 폴짝 뛴다(작은 화면에서 계단 오르기를 쉽게).
+  if(blocked&&dir&&(player.ground||water)){player.vy=water?-4.6:-12.6;player.ground=false;stuck+=dt;}else if(!blocked)stuck=0;
+  if(auto&&stuck>1.6){goal=null;stuck=0;}
+  moveY(player.vy*dt);
+  if(dir&&player.ground)player.phase+=dt;else if(!dir)player.phase=0;
+  if(player.y>H-1){player.x=SPAWN.x;player.y=SPAWN.y;}
+}
+
+// ---------- 캐기와 놓기 ----------
+function burst(tx,ty,color){for(let i=0;i<7;i++)particles.push({x:tx+.5,y:ty+.5,vx:(Math.random()-.5)*5,vy:-Math.random()*5,life:.5+Math.random()*.3,color});}
+const COLOR={[T.GRASS]:'#57b44a',[T.DIRT]:'#8a5a3a',[T.STONE]:'#8d939e',[T.TRUNK]:'#7b4f2c',[T.LEAF]:'#3f9a45',[T.SAND]:'#e8d48a',[T.COPPER]:'#d9803a',[T.CRYSTAL]:'#5fd6e8',[T.PLANK]:'#d79a55',[T.BRICK]:'#9aa0ab',[T.GLASS]:'#bfeaf7',[T.LAMP]:'#f2b84b'};
+function gain(item,n,tx,ty){
+  const first=!(S.mined[item]>0)&&!(S.inv[item]>0);
+  give(item,n);floats.push({x:tx+.5,y:ty,text:`+${n} ${ITEMS[item].icon}`,life:1});
+  if(first&&S.settings.english&&LABELS.some(l=>l.item===item&&!S.labels.includes(l.id)))setTimeout(()=>{toast(`🏷 ${ITEMS[item].name}에 이름표를 붙일 수 있어! (📖 도감)`);document.getElementById('dex').classList.add('pulse');},600);
+  if(ITEMS[item].place&&!S.sel)S.sel=item;
+  hud();
+}
+function breakTile(tx,ty){
+  const t=at(tx,ty),drop=TILE[t].drop;
+  grid[ty*W+tx]=afterMine(grid,tx,ty);burst(tx,ty,COLOR[t]??'#fff');beep(180,.08,'square',.05);
+  if(drop){S.mined[drop]=(S.mined[drop]??0)+1;gain(drop,1,tx,ty);}
+  if(t===T.TRUNK)dropLeaves(tx,ty);
+}
+/** 줄기가 사라지면 붙어 있던 잎도 진다(줄기에서 두 칸 안에 있는 잎만 남는다). */
+function dropLeaves(tx,ty){
+  for(let y=ty-4;y<=ty+3;y++)for(let x=tx-4;x<=tx+4;x++){
+    if(at(x,y)!==T.LEAF)continue;
+    let held=false;
+    for(let dy=-2;dy<=2&&!held;dy++)for(let dx=-2;dx<=2;dx++)if(at(x+dx,y+dy)===T.TRUNK){held=true;break;}
+    if(!held){grid[y*W+x]=T.AIR;if(Math.random()<.4)burst(x,y,COLOR[T.LEAF]);}
+  }
+}
+function place(tx,ty){
+  const item=S.sel,t=ITEMS[item]?.place;
+  if(!t||!(S.inv[item]>0)||!canPlace(grid,tx,ty)||overlapsPlayer(tx,ty))return false;
+  grid[ty*W+tx]=t;S.inv[item]--;beep(420,.05,'triangle',.05);
+  if(!(S.inv[item]>0)){const next=Object.keys(ITEMS).find(k=>ITEMS[k].place&&S.inv[k]>0);S.sel=next??null;}
+  hud();return true;
+}
+const TORI={x:VILLAGER_X+.5,y:surface(VILLAGER_X)};
+function entityAt(wx,wy){
+  if(Math.abs(wx-TORI.x)<.7&&wy>TORI.y-1.7&&wy<TORI.y+.1)return 'tori';
+  if(kong&&Math.abs(wx-kong.x)<.8&&wy>kong.y-1.3&&wy<kong.y+.2)return 'kong';
+  return null;
+}
+/** 화면의 한 칸을 눌렀을 때. 멀면 걸어가서 한다. */
+function act(tx,ty,drag,ent=null){
+  if(tx<0||tx>=W||ty<0||ty>=H)return;
+  const t=at(tx,ty),special=ent||t===T.BENCH||t===T.DESK;
+  if(!inReach(tx,ty)||(special&&Math.abs(tx+.5-player.x)>2.5)){
+    if(!drag)goal={tx,ty,ent,t:0,kind:special?'near':(t!==T.AIR&&t!==T.WATER)||S.sel?'act':'walk'};
+    return;
+  }
+  if(ent==='tori')return questSheet(true);
+  if(ent==='kong')return kongSheet();
+  if(t===T.BENCH)return benchSheet();
+  if(t===T.DESK)return startTyping();
+  if(t!==T.AIR&&t!==T.WATER){
+    if(TILE[t].hard===undefined)return;
+    if(!canMine(t,S.pick)){
+      if(time-lastToolToast>2.5){lastToolToast=time;toast(TILE[t].tool===1?'⛏️ 나무 곡괭이가 있어야 캘 수 있어. 작업대에서 만들자!':'⚒️ 돌 곡괭이가 있어야 캘 수 있어.');}
+      return;
+    }
+    if(!mine||mine.tx!==tx||mine.ty!==ty)mine={tx,ty,p:0};
+    return;
+  }
+  if(S.sel&&S.inv[S.sel]>0){if(!place(tx,ty)&&!drag&&!overlapsPlayer(tx,ty))goal={tx,ty,kind:'walk',t:0};}
+  else if(!drag)goal={tx,ty,kind:'walk',t:0};
+}
+function mining(dt){
+  if(!mine)return;
+  const t=at(mine.tx,mine.ty);
+  if(!inReach(mine.tx,mine.ty)||!canMine(t,S.pick)||t===T.AIR||t===T.WATER){mine=null;return;}
+  mine.p+=dt;player.face=mine.tx+.5>=player.x?1:-1;
+  if(Math.floor(mine.p*8)!==Math.floor((mine.p-dt)*8))beep(240,.03,'square',.02);
+  if(mine.p>=mineTime(t,S.pick)){breakTile(mine.tx,mine.ty);mine=null;if(pointer?.down)act(pointer.tx,pointer.ty,true);}
+}
+
+// ---------- 문제 ----------
+const problemsLeft=()=>remainingToday(S.log,Date.now(),S.settings.limit);
+function record(p,outcome){
+  S.log=countProblem(S.log,Date.now());S.log.recent=[...(S.log.recent??[]),p.kind].slice(-6);
+  // 학습 기록용: 게임에서 스스로 / 힌트 받음 (단계 판정에는 쓰지 않는다)
+  S.results=[...S.results,{kind:p.kind,level:p.level??null,outcome,at:Date.now()}].slice(-60);
+  if(p.kind==='calc'){
+    if(p.review&&(outcome==='solved'||outcome==='hinted'))S.missed=S.missed.filter(m=>m.equation!==p.equation);
+    else if(!p.review&&(outcome==='hinted'||outcome==='shown')&&!S.missed.some(m=>m.equation===p.equation))S.missed=[...S.missed,{equation:p.equation,answer:p.answer,hint:p.hint,icon:p.icon}].slice(-5);
+  }
+}
+async function ask(p,skip){
+  const outcome=await askProblem(p,{skip,left:problemsLeft()});
+  if(outcome!=='skipped')record(p,outcome);
+  if(outcome==='solved'||outcome==='hinted')jingle();
+  return outcome;
+}
+function benchProblem(){
+  const kind=nextKind(['calc','pattern','bundle'],S.log.recent);
+  return kind==='calc'?calcProblem(S.settings.calc):kind==='pattern'?patternProblem(CALC_LEVELS.indexOf(S.settings.calc)>=3?2:1):bundleProblem();
+}
+
+// ---------- 작업대 ----------
+const costText=cost=>Object.entries(cost).map(([k,n])=>`<span class="${(S.inv[k]??0)>=n?'':'lack'}">${ITEMS[k].icon} ${S.inv[k]??0}/${n}</span>`).join(' ');
+function benchSheet(){
+  const rows=RECIPES.filter(r=>!(r.tool&&S.pick>=r.tool)).map(r=>{
+    const ok=canCraft(r,S.inv,S.pick),out=r.out?Object.entries(r.out).map(([k,n])=>`${ITEMS[k].icon}×${n}`).join(' '):'도구';
+    return `<button class="recipe" data-recipe="${r.id}" ${ok?'':'disabled'}><span class="r-icon">${r.icon}</span><span class="r-main"><b>${esc(r.name)}</b> <small>${out}</small><br><span class="cost">${costText(r.cost)}</span>${r.needs&&S.pick<r.needs?'<small> · 나무 곡괭이 먼저</small>':''}</span></button>`;
+  }).join('');
+  const view=sheet(`<header class="sheet-head"><h2>🔨 작업대</h2><button class="btn ghost" data-close>× 닫기</button></header><p class="sub">문제를 맞히면 더 많이 만들어져. 안 풀어도 만들 수 있어!</p><div class="recipes">${rows}</div>`,{label:'작업대',wide:true});
+  view.el.addEventListener('click',async e=>{
+    const b=e.target.closest('[data-recipe]');if(!b)return;
+    const r=RECIPES.find(x=>x.id===b.dataset.recipe);if(!r||!canCraft(r,S.inv,S.pick))return;
+    view.close();
+    let bonus=false;
+    if(problemsLeft()>0){const outcome=await ask(benchProblem(),'그냥 만들기');bonus=outcome==='solved'||outcome==='hinted';}
+    if(!canCraft(r,S.inv,S.pick))return;
+    const gained=craft(r,S.inv,bonus);if(r.tool)S.pick=r.tool;
+    for(const k of Object.keys(gained))if(ITEMS[k].place&&!S.sel)S.sel=k;
+    const got=Object.entries(gained).map(([k,n])=>`${ITEMS[k].icon}×${n}`).join(' ');
+    toast(r.tool?`${r.icon} ${r.name} 완성!${bonus?` 재료도 아꼈어 ${got}`:''}`:`${got} 만들었어!${bonus?' (문제 보너스 포함)':''}`);
+    beep(660,.12,'triangle',.06);hud();persist();checkQuests();
+    if(!dialogOpen()&&RECIPES.some(x=>canCraft(x,S.inv,S.pick)))benchSheet();
+  });
+}
+
+// ---------- 퀘스트 ----------
+const questCtx=()=>({mined:S.mined,pick:S.pick,grid});
+function checkQuests(){
+  const q=activeQuest(S.done);if(!q||dialogOpen())return;
+  if(!questProgress(q,questCtx()).done)return;
+  S.done.push(q.id);for(const [k,n] of Object.entries(q.gift))give(k,n);
+  if(!TEST&&!S.starSent.includes(q.id)&&!S.starQueue.includes(q.id))S.starQueue.push(q.id);
+  jingle();hud();persist();sendStars();
+  const gift=Object.entries(q.gift).map(([k,n])=>`${ITEMS[k].icon}×${n}`).join(' '),next=activeQuest(S.done);
+  sheet(`<div class="say good"><span class="momo-face">🎉</span><p><b>「${esc(q.title)}」 완료!</b><br>토리가 선물을 줬어: ${gift}</p></div>${next?`<p class="sub">다음 부탁: <b>${esc(next.title)}</b><br>${esc(next.text)}</p>`:'<p class="sub">시작 섬의 부탁을 모두 끝냈어! 다음 섬(돌 언덕 섬)은 곧 열려. 그때까지 마음껏 지어 봐.</p>'}<div class="row"><button class="btn primary" data-close>좋아!</button></div>`,{label:'퀘스트 완료'});
+}
+function questSheet(fromTori=false){
+  const q=activeQuest(S.done);
+  if(!q)return sheet(`<div class="say"><span class="momo-face">🧑‍🌾</span><p>부탁을 다 들어줘서 고마워! 새 섬으로 가는 배를 만들고 있어. 그동안 자유롭게 지어 봐.</p></div><div class="row"><button class="btn primary" data-close>알겠어</button></div>`,{label:'퀘스트'});
+  const p=questProgress(q,questCtx()),plan=q.plan?plans[q.plan]:null;
+  const needs=plan?Object.entries(planNeeds(plan.cells)).map(([k,n])=>`${ITEMS[k].icon} ${ITEMS[k].name} ${n}개`).join(', '):'';
+  sheet(`<div class="say"><span class="momo-face">${fromTori?'🧑‍🌾':'📜'}</span><p><b>${esc(q.title)}</b> (${S.done.length+1}/${QUESTS.length})<br>${esc(q.text)}</p></div><div class="bar"><i style="width:${Math.round(p.have/p.need*100)}%"></i><span>${p.have} / ${p.need}</span></div>${needs?`<p class="sub">설계도에 필요한 것: ${needs}</p>`:''}${q.plan==='house'?`<label class="check"><input type="checkbox" id="plan-hint" ${S.settings.hint?'checked':''}> 오른쪽 반도 보여 주기 (힌트)</label>`:''}<div class="row"><button class="btn primary" data-close>알겠어</button></div>`,{label:'퀘스트',onClose:()=>persist()}).el.addEventListener('change',e=>{if(e.target.id==='plan-hint')S.settings.hint=e.target.checked;});
+}
+
+// ---------- 밤 친구 ----------
+const nightAmount=()=>{const c=S.clock;return c<NIGHT_FROM-15?0:c<NIGHT_FROM?(c-NIGHT_FROM+15)/15:c<NIGHT_TO?1:Math.max(0,1-(c-NIGHT_TO)/(DAY-NIGHT_TO));};
+function dayNight(dt){
+  const before=S.clock;S.clock=(S.clock+dt)%DAY;S.played+=dt;
+  if(before<NIGHT_FROM&&S.clock>=NIGHT_FROM&&!kong){
+    const x=Math.max(14,Math.min(W-14,Math.round(player.x+(player.face>0?5:-5))));
+    let y=0;while(y<H-1&&!solid(x,y))y++;
+    if(y<=SEA){
+      const top=Object.entries(S.inv).filter(([,n])=>n>=4).sort((a,b)=>b[1]-a[1])[0];
+      let hidden=null;if(top){hidden={item:top[0],n:3};S.inv[top[0]]-=3;hud();}
+      kong={x:x+.5,y,hidden,friend:false};
+      toast(hidden?`🌙 밤이야! 콩콩이가 ${ITEMS[hidden.item].icon} 3개를 숨겼어. 찾아가서 달래 보자.`:'🌙 밤이야! 콩콩이가 놀러 왔어.',4000);
+    }
+  }
+  if(kong&&S.clock<NIGHT_FROM-15&&before>S.clock){leaveKong('☀️ 아침이야! 콩콩이가 돌아갔어.');}
+  if(!sessionNote&&time>15*60){sessionNote=true;toast('⏰ 15분쯤 놀았어. 잠깐 쉬었다 할까? (☰ 쉬기 · 저장)',6000);}
+}
+function leaveKong(text){
+  if(!kong)return;
+  if(kong.hidden){give(kong.hidden.item,kong.hidden.n);text+=` 숨긴 ${ITEMS[kong.hidden.item].icon}도 돌려줬어.`;}
+  kong=null;hud();toast(text,3500);
+}
+async function kongSheet(){
+  if(!kong)return;
+  if(kong.friend)return toast('💜 콩콩이는 이제 친구야!');
+  const what=kong.hidden?`${ITEMS[kong.hidden.item].icon} ${kong.hidden.n}개를 숨기고 장난치고 있어.`:'심심해서 놀러 왔대.';
+  const canAsk=problemsLeft()>0;
+  const pick=await new Promise(res=>sheet(`<div class="say"><span class="momo-face">👾</span><p>콩콩이가 ${what}<br>${canAsk?'문제를 풀어 주면 좋아해서 친구가 돼!':'쓰다듬어 주면 좋아해.'}</p></div><div class="row"><button class="btn ghost" data-close="pat">그냥 달래기</button>${canAsk?'<button class="btn primary" data-close="solve">문제 풀어 주기</button>':''}</div>`,{label:'콩콩이',onClose:res}));
+  if(!kong||!pick)return;
+  let friend=false;
+  if(pick==='solve'){const outcome=await ask(reviewProblem(S.settings.calc,S.missed),'그냥 달래기');friend=outcome==='solved'||outcome==='hinted';}
+  if(!kong)return;
+  if(kong.hidden){give(kong.hidden.item,kong.hidden.n+(friend?2:0));kong.hidden=null;}
+  if(friend){kong.friend=true;S.friends++;toast('💜 콩콩이가 친구가 됐어! 재료를 돌려주고 2개 더 줬어.',3500);}else toast('콩콩이가 재료를 돌려줬어.');
+  hud();persist();
+}
+
+// ---------- 도감과 이름표 ----------
+function labelOpen(l){return l.item?(S.mined[l.item]>0||S.inv[l.item]>0):l.id==='sun'?S.played>120:l.id==='bug'?S.friends>0:S.done.includes('island-q06');}
+function dexSheet(){
+  document.getElementById('dex').classList.remove('pulse');
+  const cards=LABELS.map(l=>{
+    const has=S.labels.includes(l.id),open=labelOpen(l);
+    return `<button class="dex-card${has?' has':''}" data-label="${l.id}" ${open&&!has&&S.settings.english?'':'disabled'}><span class="d-icon">${open?l.icon:'❔'}</span><b>${has?esc(l.word):open?'이름표 붙이기':'아직 못 만났어'}</b><small>${open?esc(l.ko):''}</small></button>`;
+  }).join('');
+  const view=sheet(`<header class="sheet-head"><h2>📖 섬 도감</h2><button class="btn ghost" data-close>× 닫기</button></header><p class="sub">이름표 ${S.labels.length}/${LABELS.length} · 친구가 된 콩콩이 ${S.friends}마리${S.settings.english?'':' · 영어 이름표는 꺼져 있어요'}</p><div class="dex">${cards}</div>`,{label:'도감',wide:true});
+  view.el.addEventListener('click',async e=>{
+    const b=e.target.closest('[data-label]');if(!b||b.disabled)return;
+    const l=LABELS.find(x=>x.id===b.dataset.label);view.close();
+    if(problemsLeft()<=0)return toast('오늘 문제는 다 했어. 이름표는 내일 붙이자!');
+    const outcome=await ask(labelProblem(l.id),'나중에 하기');
+    if(outcome==='solved'||outcome==='hinted'){
+      S.labels.push(l.id);if(l.item)give(l.item,3);
+      toast(`🏷 ${l.icon} ${l.word} 이름표를 붙였어!${l.item?` ${ITEMS[l.item].icon}×3 선물`:''}`,3200);hud();persist();
+    }
+    dexSheet();
+  });
+}
+
+// ---------- 메뉴 ----------
+function startTyping(){
+  if(!hasKeyboard)return toast('⌨️ 타자 공방은 키보드가 있는 컴퓨터에서 할 수 있어.');
+  openTyping({state:S,onChange:()=>persist(),onClear(lesson,first){
+    if(!first)return;
+    give('crystal',2);give('lamp',1);hud();toast(`⌨️ 「${lesson.title}」 첫 통과! 💎×2 🏮×1 선물`,3500);
+    const id=`island-${lesson.id}`;if(!TEST&&!S.starSent.includes(id)&&!S.starQueue.includes(id))S.starQueue.push(id);
+    persist();sendStars();
+  }});
+}
+function menuSheet(){
+  persist();
+  const view=sheet(`<header class="sheet-head"><h2>☰ 쉬기 · 저장</h2><button class="btn ghost" data-close>× 계속하기</button></header><p class="sub">지금까지 한 것을 저장했어요.${TEST?' (보호자 테스트: 별과 아이의 섬에 영향 없음)':''}</p><div class="menu"><button class="btn" data-do="home">🏠 공방으로 돌아가기</button><button class="btn" data-do="dex">📖 도감 · 이름표</button><button class="btn" data-do="typing">⌨️ 타자 공방${hasKeyboard?'':' (컴퓨터에서)'}</button><button class="btn" data-do="sound">${S.settings.sound?'🔊 소리 켜짐':'🔇 소리 꺼짐'}</button><button class="btn" data-do="guardian">🔒 보호자 설정</button><a class="btn" href="../../">← 별나라로 나가기</a></div>`,{label:'메뉴'});
+  view.el.addEventListener('click',e=>{
+    const b=e.target.closest('[data-do]');if(!b)return;view.close();
+    if(b.dataset.do==='home'){player.x=SPAWN.x;player.y=SPAWN.y;player.vy=0;goal=null;toast('🏠 공방으로 돌아왔어.');}
+    else if(b.dataset.do==='dex')dexSheet();
+    else if(b.dataset.do==='typing')startTyping();
+    else if(b.dataset.do==='sound'){S.settings.sound=!S.settings.sound;persist();menuSheet();}
+    else guardianGate();
+  });
+}
+function guardianGate(){
+  const a=6+Math.floor(Math.random()*4),b=6+Math.floor(Math.random()*4);
+  const view=sheet(`<header class="sheet-head"><h2>🔒 보호자 확인</h2><button class="btn ghost" data-close>× 닫기</button></header><p class="sub">${a} × ${b} 의 답을 적어 주세요.</p><form class="row"><input class="field" inputmode="numeric" name="n" autocomplete="off" aria-label="답"><button class="btn primary">확인</button></form>`,{label:'보호자 확인'});
+  view.el.querySelector('form').addEventListener('submit',e=>{e.preventDefault();const ok=Number(new FormData(e.target).get('n'))===a*b;view.close();ok?guardianSheet():toast('답이 달라요.');});
+}
+function guardianSheet(){
+  const recent=S.results.slice(-20),self=recent.filter(r=>r.outcome==='solved').length;
+  const view=sheet(`<header class="sheet-head"><h2>보호자 설정</h2><button class="btn ghost" data-close>× 닫기</button></header><form id="guardian"><label>계산 단계<select name="calc">${CALC_LEVELS.map(l=>`<option value="${l}" ${S.settings.calc===l?'selected':''}>${l} · ${LEVEL_NOTE[l]}</option>`).join('')}</select></label><label>하루 문제 수 (0이면 문제 없이 놀기)<input class="field" name="limit" type="number" min="0" max="30" value="${S.settings.limit}"></label><label class="check"><input type="checkbox" name="english" ${S.settings.english?'checked':''}> 영어 이름표 문제 내기</label><p class="sub">오늘 푼 문제 ${S.settings.limit-problemsLeft()}개 · 최근 ${recent.length}문제 중 스스로 ${self}개 · 퀘스트 ${S.done.length}/${QUESTS.length}</p><div class="row"><button type="button" class="btn ghost" data-reset>섬 처음부터</button><button class="btn primary">저장</button></div></form>`,{label:'보호자 설정'});
+  view.el.querySelector('form').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);S.settings.calc=String(f.get('calc'));S.settings.limit=Math.max(0,Math.min(30,Math.floor(Number(f.get('limit'))||0)));S.settings.english=f.has('english');persist();view.close();toast('설정을 저장했어요.');});
+  view.el.querySelector('[data-reset]').addEventListener('click',async()=>{
+    view.close();
+    if(!await confirmBox('섬과 가방을 처음으로 되돌릴까요? 지은 것이 모두 사라져요. (이미 받은 별은 그대로예요)','처음부터','그만두기'))return;
+    const keep={settings:S.settings,starSent:S.starSent,starQueue:S.starQueue,typing:S.typing,labels:S.labels};
+    S=Object.assign(fresh(),keep);grid=generate();kong=null;mine=null;goal=null;player.x=SPAWN.x;player.y=SPAWN.y;hud();persist();toast('새 섬에서 다시 시작해요.');
+  });
+}
+
+// ---------- 별 ----------
+let sending=false,starWait=0;
+async function sendStars(){
+  if(TEST||sending||!S.starQueue.length)return;
+  sending=true;
+  try{
+    await flush(window,S.starQueue,(id,earn)=>{
+      S.starQueue=S.starQueue.filter(x=>x!==id);S.starSent.push(id);persist();
+      if(earn&&Number.isSafeInteger(earn.stars)&&earn.stars>0){
+        if(earn.status==='paid'){toast(`⭐ 별 ${earn.stars}개를 받았어요!`,4500);jingle();}
+        else if(earn.status==='pending')toast(`⭐ 별 ${earn.stars}개는 보호자가 확인해 줄 거예요.`,4500);
+      }
+    });
+  }finally{sending=false;}
+}
+
+// ---------- 화면 위 표시 ----------
+function hud(){
+  const q=activeQuest(S.done),chip=document.getElementById('quest');
+  if(q){const p=questProgress(q,questCtx());chip.innerHTML=`<b>📜 ${esc(q.title)}</b><span>${p.have}/${p.need}</span>`;}else chip.innerHTML='<b>🏝️ 자유롭게 짓기</b>';
+  document.getElementById('bag').innerHTML=(S.pick?`<span class="chip">${S.pick>1?'⚒️':'⛏️'}</span>`:'')+Object.keys(ITEMS).filter(k=>S.inv[k]>0&&!ITEMS[k].place).map(k=>`<span class="chip" title="${ITEMS[k].name}">${ITEMS[k].icon} ${S.inv[k]}</span>`).join('');
+  const bar=Object.keys(ITEMS).filter(k=>ITEMS[k].place&&S.inv[k]>0);
+  document.getElementById('hotbar').innerHTML=bar.map(k=>`<button class="slot${S.sel===k?' on':''}" data-item="${k}" aria-label="${ITEMS[k].name} ${S.inv[k]}개" aria-pressed="${S.sel===k}"><canvas width="16" height="16" data-tile="${ITEMS[k].place}"></canvas><b>${S.inv[k]}</b></button>`).join('')||'<span class="hint-slot">캔 블록이 여기에 모여요</span>';
+  for(const c of document.querySelectorAll('#hotbar canvas'))c.getContext('2d').drawImage(tiles[c.dataset.tile],0,0);
+}
+
+// ---------- 그리기 ----------
+function sky(n){
+  const top=n>.5?'#16203f':'#6ec3f4',bottom=n>.5?'#2e3f6e':'#c9ecff';
+  const grad=g.createLinearGradient(0,0,0,ch);grad.addColorStop(0,top);grad.addColorStop(1,bottom);g.fillStyle=grad;g.fillRect(0,0,cw,ch);
+  const a=S.clock/DAY*Math.PI*2-Math.PI/2,sx=cw/2+Math.cos(a)*cw*.42,sy=ch*.5+Math.sin(a)*ch*.42;
+  g.fillStyle='#ffe27a';g.beginPath();g.arc(sx,ch*.62-(ch*.5-sy+ch*.42)*.6+ch*.1,ts*.55,0,7);if(n<.9)g.fill();
+  if(n>.3){g.fillStyle=`rgba(255,255,255,${n*.8})`;for(let i=0;i<40;i++){const x=(i*197+31)%cw,y=(i*89+17)%(ch*.5);g.fillRect(x,y,2,2);}g.fillStyle=`rgba(240,240,255,${n})`;g.beginPath();g.arc(cw*.78,ch*.16,ts*.45,0,7);g.fill();}
+  g.fillStyle=`rgba(255,255,255,${.75*(1-n)})`;
+  for(let i=0;i<4;i++){const x=((i*311+time*6*(1+i*.3)-cam.x*8)%(cw+240)+cw+240)%(cw+240)-120,y=ch*(.08+i*.07);g.fillRect(x,y,90,14);g.fillRect(x+18,y-10,50,12);}
+}
+function ghost(c,show){
+  const p=toScreen(c.x,c.y);
+  if(show){g.globalAlpha=.38;g.drawImage(tiles[c.t],p.x,p.y,ts,ts);g.globalAlpha=1;}
+  g.strokeStyle=show?'rgba(255,255,255,.9)':'rgba(255,220,120,.9)';g.lineWidth=2;g.setLineDash([5,4]);g.strokeRect(p.x+2,p.y+2,ts-4,ts-4);g.setLineDash([]);
+}
+function render(){
+  g.setTransform(dpr,0,0,dpr,0,0);g.imageSmoothingEnabled=false;
+  const n=nightAmount();sky(n);
+  const x0=Math.max(0,Math.floor(cam.x-cw/2/ts)-1),x1=Math.min(W-1,Math.ceil(cam.x+cw/2/ts)+1),y0=Math.max(0,Math.floor(cam.y-ch*.55/ts)-1),y1=Math.min(H-1,Math.ceil(cam.y+ch*.45/ts)+1);
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+    const t=grid[y*W+x],sx=Math.round((x-cam.x)*ts+cw/2),sy=Math.round((y-cam.y)*ts+ch*.55);
+    if((t===T.AIR||!TILE[t].solid)&&t!==T.WATER&&y>surface(x)&&x>=8&&x<=111){g.fillStyle='#4a3626';g.fillRect(sx,sy,ts+1,ts+1);}  // 파낸 자리의 뒷벽
+    if(t===T.AIR)continue;
+    if(t===T.WATER){g.fillStyle='rgba(52,140,214,.72)';g.fillRect(sx,sy,ts+1,ts+1);if(at(x,y-1)===T.AIR){g.fillStyle='rgba(255,255,255,.55)';const w=Math.sin(time*2+x)*2;g.fillRect(sx,sy+2+w,ts,2);}continue;}
+    g.drawImage(tiles[t],sx,sy,ts+1,ts+1);
+    if(t===T.LAMP&&n>.2){const r=g.createRadialGradient(sx+ts/2,sy+ts/3,2,sx+ts/2,sy+ts/3,ts*2.6);r.addColorStop(0,`rgba(255,220,120,${.45*n})`);r.addColorStop(1,'rgba(255,220,120,0)');g.fillStyle=r;g.fillRect(sx-ts*2.6,sy-ts*2.6,ts*6.2,ts*6.2);}
+  }
+  // 설계도
+  const q=activeQuest(S.done);
+  if(q?.plan){
+    const plan=plans[q.plan];
+    for(const c of plan.cells)if(grid[c.y*W+c.x]!==c.t)ghost(c,c.half!=='right'||S.settings.hint);
+    if(plan.axis!==undefined){const p=toScreen(plan.axis+.5,15);g.strokeStyle='rgba(255,120,150,.85)';g.lineWidth=2;g.setLineDash([8,6]);g.beginPath();g.moveTo(p.x,p.y);g.lineTo(p.x,p.y+ts*6);g.stroke();g.setLineDash([]);g.fillStyle='#fff';g.font=`700 ${Math.round(ts*.34)}px system-ui`;g.textAlign='center';g.fillText('🪞 거울 선',p.x,p.y-6);}
+  }
+  const u=ts/16;
+  let p=toScreen(TORI.x,TORI.y);drawTori(g,p.x,p.y,u,time);
+  if(activeQuest(S.done)){g.font=`${Math.round(ts*.5)}px system-ui`;g.textAlign='center';g.fillText('📜',p.x,p.y-ts*1.75+Math.sin(time*3)*3);}
+  if(kong){p=toScreen(kong.x,kong.y);drawKong(g,p.x,p.y,u,time,kong.friend);if(kong.hidden){g.font=`${Math.round(ts*.5)}px system-ui`;g.textAlign='center';g.fillText(ITEMS[kong.hidden.item].icon,p.x,p.y-ts*1.3);}}
+  p=toScreen(player.x,player.y);drawMomo(g,p.x,p.y,u,player.face,player.phase,mine?time+1:0);
+  if(mine){const m=toScreen(mine.tx,mine.ty),k=Math.min(1,mine.p/mineTime(at(mine.tx,mine.ty),S.pick));g.strokeStyle='#fff';g.lineWidth=2;g.strokeRect(m.x+1,m.y+1,ts-2,ts-2);g.fillStyle='rgba(0,0,0,.35)';g.fillRect(m.x,m.y+ts*(1-k),ts,ts*k);}
+  if(pointer&&!mine&&hasKeyboard&&pointer.hover){const m=toScreen(pointer.tx,pointer.ty);g.strokeStyle=inReach(pointer.tx,pointer.ty)?'rgba(255,255,255,.8)':'rgba(255,255,255,.3)';g.lineWidth=2;g.strokeRect(m.x+1,m.y+1,ts-2,ts-2);}
+  for(const q2 of particles){const s=toScreen(q2.x,q2.y);g.fillStyle=q2.color;g.fillRect(s.x,s.y,ts*.14,ts*.14);}
+  if(n>0){g.fillStyle=`rgba(10,16,48,${.38*n})`;g.fillRect(0,0,cw,ch);}
+  g.textAlign='center';g.font=`700 ${Math.round(ts*.42)}px system-ui`;
+  for(const f of floats){const s=toScreen(f.x,f.y);g.globalAlpha=Math.min(1,f.life*2);g.fillStyle='#fff';g.strokeStyle='rgba(0,0,0,.5)';g.lineWidth=3;g.strokeText(f.text,s.x,s.y);g.fillText(f.text,s.x,s.y);}
+  g.globalAlpha=1;
+}
+
+// ---------- 돌아가는 시계 ----------
+let last=performance.now(),tick=0,saveAt=0;
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(started&&!dialogOpen()&&!typingOpen()){
+    time+=dt;
+    for(let i=0;i<2;i++)physics(dt/2);
+    mining(dt);dayNight(dt);
+    for(const q of particles){q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=18*dt;q.life-=dt;}
+    for(const f of floats){f.y-=dt*1.2;f.life-=dt;}
+    for(let i=particles.length-1;i>=0;i--)if(particles[i].life<=0)particles.splice(i,1);
+    for(let i=floats.length-1;i>=0;i--)if(floats[i].life<=0)floats.splice(i,1);
+    tick+=dt;if(tick>.5){tick=0;checkQuests();hud();}
+    saveAt+=dt;if(saveAt>10){saveAt=0;persist();}
+    starWait+=dt;if(starWait>30){starWait=0;sendStars();}
+  }
+  const halfW=cw/2/ts,tx=Math.max(halfW,Math.min(W-halfW,player.x)),ty=Math.min(H-ch*.45/ts,player.y-1.2);
+  cam.x+=(tx-cam.x)*Math.min(1,dt*8);cam.y+=(ty-cam.y)*Math.min(1,dt*8);
+  render();requestAnimationFrame(frame);
+}
+
+// ---------- 입력 ----------
+function pointerTile(e){const r=canvas.getBoundingClientRect(),w=toWorld(e.clientX-r.left,e.clientY-r.top);return {wx:w.x,wy:w.y,tx:Math.floor(w.x),ty:Math.floor(w.y)};}
+canvas.addEventListener('pointerdown',e=>{
+  if(!started)return;e.preventDefault();canvas.setPointerCapture?.(e.pointerId);
+  const p=pointerTile(e);pointer={...p,down:true,hover:e.pointerType==='mouse'};
+  act(p.tx,p.ty,false,entityAt(p.wx,p.wy));
+});
+canvas.addEventListener('pointermove',e=>{
+  const p=pointerTile(e);
+  if(pointer?.down){if(p.tx!==pointer.tx||p.ty!==pointer.ty){pointer={...pointer,...p};if(!entityAt(p.wx,p.wy))act(p.tx,p.ty,true);}}
+  else pointer={...p,down:false,hover:e.pointerType==='mouse'};
+});
+const lift=()=>{if(pointer)pointer.down=false;};
+canvas.addEventListener('pointerup',lift);canvas.addEventListener('pointercancel',lift);
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+const KEYMAP={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'jump',KeyW:'jump',Space:'jump'};
+window.addEventListener('keydown',e=>{
+  hasKeyboard=true;
+  if(dialogOpen()||typingOpen()||!started)return;
+  const k=KEYMAP[e.code];if(k){keys[k]=true;e.preventDefault();return;}
+  if(e.code==='Escape')menuSheet();
+  else if(/^Digit[1-9]$/.test(e.code)){const bar=Object.keys(ITEMS).filter(x=>ITEMS[x].place&&S.inv[x]>0),it=bar[Number(e.code.slice(5))-1];if(it){S.sel=it;hud();}}
+});
+window.addEventListener('keyup',e=>{const k=KEYMAP[e.code];if(k)keys[k]=false;});
+window.addEventListener('blur',()=>{keys.left=keys.right=keys.jump=false;});
+for(const b of document.querySelectorAll('[data-pad]')){
+  const k=b.dataset.pad,on=e=>{e.preventDefault();keys[k]=true;},off=()=>{keys[k]=false;};
+  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);b.addEventListener('contextmenu',e=>e.preventDefault());
+}
+document.getElementById('hotbar').addEventListener('click',e=>{const b=e.target.closest('[data-item]');if(b){S.sel=b.dataset.item;hud();}});
+document.getElementById('quest').addEventListener('click',()=>questSheet());
+document.getElementById('menu').addEventListener('click',menuSheet);
+document.getElementById('dex').addEventListener('click',dexSheet);
+window.addEventListener('resize',resize);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){keys.left=keys.right=keys.jump=false;persist();}});
+window.addEventListener('pagehide',persist);
+
+// ---------- 시작 ----------
+function title(){
+  const fresh0=!S.done.length&&!Object.keys(S.mined).length;
+  const view=sheet(`<div class="title"><h1>모모의 블록 섬</h1><p>캐고, 만들고, 지어 보자!</p><div class="how"><span>👆 블록을 누르면 캐요</span><span>🧱 빈칸을 누르면 놓아요</span><span>◀ ▶ ▲ 로 움직여요</span></div><div class="menu"><button class="btn primary big" data-close="play">${fresh0?'▶ 시작하기':'▶ 이어서 하기'}</button>${hasKeyboard?'<button class="btn" data-close="typing">⌨️ 타자 공방 (한글 타자 연습)</button>':''}<a class="btn ghost" href="../../">← 별나라로</a></div>${TEST?'<p class="sub">보호자 테스트 모드 · 별과 아이의 섬에 영향 없음</p>':''}</div>`,{label:'모모의 블록 섬',onClose:v=>{
+    started=true;sendStars();
+    if(v==='typing')startTyping();
+    else if(fresh0)setTimeout(()=>questSheet(true),300);
+  }});
+  view.el.parentElement.classList.add('opaque');
+}
+if(TEST)document.body.classList.add('test');
+if(TEST)document.body.insertAdjacentHTML('beforeend','<div class="test-badge" role="status">보호자 테스트 모드 · 별·아이 저장에 영향 없음</div>');
+resize();hud();requestAnimationFrame(frame);title();
+// 브라우저 시험과 점검용 손잡이 (게임 규칙에는 쓰지 않는다)
+window.__island={toScreen,get state(){return S;},player,get grid(){return grid;},act,give:(k,n)=>{give(k,n);hud();},check:checkQuests,set clock(v){S.clock=v;},get kong(){return kong;}};
