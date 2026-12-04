@@ -3,6 +3,7 @@ import {applyLearningAction,type LearningAction,type LearningState} from './lear
 import {applyLearningLabAction,type LearningLabAction,type LearningLabState} from './learning-lab.ts';
 import {EARN_RULES,WEEKLY_RULE,WEEKLY_DAYS,CLAIM_KEEP_DAYS,earnRule,splitStars,type EarnRule,type EarnRuleId} from './earn-rules.ts';
 export {EARN_RULES,WEEKLY_DAYS,earnRule,splitStars,type EarnRule,type EarnRuleId} from './earn-rules.ts';
+import {applyEnglishAction,type EnglishAction,type EnglishState} from './english.ts';
 export type Role = 'admin' | 'giver' | 'child';
 export interface Actor { id: string; name: string; role: Role }
 export interface Reward {
@@ -28,12 +29,13 @@ export interface EarnOutcome { status: 'paid' | 'pending' | 'none'; stars: numbe
 export interface GameAward { id: string; chapterId: string; stars: number; status: 'paid' | 'pending' | 'dismissed' | 'none'; day: string; createdAt: string; praiseId?: string }
 export interface State {
   schema: 1; familyName: string; childName: string; balance: number; lifetimeEarned: number; goalRewardId: string | null;
-  praiseRules?: PraiseRule[]; praiseRulesVersion?: number; readPraiseIds?: string[]; gachaEnabled?: boolean; learning?: LearningState; learningLab?: LearningLabState; earn?: EarnSettings; gameAwards?: GameAward[]; earnClaims?: EarnClaim[];
+  praiseRules?: PraiseRule[]; praiseRulesVersion?: number; readPraiseIds?: string[]; gachaEnabled?: boolean; learning?: LearningState; learningLab?: LearningLabState; english?: EnglishState; earn?: EarnSettings; gameAwards?: GameAward[]; earnClaims?: EarnClaim[];
   rewards: Reward[]; box: Box; praises: Praise[]; ledger: Ledger[]; inventory: Coupon[]; draws: Draw[];
 }
 export type Action =
   | LearningAction
   | LearningLabAction
+  | EnglishAction
   | {type:'rule/save';rule:Omit<PraiseRule,'version'>&{version?:number}}
   | {type:'rule/delete';ruleId:string;version:number;listVersion:number}
   | {type:'rule/reorder';ruleIds:string[];version:number}
@@ -317,6 +319,11 @@ export function applyAction(original: State, input: unknown, ctx: Context): Tran
       }
       break;
     }
+    case 'english/placement':
+    case 'english/complete-session':
+    case 'english/complete-talk':
+    case 'english/set-unit':
+    case 'english/reset-placement': result=applyEnglishAction(s,action,ctx);break;
     case 'learning/save-draft':
     case 'learning/complete-preview':
     case 'learning/publish':
