@@ -84,3 +84,17 @@ test('phonics audio is reservable by the child only while phonics is open',()=>{
  fails(()=>run(open(demoState(now)),{type:'learning-lab/reserve-coach-turn',sessionId:uuid(1),turnId:uuid(2)},kid()),'FORBIDDEN');
  fails(()=>run(open(demoState(now)),reading,ctx('giver')),'FORBIDDEN');
 });
+test('once a guardian saves the star rule table it alone decides learning stars; before that the opening numbers stay',()=>{
+ const rules=(state,r)=>run(state,{type:'earn/save-rules',rules:r,version:state.earn?.version??0}).state;
+ // Opening says 3 stars, 1 run a day. No rule table yet: those numbers apply.
+ let state=earn(open(demoState(now),{starsPerSession:3,dailyLimit:1}),'instant',20);
+ assert.deepEqual(run(state,done(state,1),kid()).result.earn,{status:'paid',stars:3});
+ // Rule table saved with math 2 stars and English off: the opening numbers no longer count.
+ state=rules(state,{'math-set':{on:true,stars:2}});
+ let step=run(state,done(state,1),kid());assert.deepEqual(step.result.earn,{status:'paid',stars:2});
+ step=run(step.state,done(step.state,2,'math-calculation',18),kid());assert.deepEqual(step.result.earn,{status:'paid',stars:2});
+ // The rule's own daily count (2), shared with claims from other screens of the same subject.
+ const third=run(step.state,done(step.state,3,'math-calculation',19),kid());assert.deepEqual(third.result.earn,{status:'none',stars:0});
+ assert.deepEqual(run(step.state,{type:'earn/claim',ruleId:'math-set',key:'other-screen'},kid()).result.earn,{status:'none',stars:0});
+ const before=step.state.balance;assert.equal(third.state.balance,before);
+});
