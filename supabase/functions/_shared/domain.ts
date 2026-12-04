@@ -1,8 +1,10 @@
 /** Pure, shared business rules. No database, UI, clock, or global randomness. */
 import {applyLearningAction,type LearningAction,type LearningState} from './learning.ts';
 import {applyLearningLabAction,type LearningLabAction,type LearningLabState} from './learning-lab.ts';
+import {LAB_CATALOG} from './learning-lab-content.ts';
 import {EARN_RULES,WEEKLY_RULE,WEEKLY_DAYS,CLAIM_KEEP_DAYS,earnRule,splitStars,type EarnRule,type EarnRuleId} from './earn-rules.ts';
 export {EARN_RULES,WEEKLY_DAYS,earnRule,splitStars,type EarnRule,type EarnRuleId} from './earn-rules.ts';
+import {applyEnglishAction,type EnglishAction,type EnglishState} from './english.ts';
 export type Role = 'admin' | 'giver' | 'child';
 export interface Actor { id: string; name: string; role: Role }
 export interface Reward {
@@ -28,12 +30,13 @@ export interface EarnOutcome { status: 'paid' | 'pending' | 'none'; stars: numbe
 export interface GameAward { id: string; chapterId: string; stars: number; status: 'paid' | 'pending' | 'dismissed' | 'none'; day: string; createdAt: string; praiseId?: string }
 export interface State {
   schema: 1; familyName: string; childName: string; balance: number; lifetimeEarned: number; goalRewardId: string | null;
-  praiseRules?: PraiseRule[]; praiseRulesVersion?: number; readPraiseIds?: string[]; gachaEnabled?: boolean; learning?: LearningState; learningLab?: LearningLabState; earn?: EarnSettings; gameAwards?: GameAward[]; earnClaims?: EarnClaim[];
+  praiseRules?: PraiseRule[]; praiseRulesVersion?: number; readPraiseIds?: string[]; gachaEnabled?: boolean; learning?: LearningState; learningLab?: LearningLabState; english?: EnglishState; earn?: EarnSettings; gameAwards?: GameAward[]; earnClaims?: EarnClaim[];
   rewards: Reward[]; box: Box; praises: Praise[]; ledger: Ledger[]; inventory: Coupon[]; draws: Draw[];
 }
 export type Action =
   | LearningAction
   | LearningLabAction
+  | EnglishAction
   | {type:'rule/save';rule:Omit<PraiseRule,'version'>&{version?:number}}
   | {type:'rule/delete';ruleId:string;version:number;listVersion:number}
   | {type:'rule/reorder';ruleIds:string[];version:number}
@@ -168,6 +171,22 @@ export function earnRuleFor(state: State, id: EarnRuleId): EarnRuleSetting {
   if (!rule) fail('INVALID_INPUT', '별 규칙을 확인해 주세요.');
   return saved && typeof saved.on === 'boolean' && Number.isSafeInteger(saved.stars) && saved.stars >= 1 && saved.stars <= rule.maxStars ? {on: saved.on, stars: saved.stars} : {on: false, stars: rule.stars};
 }
+/** Once a guardian has saved the rule table, it alone decides learning stars; before that the older per-opening numbers stay. */
+export function usesEarnRules(state: State): boolean { return earnFor(state).rules !== undefined; }
+const LAB_RULE: Record<string, EarnRuleId> = {english: 'english-session', math: 'math-set', korean: 'dictation-set'};
+/** Paid-or-waiting finishes of a rule on one Korean day: its claims plus the learning-lab runs of the same subject. */
+export function earnUsedOn(state: State, id: EarnRuleId, day: string): number {
+  const claims = (state.earnClaims ?? []).filter(c => c.ruleId === id && c.day === day && c.part === 'now' && c.status !== 'none').length;
+  const runs = usesEarnRules(state) ? (state.learningLab?.runs ?? []).filter(run => run.day === day && run.stars > 0 && LAB_RULE[LAB_CATALOG.find(l => l.id === run.lessonId)?.subject ?? ''] === id).length : 0;
+  return claims + runs;
+}
+/** Stars for a finished learning-lab run of `subject`, or null while the family has not saved the rule table. */
+export function labRuleStars(state: State, subject: string, day: string): number | null {
+  const id = LAB_RULE[subject];
+  if (!usesEarnRules(state) || !id) return null;
+  const rule = earnRule(id)!, setting = earnRuleFor(state, id);
+  return setting.on && (rule.perDay === null || earnUsedOn(state, id, day) < rule.perDay) ? setting.stars : 0;
+}
 export function pendingEarnClaims(state: State): EarnClaim[] { return (state.earnClaims ?? []).filter(c => c.status === 'pending'); }
 /** Monday of the Korean week that holds `day` (YYYY-MM-DD). */
 export function weekStart(day: string): string {
@@ -184,7 +203,7 @@ export function studyDaysThisWeek(state: State, now: string): string[] {
 /** What a finish screen can promise before the child starts: nothing is recorded. */
 export function earnPreview(state: State, id: EarnRuleId, now: string): {on: boolean; now: number; later: number; instant: boolean; leftToday: number | null} {
   const rule = earnRule(id), setting = earnRuleFor(state, id), day = dayKey(now);
-  const used = (state.earnClaims ?? []).filter(c => c.ruleId === id && c.day === day && c.part === 'now' && c.status !== 'none').length;
+  const used = earnUsedOn(state, id, day);
   const leftToday = rule!.perDay === null ? null : Math.max(0, rule!.perDay - used);
   if (!setting.on || leftToday === 0) return {on: setting.on, now: 0, later: 0, instant: false, leftToday};
   const split = splitStars(rule!, setting.stars), mode = rule!.source === 'game' ? earnFor(state).gameMode : earnFor(state).learningMode;
@@ -210,7 +229,7 @@ function claimEarn(s: State, ctx: Context, rule: EarnRule, key: string, label: s
   const all = s.earnClaims ?? [], known = all.filter(c => c.ruleId === rule.id && c.key === key);
   if (known.length) return outcomeOf(known);
   const day = dayKey(ctx.now), setting = earnRuleFor(s, rule.id);
-  const usedToday = all.filter(c => c.ruleId === rule.id && c.day === day && c.part === 'now' && c.status !== 'none').length;
+  const usedToday = earnUsedOn(s, rule.id, day);
   const stars = setting.on && (rule.perDay === null || usedToday < rule.perDay) ? setting.stars : 0;
   const split = splitStars(rule, stars), mode = rule.source === 'game' ? earnFor(s).gameMode : earnFor(s).learningMode;
   const base = {ruleId: rule.id, key, ...(label ? {label} : {}), day, createdAt: ctx.now};
@@ -303,6 +322,7 @@ export function applyAction(original: State, input: unknown, ctx: Context): Tran
     case 'learning-lab/reserve-coach-turn': {
       result=applyLearningLabAction(s,action,ctx,{
         decide:stars=>earnDecision(s,stars,earnFor(s).learningMode,ctx.now),
+        amount:(subject,day)=>labRuleStars(s,subject,day),
         pay:(run,title,auto)=>{
           const reason=`${title} 활동을 끝까지 해냈어요`;
           const praise:Praise={id:ctx.newId(),actorId:ctx.actor.id,actorName:auto?AUTO_SENDER:ctx.actor.name,stars:run.stars,
@@ -317,6 +337,11 @@ export function applyAction(original: State, input: unknown, ctx: Context): Tran
       }
       break;
     }
+    case 'english/placement':
+    case 'english/complete-session':
+    case 'english/complete-talk':
+    case 'english/set-unit':
+    case 'english/reset-placement': result=applyEnglishAction(s,action,ctx);break;
     case 'learning/save-draft':
     case 'learning/complete-preview':
     case 'learning/publish':

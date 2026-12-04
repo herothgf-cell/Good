@@ -16,8 +16,8 @@ export interface LabChildRun extends LabEvaluation {
   id:string;lessonId:LabLessonId;contentVersion:string;settingsVersion:number;settings:LabSettings;seed:number;
   actorId:string;actorName:string;completedAt:string;day:string;mode:'child';stars:number;star:'none'|'pending'|'paid'|'dismissed';praiseId?:string;completionKey:string;
 }
-/** Activities a child can run alone: no open AI conversation, and none of the hidden drafts. */
-export const LAB_CHILD_LESSONS:readonly LabLessonId[]=['english-phonics','math-calculation','math-transfer','math-clock','math-calendar','math-groups','math-patterns','korean-dictation'];
+/** Activities a child can run alone. The conversation opens the bounded child talk (plan/v1/02 §6), never the guardian test chat. */
+export const LAB_CHILD_LESSONS:readonly LabLessonId[]=['english-phonics','english-conversation','math-calculation','math-transfer','math-clock','math-calendar','math-groups','math-patterns','korean-dictation'];
 export const DEFAULT_LAB_CHILD:LabChildSettings={enabled:false,lessonIds:['english-phonics','math-calculation'],dailyLimit:2,starsPerSession:1,version:0};
 export interface LabProgress extends LabSkillResult {lastSeen:string;lastOutcome:'independent'|'supported'|'review'|'practiced';}
 export interface LabVoiceUsage {day:string;turns:number;sessions:Record<string,{actorId:string;turns:number;startedAt:string}>;}
@@ -44,7 +44,9 @@ export function labChildLessons(state:State):LabLessonId[] {
 export function labChildRunsOn(state:State,day:string):LabChildRun[] {return (state.learningLab?.runs??[]).filter(run=>run.day===day);}
 export function pendingLabRuns(state:State):LabChildRun[] {return (state.learningLab?.runs??[]).filter(run=>run.star==='pending');}
 /** Supplied by the domain so star payouts share one ledger and one daily rule with games. */
-export interface LabStarPort {decide:(stars:number)=>'none'|'pending'|'paid';pay:(run:LabChildRun,title:string,auto:boolean)=>string;}
+export interface LabStarPort {decide:(stars:number)=>'none'|'pending'|'paid';pay:(run:LabChildRun,title:string,auto:boolean)=>string;
+  /** Stars for this finished run when the family's star rule table decides; null keeps the older per-opening numbers. */
+  amount?:(subject:LabLesson['subject'],day:string)=>number|null;}
 function fail(code:string,message:string):never {throw new DomainError(code,message);}
 function integer(value:unknown,min:number,max:number):asserts value is number {
   if(typeof value!=='number'||!Number.isSafeInteger(value)||value<min||value>max)fail('INVALID_INPUT','학습 요청의 숫자 범위를 확인해 주세요.');
@@ -128,7 +130,8 @@ function aggregate(progress:Record<string,LabProgress>,evaluation:LabEvaluation,
  * finishing an activity the guardian opened, and hearing the fixed phonics audio of an opened course. */
 export function applyLearningLabAction(state:State,action:LearningLabAction,ctx:Context,stars?:LabStarPort):Result {
   const role=ctx.actor?.role;
-  const childPath=action.type==='learning-lab/complete-child'||(action.type==='learning-lab/reserve-reading'&&role==='child');
+  const talkOpen=!!state.learningLab?.child?.enabled&&state.learningLab.child.lessonIds.includes('english-conversation');
+  const childPath=action.type==='learning-lab/complete-child'||(action.type==='learning-lab/reserve-reading'&&role==='child')||(action.type==='learning-lab/reserve-coach-turn'&&role==='child'&&talkOpen);
   if(role!==(childPath?'child':'admin'))fail('FORBIDDEN','이 작업을 할 권한이 없어요. 보호자에게 요청해 주세요.');
   const fields=action.type==='learning-lab/save-settings'?['type','settings','version']:
     action.type==='learning-lab/save-child'?['type','child','version']:
@@ -211,7 +214,8 @@ export function applyLearningLabAction(state:State,action:LearningLabAction,ctx:
       if(action.settingsVersion!==learning.settingsVersion||settingsKey(settings)!==settingsKey(learning.settings))
         fail('QUOTE_CHANGED','보호자가 학습 단계를 바꿨어요. 처음 화면에서 다시 시작해 주세요.');
       // Stars reward finishing, not accuracy, and only the first few sets of a Korean day. More practice stays free.
-      const amount=runs.filter(run=>run.day===day).length<child.dailyLimit?child.starsPerSession:0;
+      const ruled=stars?.amount?.(lesson.subject,day)??null;
+      const amount=ruled!==null?ruled:runs.filter(run=>run.day===day).length<child.dailyLimit?child.starsPerSession:0;
       const decision=amount>0&&stars?stars.decide(amount):'none';
       const run:LabChildRun={...evaluation,id:action.runId,lessonId:action.lessonId,contentVersion:LAB_CONTENT_VERSION,settingsVersion:action.settingsVersion,
         settings,seed:action.seed,actorId:ctx.actor.id,actorName:ctx.actor.name,completedAt:ctx.now,day,mode:'child',stars:decision==='none'?0:amount,star:decision,completionKey:key};
@@ -238,12 +242,13 @@ export function applyLearningLabAction(state:State,action:LearningLabAction,ctx:
     }
     case 'learning-lab/reserve-reading': {
       uuid(action.turnId);
-      if(role==='child'&&!(learning.child?.enabled&&learning.child.lessonIds.includes('english-phonics')))fail('FORBIDDEN','보호자가 파닉스를 열면 소리를 들을 수 있어요.');const previous=learning.speechUsage;const requests=previous?.day===day?previous.requests:0;
+      if(role==='child'&&!(learning.child?.enabled&&learning.child.lessonIds.some(id=>id==='english-phonics'||id==='english-conversation')))fail('FORBIDDEN','보호자가 파닉스를 열면 소리를 들을 수 있어요.');const previous=learning.speechUsage;const requests=previous?.day===day?previous.requests:0;
       if(!Number.isSafeInteger(requests)||requests<0||requests>=120)fail('DAILY_LIMIT','오늘 AI 읽어주기 120회를 모두 사용했어요. 이미 들은 음성은 같은 화면에서 다시 들을 수 있어요.');
       learning.speechUsage={day,requests:requests+1};state.learningLab=learning;return {message:'AI 읽어주기 1회를 예약했어요.',coachReservationId:ctx.newId()};
     }
     case 'learning-lab/reserve-coach-turn': {
       uuid(action.sessionId);uuid(action.turnId);
+      if(role==='child'&&!(learning.child?.enabled&&learning.child.lessonIds.includes('english-conversation')))fail('FORBIDDEN','보호자가 AI 톡을 열면 대화할 수 있어요.');
       // Persistent command receipts keyed by turnId provide reservation idempotency.
       // Do not retry a paid request under a new ID after a timeout.
       const previous=learning.voiceUsage;
@@ -257,7 +262,7 @@ export function applyLearningLabAction(state:State,action:LearningLabAction,ctx:
       }
       const session=Object.prototype.hasOwnProperty.call(usage.sessions,action.sessionId)?usage.sessions[action.sessionId]:undefined;
       if(session){
-        if(session.actorId!==ctx.actor.id)fail('FORBIDDEN','다른 보호자의 AI 테스트 세션이에요. 새 세션을 시작해 주세요.');
+        if(session.actorId!==ctx.actor.id)fail('FORBIDDEN','다른 사람의 AI 대화예요. 새 대화를 시작해 주세요.');
         const age=new Date(ctx.now).getTime()-new Date(session.startedAt).getTime();
         if(!Number.isFinite(age)||age<0||age>=15*60*1000)fail('SESSION_EXPIRED','AI 테스트 세션 시간이 끝났어요. 새 세션을 시작해 주세요.');
         if(session.turns>=12)fail('SESSION_LIMIT','한 세션의 AI 테스트 12회를 모두 사용했어요.');
