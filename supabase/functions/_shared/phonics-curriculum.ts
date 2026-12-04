@@ -2,6 +2,7 @@
  * The full PDF is NOT redistributed in the public build. Meanings/icons and interactive tasks are app adaptations.
  */
 import type {LabStep} from './learning-lab-content.ts';
+import {PLACEMENT_WORDS} from './english-bank.ts';
 export interface PhonicsWord {word:string;meaning:string;icon:string;}
 export interface PhonicsUnit {id:string;number:number;title:string;pattern:string;origin:'source'|'supplement';pdfPages:number[];printedPages:number[];words:PhonicsWord[];sentence:{text:string;meaning:string};}
 const make=(number:number,title:string,pattern:string,entries:[string,string,string][],text:string,meaning:string):PhonicsUnit=>({id:String(number).padStart(2,'0'),number,title,pattern,origin:'source',pdfPages:[12+number*2,13+number*2],printedPages:[10+number*2,11+number*2],words:entries.map(([word,meaning,icon])=>({word,meaning,icon})),sentence:{text,meaning}});
@@ -54,6 +55,8 @@ export const PHONICS_UNITS:readonly PhonicsUnit[]=[
 ];
 export function getPhonicsUnit(id:string):PhonicsUnit|undefined{return PHONICS_UNITS.find(u=>u.id===id);}
 export function resolvePhonicsAudio(unitId:string,itemId:string):string|null{
+ // The placement game also says its fixed words, some of which are outside the course.
+ if(unitId==='placement')return PLACEMENT_WORDS.includes(itemId)?itemId:null;
  const unit=getPhonicsUnit(unitId);if(!unit)return null;
  if(itemId==='sentence')return unit.sentence.text;
  const match=/^word-(\d{1,2})$/.exec(itemId);return match?unit.words[Number(match[1])]?.word??null:null;

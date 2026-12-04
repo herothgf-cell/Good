@@ -2,6 +2,8 @@ import {LearningReader} from './learning-reader.ts';
 import {timeRequestForm} from './time-coupons.ts';
 import {LearningController} from './learning.ts';
 import {LearningLabController,labRole} from './learning-lab.ts';
+import {EnglishController} from './english.ts';
+import {talkOpen} from '../supabase/functions/_shared/english.ts';
 import {KoreanSpeaker} from './learning-speech.ts';
 import {isLearningPublished} from '../supabase/functions/_shared/learning.ts';
 import {LearningCoach} from './learning-coach.ts';
@@ -12,7 +14,7 @@ import {canVisit,ruleEditor,rulePraiseForm,letterDetail,preview} from './experie
 import {grantStarsForm,grantRewardForm,renameMemberForm} from './guardian.ts';
 import {DemoRepository,CloudRepository,NoFamilyError,DEMO_MEMBERS,DEMO_KEY,type Backend,type Snapshot,type FamilyAction} from './backend.ts';
 import {AuthClient,ApiError,validateConfig,shouldRetainPending,type Config} from './auth.ts';
-import {drawQuote,poolFor,dayKey,praiseDateFor,rulesFor,rulesVersion,unreadPraises,isGachaEnabled,couponTime,durationFromTitle,type Action,type Reward,type Role} from '../supabase/functions/_shared/domain.ts';
+import {drawQuote,poolFor,dayKey,praiseDateFor,rulesFor,rulesVersion,unreadPraises,isGachaEnabled,couponTime,durationFromTitle,type Action,type Reward,type Role,type EarnOutcome,type EarnRuleId} from '../supabase/functions/_shared/domain.ts';
 import {renderApp,rewardForm,rewardIconPicker,cloudLogin,childJoinForm,onboarding,h,roleName,icons,names,formatProbability,type Screen} from './ui.ts';
 import {downloadText,ledgerCSV} from './export.ts';
 declare global {interface Window {PRAISE_CONFIG?:Config;PRAISE_STANDALONE?:boolean}}
@@ -47,12 +49,21 @@ const coach=new LearningCoach({identity:()=>snapshot?{familyId:snapshot.familyId
 const realtime=new LearningRealtime({identity:()=>snapshot?{familyId:snapshot.familyId,actorId:snapshot.me.id,role:snapshot.me.role,mode}:null,render:()=>{if(!updateRealtimePanel(realtime.view()))render();},request:async(body,signal)=>{if(!auth||mode!=='cloud')throw new Error('가족 공유 보호자 계정에서 음성을 테스트해 주세요.');return auth.apiTransient('/functions/v1/learning-realtime',body,signal);}});
 const reader=new LearningReader({identity:()=>snapshot?{familyId:snapshot.familyId,actorId:snapshot.me.id,role:snapshot.me.role,mode}:null,render,request:async(body,signal)=>{if(!auth||mode!=='cloud')throw new Error('가족 공유 보호자 계정에서 AI 음성을 사용해 주세요.');return auth.apiTransient('/functions/v1/learning-coach',body,signal);}});
 const learningLab=new LearningLabController({snapshot:()=>snapshot,perform:action=>{const retry=!!pending&&!!snapshot&&pending.mode===mode&&pending.familyId===snapshot.familyId&&pending.actorId===snapshot.me.id&&canonical(pending.action)===canonical(action);return retry?doAction(undefined,true):doAction(action);},render,toast,coach,realtime,reader,speaker:new KoreanSpeaker()});
-function leaveLearning(){learning.leave();learningLab.leave();coach.leave();realtime.leave();}
+// Stars for a finished activity. Any failure (rule off, server not redeployed yet, offline) simply means no stars.
+async function claimStars(ruleId:EarnRuleId,key:string,label?:string):Promise<EarnOutcome|null>{
+ if(!snapshot)return null;
+ try{const done=await backend.perform({type:'earn/claim',ruleId,key,...(label?{label}:{})},crypto.randomUUID());snapshot=done.snapshot;return (done.result.earn??null) as EarnOutcome|null;}catch{return null;}
+}
+const english=new EnglishController({snapshot:()=>snapshot,mode:()=>mode,render,toast,reader,claim:claimStars,perform:(action,requestId)=>doAction(action,false,requestId),
+ realtime});
+realtime.childTalk=()=>!!snapshot&&talkOpen(snapshot.state);
+learningLab.english=english;
+function leaveLearning(){learning.leave();learningLab.leave();english.leave();coach.leave();realtime.leave();}
 function labActive():boolean{return !!snapshot&&screen==='learning'&&(snapshot.me.role==='admin'?!legacyLearning:labRole(snapshot)==='child');}
 function learningView():string{if(!snapshot)return '';if(snapshot.me.role==='admin'&&!legacyLearning)return learningLab.render(snapshot);
- if(snapshot.me.role==='child'&&labRole(snapshot)==='child'){const lab=learningLab.render(snapshot);return lab+(learningLab.focused(snapshot)||!isLearningPublished(snapshot.state)?'':learning.render(snapshot));}return (snapshot.me.role==='admin'?'<button class="button outline" data-action="learning-v2">← 새 학습 테스트로 돌아가기</button>':'')+learning.render(snapshot);}
+ if(snapshot.me.role==='child'&&labRole(snapshot)==='child'){if(english.active(snapshot))return english.render(snapshot);const lab=learningLab.render(snapshot);return lab+(learningLab.focused(snapshot)||!isLearningPublished(snapshot.state)?'':learning.render(snapshot));}return (snapshot.me.role==='admin'?'<button class="button outline" data-action="learning-v2">← 새 학습 테스트로 돌아가기</button>':'')+learning.render(snapshot);}
 function dialogError(message:string){const el=modal.querySelector<HTMLDivElement>('.dialog-error');if(el)el.textContent=message;else toast(message);}
-function render(){if(!snapshot)return;const oldPraise=document.querySelector<HTMLFormElement>('#praise-form');const praiseDraft=screen==='praise'&&oldPraise?.dataset.actorId===snapshot.me.id?new FormData(oldPraise):null;reconcileGachaVisibility();reconcileLearningVisibility();root.innerHTML=renderApp({snapshot,screen,mode,busy,pending:!!pending,syncError,lastSync,inventoryFilter,rewardQuery,rewardStatus,learningHtml:screen==='learning'?learningView():undefined,focus:screen==='learning'&&learningLab.focused(snapshot)});document.title=`${snapshot.state.childName}의 칭찬 별나라`;if(praiseDraft){const f=document.querySelector<HTMLFormElement>('#praise-form');for(const [name,value] of praiseDraft){const el=f?.elements.namedItem(name);if(el instanceof RadioNodeList)el.value=String(value);else if(el instanceof HTMLInputElement||el instanceof HTMLTextAreaElement)el.value=String(value);}f?.querySelector('textarea')?.dispatchEvent(new Event('input',{bubbles:true}));}if(labActive())learningLab.afterRender();}
+function render(){if(!snapshot)return;const oldPraise=document.querySelector<HTMLFormElement>('#praise-form');const praiseDraft=screen==='praise'&&oldPraise?.dataset.actorId===snapshot.me.id?new FormData(oldPraise):null;reconcileGachaVisibility();reconcileLearningVisibility();root.innerHTML=renderApp({snapshot,screen,mode,busy,pending:!!pending,syncError,lastSync,inventoryFilter,rewardQuery,rewardStatus,learningHtml:screen==='learning'?learningView():undefined,focus:screen==='learning'&&(learningLab.focused(snapshot)||english.focused(snapshot))});document.title=`${snapshot.state.childName}의 칭찬 별나라`;if(praiseDraft){const f=document.querySelector<HTMLFormElement>('#praise-form');for(const [name,value] of praiseDraft){const el=f?.elements.namedItem(name);if(el instanceof RadioNodeList)el.value=String(value);else if(el instanceof HTMLInputElement||el instanceof HTMLTextAreaElement)el.value=String(value);}f?.querySelector('textarea')?.dispatchEvent(new Event('input',{bubbles:true}));}if(labActive())learningLab.afterRender();}
 function reconcileLearningVisibility():boolean{
  if(!snapshot)return false;
  const changed=learning.reconcile(snapshot);
@@ -110,10 +121,10 @@ function openModal(content:string){priorFocus=document.activeElement as HTMLElem
 function closeModal(force=false):boolean{if(busy)return false;if(iconModal.open){closeIcons();return false;}if(!force&&edited()&&!window.confirm('저장하지 않은 변경 내용이 있어요. 닫을까요?'))return false;modal.close();dirtyBase='';confirmAction=null;if(priorFocus?.isConnected)priorFocus.focus();else root.querySelector<HTMLElement>('.brand,.mobile-brand')?.focus();return true;}
 function disableControls(disabled:boolean){document.querySelectorAll<HTMLInputElement|HTMLButtonElement|HTMLTextAreaElement|HTMLSelectElement>('#app button,#app input,#app textarea,#app select,#modal button,#modal input,#modal textarea,#modal select').forEach(el=>{if(disabled){el.dataset.originalDisabled=String(el.disabled);el.disabled=true;}else if(el.dataset.originalDisabled!==undefined){el.disabled=el.dataset.originalDisabled==='true';delete el.dataset.originalDisabled;}});}
 function confirm(title:string,detail:string,action:FamilyAction,label='확인'){confirmAction=action;openModal(`<div class="dialog-heading"><span class="eyebrow">ONE LITTLE MOMENT</span><h2>${title}</h2></div>${detail}<div class="dialog-actions"><button class="button outline" data-action="close-modal">돌아가기</button><button class="button primary" data-action="confirm-action">${label}</button></div>`);}
-async function doAction(action?:FamilyAction,retry=false):Promise<boolean>{
+async function doAction(action?:FamilyAction,retry=false,fixedId?:string):Promise<boolean>{
   if(busy||!snapshot)return false;
   if(pending&&!retry){toast('먼저 이전 요청의 결과를 확인해 주세요.');return false;}
-  const operation:Pending=retry&&pending?pending:{mode,familyId:snapshot.familyId,actorId:snapshot.me.id,requestId:action?.type==='learning-lab/complete-preview'||action?.type==='learning-lab/complete-child'?action.runId:crypto.randomUUID(),action:action!};
+  const operation:Pending=retry&&pending?pending:{mode,familyId:snapshot.familyId,actorId:snapshot.me.id,requestId:fixedId??(action?.type==='learning-lab/complete-preview'||action?.type==='learning-lab/complete-child'?action.runId:crypto.randomUUID()),action:action!};
   if(!operation.action)return false;
   try{savePending(operation);}catch(error){toast(`요청을 안전하게 저장하지 못했어요. ${err(error)}`);return false;}
   busy=true;disableControls(true);
@@ -167,7 +178,8 @@ async function adminOperation(run:()=>Promise<void>){if(busy)return;busy=true;di
 function navigate(next:Screen,filter?:string){if(busy||!snapshot)return;if(!canVisit(snapshot.me.role,next,snapshot.state)){toast(next==='gacha'?'지금은 뽑기를 이용할 수 없어요.':'이 화면은 보호자만 사용할 수 있어요.');return;}if(!closeModal())return;if(screen==='learning'&&next!=='learning'){leaveLearning();legacyLearning=false;}if(next==='inventory')inventoryFilter=filter??(snapshot.me.role==='admin'?'requested':'all');screen=next;render();window.scrollTo({top:0,behavior:'instant'});}
 function openRolePicker(){openModal(`<div class="dialog-heading"><span class="eyebrow">DEMO ROLE SWITCH</span><h2>누구의 화면으로 볼까요?</h2><p>체험용 역할 전환이에요. 실제 공유 모드에서는 로그인 권한으로 구분해요.</p></div><div class="role-picker">${(snapshot?.members??DEMO_MEMBERS).map(m=>`<button class="role-button" data-demo-role="${h(m.id)}"><span>${m.role==='child'?'🌟':m.id==='grandma'?'👵':m.id==='dad'?'🧑':'👩'}</span><span><strong>${h(m.name)}</strong><small>${roleName(m.role)}</small></span></button>`).join('')}</div>`);}
 function extractInvite(){try{if(location.hash.startsWith('#join=')){const q=new URLSearchParams(location.hash.slice(1));const code=q.get('join')??'';if(/^[a-f0-9]{64}$/.test(code)){inviteCode=code;inviteRole=q.get('role')??'';sessionStorage.setItem('praise-star.invite',JSON.stringify({code,role:inviteRole}));}history.replaceState(null,'',location.pathname+location.search);}else{const saved=JSON.parse(sessionStorage.getItem('praise-star.invite')??'null');if(saved){inviteCode=saved.code;inviteRole=saved.role;}}}catch{/* A private browser may not allow session persistence. */}}
-async function handleClick(event:MouseEvent){const source=(event.target as Element).closest<HTMLElement>('[data-lab-action],[data-learning-action],[data-nav],[data-action],[data-demo-role],[data-filter],[data-template]');if(!source||busy)return;
+async function handleClick(event:MouseEvent){const source=(event.target as Element).closest<HTMLElement>('[data-en-action],[data-lab-action],[data-learning-action],[data-nav],[data-action],[data-demo-role],[data-filter],[data-template]');if(!source||busy)return;
+ if(source.dataset.enAction){if(labActive())await english.handleClick(source);return;}
  if(source.dataset.labAction){if(labActive())await learningLab.handleClick(source);return;}
  if(source.dataset.learningAction){if(screen==='learning'&&snapshot&&canVisit(snapshot.me.role,'learning',snapshot.state))await learning.handleClick(source);return;}
  if(source.dataset.nav){navigate(source.dataset.nav as Screen,source.dataset.inventoryStatus);return;}
@@ -198,7 +210,7 @@ async function handleClick(event:MouseEvent){const source=(event.target as Eleme
   }
   case 'preview-child':if(snapshot?.me.role==='admin')openModal(preview(snapshot.state));break;
   case 'toggle-gacha':if(snapshot?.me.role==='admin'){await doAction({type:'gacha/set-enabled',enabled:source.dataset.enabled==='true'});document.querySelector<HTMLElement>('[data-action="toggle-gacha"]')?.focus();}break;
-  case 'start-lesson':if(snapshot&&id&&labRole(snapshot)==='child'){navigate('learning');if(screen==='learning')await learningLab.open(id);}break;
+  case 'start-lesson':if(snapshot&&id&&labRole(snapshot)==='child'){navigate('learning');if(screen==='learning'){if(id==='english-phonics')await english.open('start');else if(id==='english-conversation')await english.open('talk');else await learningLab.open(id);}}break;
   case 'lab-confirm':case 'lab-dismiss':if(snapshot?.me.role==='admin'&&id)await doAction({type:'learning-lab/confirm-child',runId:id,give:action==='lab-confirm'});break;
   case 'earn-confirm':case 'earn-dismiss':if(snapshot?.me.role==='admin'&&id){const note=action==='earn-confirm'?source.closest('article')?.querySelector<HTMLInputElement>('[name="earnNote"]')?.value.trim():'';await doAction({type:action==='earn-confirm'?'earn/confirm':'earn/dismiss',awardId:id,...(note?{note}:{})});}break;
   case 'simulate-draw':{if(snapshot?.me.role!=='admin')return;const pool=poolFor(snapshot.state);if(!pool.length){toast('뽑기 가능한 보상과 재고를 확인해 주세요.');break;}let ticket=crypto.getRandomValues(new Uint32Array(1))[0]!/4294967296*pool.reduce((n,i)=>n+i.weight,0);let selected=pool[pool.length-1]!.reward;for(const item of pool){if(ticket<item.weight){selected=item.reward;break;}ticket-=item.weight;}openModal(`<div class="preview-label">시험 결과 · 실제 지급 아님</div><div class="celebration"><span class="dialog-emoji">${h(selected.icon)}</span><h2>${h(selected.title)}</h2><p>별·재고·쿠폰·뽑기 횟수는 바뀌지 않았어요.</p></div><button class="button primary full" data-action="close-modal">확인</button>`);break;}
@@ -253,6 +265,7 @@ async function handleClick(event:MouseEvent){const source=(event.target as Eleme
 }
 document.addEventListener('click',event=>{handleClick(event).catch(error=>toast(err(error)));});
 document.addEventListener('submit',event=>{const form=event.target as HTMLFormElement;if(!(form instanceof HTMLFormElement))return;event.preventDefault();if(busy)return;
+ if(form.dataset.enForm){if(labActive())void english.handleSubmit(form).catch(error=>toast(err(error)));return;}
  if(form.dataset.labForm){if(labActive())void learningLab.handleSubmit(form).catch(error=>toast(err(error)));return;}
  if(form.dataset.learningForm){if(screen==='learning'&&snapshot&&canVisit(snapshot.me.role,'learning',snapshot.state))void learning.handleSubmit(form).catch(error=>toast(err(error)));return;}
  const data=new FormData(form);const value=(key:string)=>String(data.get(key)??'');const number=(key:string)=>Number(value(key));
