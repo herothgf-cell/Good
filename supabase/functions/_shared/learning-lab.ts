@@ -128,7 +128,8 @@ function aggregate(progress:Record<string,LabProgress>,evaluation:LabEvaluation,
  * finishing an activity the guardian opened, and hearing the fixed phonics audio of an opened course. */
 export function applyLearningLabAction(state:State,action:LearningLabAction,ctx:Context,stars?:LabStarPort):Result {
   const role=ctx.actor?.role;
-  const childPath=action.type==='learning-lab/complete-child'||((action.type==='learning-lab/reserve-reading'||action.type==='learning-lab/reserve-coach-turn')&&role==='child');
+  const talkOpen=!!state.learningLab?.child?.enabled&&state.learningLab.child.lessonIds.includes('english-conversation');
+  const childPath=action.type==='learning-lab/complete-child'||(action.type==='learning-lab/reserve-reading'&&role==='child')||(action.type==='learning-lab/reserve-coach-turn'&&role==='child'&&talkOpen);
   if(role!==(childPath?'child':'admin'))fail('FORBIDDEN','이 작업을 할 권한이 없어요. 보호자에게 요청해 주세요.');
   const fields=action.type==='learning-lab/save-settings'?['type','settings','version']:
     action.type==='learning-lab/save-child'?['type','child','version']:

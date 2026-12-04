@@ -24,7 +24,7 @@ test('nothing is open to the child until a guardian saves it, and only a guardia
  assert.deepEqual(tabsFor('child',state),['home','earn','shop','inventory']);
  fails(()=>run(state,done(state),kid()),'LEARNING_UNPUBLISHED');
  for(const role of ['child','giver'])fails(()=>run(state,{type:'learning-lab/save-child',child:{enabled:true,lessonIds:['math-calculation'],dailyLimit:1,starsPerSession:1},version:0},ctx(role)),'FORBIDDEN');
- fails(()=>open(state,{lessonIds:['english-conversation']}),'INVALID_INPUT');
+ fails(()=>open(state,{lessonIds:['english-words']}),'INVALID_INPUT');
  fails(()=>open(state,{lessonIds:[]}),'INVALID_INPUT');
  fails(()=>open(state,{},3),'QUOTE_CHANGED');
  const opened=open(state);
