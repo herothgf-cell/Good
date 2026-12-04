@@ -29,7 +29,7 @@ const store:CommandStore={
 };
 Deno.serve(async(request:Request)=>{
   // Names the action set this deployment serves; tests/cloud-smoke.mjs reads it to spot a stale deployment.
-  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...cors,'X-Good-Actions':'game-v1'}});
+  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...cors,'X-Good-Actions':'game-v1,earn-rules-v1'}});
   if(request.method!=='POST')return json({error:'POST 요청만 지원합니다.'},405);
   if(ORIGIN!=='*'&&request.headers.get('origin')&&request.headers.get('origin')!==ORIGIN)return json({error:'허용되지 않은 출처입니다.'},403);
   const bearer=request.headers.get('Authorization');

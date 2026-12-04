@@ -185,3 +185,7 @@ a.button{display:inline-flex;align-items:center;justify-content:center;text-deco
 /* Inside an activity the child sees only the activity. */
 .lesson-focus .mobile-nav,.lesson-focus .mode-banner,.lesson-focus .main-footer,.lesson-focus .topbar,.lesson-focus .sidebar{display:none!important}
 .lesson-focus .content{padding-top:12px;padding-bottom:16px}
+/* Plan 05: star rules for the new learning and game, and the child's weekly goal. */
+.earn-rule{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid #ede7f2}.earn-rule:last-of-type{border-bottom:0}.earn-rule .check-label{min-height:44px;display:flex;align-items:center;gap:8px}.earn-rule select{min-height:44px;width:auto}.earn-rule small{grid-column:1/-1;color:#71657c;font-size:13px;line-height:1.5}
+.earn-note{display:grid;gap:6px;margin-top:10px;font-size:13px;color:#5c4f6a}.earn-note input{min-height:44px;width:100%;box-sizing:border-box}
+.weekly-goal{display:flex;align-items:center;gap:14px;margin-bottom:20px;padding:16px 20px}.weekly-goal small{display:block;color:#71657c;font-size:13px}.weekly-goal strong{font-size:18px;color:#4b3566}.weekly-dots{display:flex;gap:6px;font-size:26px}.weekly-dots i{font-style:normal;color:#cfc4da}.weekly-dots i.on{color:#f2a900}
