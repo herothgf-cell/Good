@@ -208,9 +208,21 @@ export function applyAction(original: State, input: unknown, ctx: Context): Tran
   switch (action.type) {
     case 'learning-lab/save-settings':
     case 'learning-lab/complete-preview':
+    case 'learning-lab/save-child':
+    case 'learning-lab/complete-child':
+    case 'learning-lab/confirm-child':
     case 'learning-lab/reserve-reading':
     case 'learning-lab/reserve-coach-turn': {
-      result=applyLearningLabAction(s,action,ctx);break;
+      result=applyLearningLabAction(s,action,ctx,{
+        decide:stars=>earnDecision(s,stars,earnFor(s).learningMode,ctx.now),
+        pay:(run,title,auto)=>{
+          const reason=`${title} 활동을 끝까지 해냈어요`;
+          const praise:Praise={id:ctx.newId(),actorId:ctx.actor.id,actorName:auto?AUTO_SENDER:ctx.actor.name,stars:run.stars,
+            category:'학습 노력',reason,createdAt:ctx.now,reversed:false,learningRunId:run.id,...(auto?{auto:true}:{})};
+          appendLedger(s,ctx,'praise',run.stars,reason,praise.id);
+          s.praises.push(praise);s.lifetimeEarned+=run.stars;
+          return praise.id;
+        }});break;
     }
     case 'learning/save-draft':
     case 'learning/complete-preview':

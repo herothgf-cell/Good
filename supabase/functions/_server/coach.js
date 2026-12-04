@@ -50,7 +50,8 @@ export function createCoachHandler(deps) {
       const userId=await deps.verify(bearer);if(!userId)return json({error:'로그인을 다시 확인해 주세요.'},401);
       const body=validateInput(await readBody(request));
       const member=await deps.member(body.familyId,userId);
-      if(member?.role!=='admin')return json({error:'보호자만 대화 연결을 테스트할 수 있어요.'},403);
+      // A child device may only ask for the fixed phonics audio; the family rules decide whether that course is open.
+      if(member?.role!=='admin'&&!(member?.role==='child'&&body.operation==='read'))return json({error:'보호자만 대화 연결을 테스트할 수 있어요.'},403);
       if(body.operation==='status')return json({available:deps.configured,guardianOnly:true,maxSeconds:15,maxSessionTurns:12,
         message:deps.configured?'보호자 목소리로 연결을 시험할 수 있어요.':'AI 서버 연결을 준비 중이에요. 문장·단어·읽기 연습은 지금 테스트할 수 있어요.'});
       if(!deps.configured)return json({error:'AI 연결 설정이 아직 준비되지 않았어요.',code:'NOT_CONFIGURED'},503);
