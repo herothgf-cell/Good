@@ -9,7 +9,7 @@ client=(ROOT/'dist/src/learning-realtime.js').read_text().replace('export class 
 visuals=(ROOT/'dist/src/learning-lab-visuals.js').read_text().replace('export ', '')
 ui=(ROOT/'dist/src/learning-realtime-ui.js').read_text()
 ui='const e=labEscape;\n'+'\n'.join(line for line in ui.splitlines() if not line.startswith('import '))
-ui=ui.replace('export function renderRealtimePanel','window.renderRealtimePanel = function renderRealtimePanel').replace('export function updateRealtimePanel','window.updateRealtimePanel = function updateRealtimePanel')
+ui=ui.replace('export function renderRealtimeLog','function renderRealtimeLog').replace('export function renderRealtimePanel','window.renderRealtimePanel = function renderRealtimePanel').replace('export function updateRealtimePanel','window.updateRealtimePanel = function updateRealtimePanel')
 css=(ROOT/'dist/styles.css').read_text();checks=[];errors=[];requests=[]
 def passed(name):checks.append(name);print('PASS:',name,flush=True)
 with sync_playwright() as p:
@@ -49,8 +49,10 @@ with sync_playwright() as p:
   assert page.evaluate('window.__track.enabled');page.screenshot(path=str(OUT/f'realtime-voice-listening-{width}.png'),full_page=True)
   page.evaluate("__emit({type:'input_audio_buffer.committed',item_id:'yes'});__emit({type:'input_audio_buffer.committed',item_id:'yes'})")
   assert page.evaluate("window.__peer.dc.sent.filter(x=>x.type==='response.create').length")==2
-  page.locator('[data-lab-action="realtime-captions"]').click();page.locator('[data-lab-action="realtime-stop"]').focus();page.evaluate("__emit({type:'response.output_audio_transcript.delta',delta:'<b>Soccer sounds fun!</b>'})")
-  expect(page.locator('[data-lab-action="realtime-stop"]')).to_be_focused();expect(page.locator('.voice-caption')).to_contain_text('<b>Soccer');assert page.locator('.voice-caption b').count()==0
+  page.locator('[data-lab-action="realtime-stop"]').focus();page.evaluate("__emit({type:'response.output_audio_transcript.delta',delta:'<b>Soccer sounds fun!</b>'})")
+  expect(page.locator('[data-lab-action="realtime-stop"]')).to_be_focused();expect(page.locator('.voice-log .voice-line-assistant').last).to_contain_text('<b>Soccer');assert page.locator('.voice-log b').count()==0
+  page.evaluate("__emit({type:'conversation.item.input_audio_transcription.completed',item_id:'yes',transcript:'Yes, I do.'})");expect(page.locator('.voice-log .voice-line-user')).to_contain_text('Yes, I do.')
+  page.screenshot(path=str(OUT/f'realtime-voice-history-{width}.png'),full_page=True)
   page.locator('[data-lab-action="realtime-stop"]').click();expect(page.locator('.voice-phase')).to_contain_text('마쳤')
   assert page.evaluate('window.__track.stopped');assert page.locator('audio').count()==0
   page.evaluate('window.__blocked=true');page.locator('[data-lab-action="realtime-start"]').click();expect(page.locator('[data-lab-action="realtime-audio"]')).to_be_visible();assert not page.evaluate('window.__track.enabled')
@@ -59,7 +61,7 @@ with sync_playwright() as p:
   page.evaluate("Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'))")
   assert page.evaluate('window.__track.stopped');assert page.locator('audio').count()==0
   assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
-  passed(f'{width}px: voice-only start, actual playback gate, short reply dedup, escaped captions, stop, audio unblock and hidden-page cleanup')
+  passed(f'{width}px: voice-only start, actual playback gate, short reply dedup, escaped history of both speakers, stop, audio unblock and hidden-page cleanup')
   context.close()
  assert not errors,errors;assert not requests,requests
  passed('no external requests or uncaught browser errors; WebRTC and provider boundaries are explicitly mocked')
