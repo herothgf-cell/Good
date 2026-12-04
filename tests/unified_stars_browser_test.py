@@ -221,6 +221,9 @@ def main():
             play(page);clear(page,1,2,3,4,5,6);page.wait_for_timeout(3500)
             assert len(game_events())==sent and page.evaluate('localStorage.getItem(%s)'%json.dumps(STARS_KEY)) is None;context.close()
             passed('a guardian session playing the game sends no chapter events')
+            # WebKit reports an upload still in flight when a test closes its page as an access-control error.
+            # The sync code catches it (game-sync.ts never throws); only that message is set aside.
+            errors=[e for e in errors if not ('game_save_put' in e and 'access control checks' in e)]
             assert not errors,errors;browser.close()
     finally:node.terminate()
     (out/'unified-stars-browser-results.json').write_text(json.dumps({'checks':checks,'errors':errors,'realBackendUsed':False},ensure_ascii=False,indent=2))

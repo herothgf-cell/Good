@@ -48,7 +48,9 @@ def main():
             if width<=900:
                 for rect in visible_controls():assert rect['top']>=0 and rect['bottom']<=rect['limit']+1 and rect['height']>=44 and rect['hit'],(width,height,rect)
                 assert page.evaluate('document.querySelector(".lab-chat").scrollHeight>document.querySelector(".lab-chat").clientHeight')
-                top=page.evaluate('scrollY');page.locator('.lab-chat').evaluate('e=>e.scrollTop=0');page.wait_for_timeout(25);page.evaluate('fx.render()')
+                top=page.evaluate('scrollY');page.locator('.lab-chat').evaluate('e=>e.scrollTop=0')
+                # Let the scroll event reach the app before re-rendering: WebKit delivers it on the next frames.
+                page.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');page.evaluate('fx.render()')
                 assert page.locator('.lab-chat').evaluate('e=>e.scrollTop')==0
                 assert page.evaluate('scrollY')==top
                 page.locator('[data-lab-action="coach-record"]').click()
