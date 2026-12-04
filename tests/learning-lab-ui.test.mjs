@@ -15,9 +15,9 @@ async function fixture(role='admin'){
  return {controller,actions,toasts,click:(a,extra={})=>controller.handleClick({dataset:{labAction:a,...(a==='practice-next'?{stepId:controller.render(snapshot).match(/data-step-id="([^"]+)"/)?.[1]}:{}),...extra}}),get snapshot(){return snapshot},set snapshot(v){snapshot=v},set result(v){result=v},get leaves(){return leaves}};
 }
 
-test('lab home offers nine substantive guardian activities and no child/giver UI',async()=>{
+test('lab home offers nineteen guardian activities (nine older ones and the ten plan-03 sets) and no child/giver UI',async()=>{
  const f=await fixture();const html=f.controller.render(f.snapshot);
- assert.equal((html.match(/data-lab-action="start"/g)||[]).length,9);assert.match(html,/보호자 전용 · 아이 미공개/);assert.match(html,/data-lab-form="settings"/);assert.match(html,/learning-legacy/);
+ assert.equal((html.match(/data-lab-action="start"/g)||[]).length,19);assert.match(html,/보호자 전용 · 아이 미공개/);assert.match(html,/data-lab-form="settings"/);assert.match(html,/learning-legacy/);
  for(const role of ['child','giver']){const child=await fixture(role);assert.equal(child.controller.render(child.snapshot),'');await child.click('start',{lessonId:'math-calculation'});assert.equal(child.actions.length,0);}
 });
 test('numeric runner uses direct entry and dynamic steps, then retries same completion id',async()=>{

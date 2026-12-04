@@ -1,11 +1,12 @@
 import {DomainError,dayKey,type State,type Context,type Result} from './domain.ts';
 import {normalizeDictation} from './dictation-content.ts';
-import {LAB_CONTENT_VERSION,LAB_CATALOG,DEFAULT_LAB_SETTINGS,validateLabSettings,buildLabLesson,evaluateLabAnswers,normalizeLabAnswer,normalizeSpelling,
+import {TRACKS,TRACK_IDS,isTrack,defaultTrack,nextTrack,type TrackId,type TrackState} from './math-tracks.ts';
+import {LAB_CONTENT_VERSION,LAB_CATALOG,DEFAULT_LAB_SETTINGS,validateLabSettings,buildLabLesson,evaluateLabAnswers,normalizeLabAnswer,normalizeSpelling,normalizeOrder,
   type LabLessonId,type LabSettings,type LabAnswer,type LabEvaluation,type LabSkillResult,type LabLesson} from './learning-lab-content.ts';
 
 export interface LabRun extends LabEvaluation {
   id:string;lessonId:LabLessonId;contentVersion:string;settingsVersion:number;settings:LabSettings;seed:number;
-  actorId:string;actorName:string;completedAt:string;day:string;mode:'preview';stars:0;
+  actorId:string;actorName:string;completedAt:string;day:string;mode:'preview';stars:0;level?:number;
   /** Exact comparison key of bounded quiz metadata; never audio, chat or practice text. */
   completionKey?:string;
 }
@@ -15,18 +16,21 @@ export interface LabChildSettings {enabled:boolean;lessonIds:LabLessonId[];daily
 export interface LabChildRun extends LabEvaluation {
   id:string;lessonId:LabLessonId;contentVersion:string;settingsVersion:number;settings:LabSettings;seed:number;
   actorId:string;actorName:string;completedAt:string;day:string;mode:'child';stars:number;star:'none'|'pending'|'paid'|'dismissed';praiseId?:string;completionKey:string;
+  /** Plan-03 tracks only: the level this set was built at, and where the level went afterwards. */
+  level?:number;levelAfter?:number;
 }
 /** Activities a child can run alone. The conversation opens the bounded child talk (plan/v1/02 §6), never the guardian test chat. */
-export const LAB_CHILD_LESSONS:readonly LabLessonId[]=['english-phonics','english-conversation','math-calculation','math-transfer','math-clock','math-calendar','math-groups','math-patterns','korean-dictation'];
+export const LAB_CHILD_LESSONS:readonly LabLessonId[]=['english-phonics','english-conversation','math-calculation','math-transfer','math-clock','math-calendar','math-groups','math-patterns','korean-dictation',...TRACK_IDS];
 export const DEFAULT_LAB_CHILD:LabChildSettings={enabled:false,lessonIds:['english-phonics','math-calculation'],dailyLimit:2,starsPerSession:1,version:0};
 export interface LabProgress extends LabSkillResult {lastSeen:string;lastOutcome:'independent'|'supported'|'review'|'practiced';}
 export interface LabVoiceUsage {day:string;turns:number;sessions:Record<string,{actorId:string;turns:number;startedAt:string}>;}
-export interface LearningLabState {settings:LabSettings;settingsVersion:number;previews:LabRun[];previewProgress:Record<string,LabProgress>;child?:LabChildSettings;runs?:LabChildRun[];progress?:Record<string,LabProgress>;voiceUsage?:LabVoiceUsage;speechUsage?:{day:string;requests:number};}
+export interface LearningLabState {settings:LabSettings;settingsVersion:number;previews:LabRun[];previewProgress:Record<string,LabProgress>;child?:LabChildSettings;runs?:LabChildRun[];progress?:Record<string,LabProgress>;voiceUsage?:LabVoiceUsage;speechUsage?:{day:string;requests:number};tracks?:Partial<Record<TrackId,TrackState>>;}
 export type LearningLabAction =
   | {type:'learning-lab/save-settings';settings:LabSettings;version:number}
-  | {type:'learning-lab/complete-preview';runId:string;lessonId:LabLessonId;contentVersion:string;settingsVersion:number;settings:LabSettings;seed:number;answers:LabAnswer[]}
+  | {type:'learning-lab/complete-preview';runId:string;lessonId:LabLessonId;contentVersion:string;settingsVersion:number;settings:LabSettings;seed:number;answers:LabAnswer[];level?:number}
   | {type:'learning-lab/save-child';child:Omit<LabChildSettings,'version'>;version:number}
-  | {type:'learning-lab/complete-child';runId:string;lessonId:LabLessonId;contentVersion:string;settingsVersion:number;childVersion:number;settings:LabSettings;seed:number;answers:LabAnswer[]}
+  | {type:'learning-lab/complete-child';runId:string;lessonId:LabLessonId;contentVersion:string;settingsVersion:number;childVersion:number;settings:LabSettings;seed:number;answers:LabAnswer[];level?:number}
+  | {type:'learning-lab/set-level';lessonId:TrackId;level:number}
   | {type:'learning-lab/confirm-child';runId:string;give:boolean}
   | {type:'learning-lab/reserve-reading';turnId:string}
   | {type:'learning-lab/reserve-coach-turn';sessionId:string;turnId:string};
@@ -41,6 +45,8 @@ export function labChildLessons(state:State):LabLessonId[] {
   const child=labChildFor(state);
   return child.enabled?LAB_CHILD_LESSONS.filter(id=>child.lessonIds.includes(id)):[];
 }
+/** Where the child stands on a plan-03 track; the start level until a set is finished. */
+export function labTrackFor(state:State,id:TrackId):TrackState {return structuredClone(state.learningLab?.tracks?.[id]??defaultTrack(id));}
 export function labChildRunsOn(state:State,day:string):LabChildRun[] {return (state.learningLab?.runs??[]).filter(run=>run.day===day);}
 export function pendingLabRuns(state:State):LabChildRun[] {return (state.learningLab?.runs??[]).filter(run=>run.star==='pending');}
 /** Supplied by the domain so star payouts share one ledger and one daily rule with games. */
@@ -101,14 +107,15 @@ function completionKey(action:Extract<LearningLabAction,{type:'learning-lab/comp
       }else{
         // Only recognized bounded number/time/date syntax can enter a comparison key.
         // The normalizer accepts reviewed unit spellings, never general prose.
-        try{value=step.kind==='spelling'?normalizeSpelling(answer.value):step.kind==='dictation'?normalizeDictation(answer.value):normalizeLabAnswer(answer.value,step.format);}catch{fail('INVALID_INPUT','학습 답의 형식을 확인해 주세요.');}
+        try{value=step.kind==='spelling'?normalizeSpelling(answer.value):step.kind==='dictation'?normalizeDictation(answer.value):step.kind==='order'?normalizeOrder(answer.value,step.items.map(item=>item.id)):normalizeLabAnswer(answer.value,step.format);}catch{fail('INVALID_INPUT','학습 답의 형식을 확인해 주세요.');}
         if(!value)fail('INVALID_INPUT','숫자·시각·날짜 형식으로 입력해 주세요.');
       }
     }
     const tuple=[answer.stepId,value,answer.attempts,answer.help,answer.observation??null,answer.evidence??null];
     return answer.practiced===true?[...tuple,'practiced']:tuple;
   }).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
-  const key=JSON.stringify([actorId,action.lessonId,action.contentVersion,action.settingsVersion,settingsKey(settings),action.seed,tuples]);
+  // The level joins the key only for the tracks, so every older record keeps the key it was stored with.
+  const key=JSON.stringify([actorId,action.lessonId,action.contentVersion,action.settingsVersion,settingsKey(settings),action.seed,tuples,...(action.level===undefined?[]:[action.level])]);
   if(key.length>6000)fail('INVALID_INPUT','학습 기록의 크기를 확인해 주세요.');
   return key;
 }
@@ -128,6 +135,12 @@ function aggregate(progress:Record<string,LabProgress>,evaluation:LabEvaluation,
 
 /** Mutates only the state clone supplied by applyAction. Guardian-only, except the two child paths:
  * finishing an activity the guardian opened, and hearing the fixed phonics audio of an opened course. */
+/** The level a request names: required and in range for a track, absent for everything else. */
+function levelFor(action:{lessonId:LabLessonId;level?:number}):number|undefined {
+  if(!isTrack(action.lessonId)){if(action.level!==undefined)fail('INVALID_INPUT','이 활동에는 단계가 없어요.');return undefined;}
+  integer(action.level,1,TRACKS[action.lessonId].levels);
+  return action.level;
+}
 export function applyLearningLabAction(state:State,action:LearningLabAction,ctx:Context,stars?:LabStarPort):Result {
   const role=ctx.actor?.role;
   const talkOpen=!!state.learningLab?.child?.enabled&&state.learningLab.child.lessonIds.includes('english-conversation');
@@ -136,8 +149,9 @@ export function applyLearningLabAction(state:State,action:LearningLabAction,ctx:
   const fields=action.type==='learning-lab/save-settings'?['type','settings','version']:
     action.type==='learning-lab/save-child'?['type','child','version']:
     action.type==='learning-lab/confirm-child'?['type','runId','give']:
-    action.type==='learning-lab/complete-child'?['type','runId','lessonId','contentVersion','settingsVersion','childVersion','settings','seed','answers']:
-    action.type==='learning-lab/complete-preview'?['type','runId','lessonId','contentVersion','settingsVersion','settings','seed','answers']:
+    action.type==='learning-lab/complete-child'?['type','runId','lessonId','contentVersion','settingsVersion','childVersion','settings','seed','answers','level']:
+    action.type==='learning-lab/complete-preview'?['type','runId','lessonId','contentVersion','settingsVersion','settings','seed','answers','level']:
+    action.type==='learning-lab/set-level'?['type','lessonId','level']:
     action.type==='learning-lab/reserve-reading'?['type','turnId']:['type','sessionId','turnId'];
   if(Object.keys(action).some(key=>!fields.includes(key)))fail('INVALID_INPUT','학습 요청의 항목을 확인해 주세요.');
   const learning=learningLabFor(state),day=dayKey(ctx.now);
@@ -156,8 +170,9 @@ export function applyLearningLabAction(state:State,action:LearningLabAction,ctx:
       const settings=settingsFor(action.settings);
       if(typeof action.lessonId!=='string'||!LAB_CATALOG.some(lesson=>lesson.id===action.lessonId))fail('INVALID_INPUT','학습 활동을 확인해 주세요.');
       if(typeof action.contentVersion!=='string'||action.contentVersion.length>80)fail('INVALID_INPUT','학습 내용 버전을 확인해 주세요.');
+      const level=levelFor(action);
       let lesson:LabLesson;
-      try{lesson=buildLabLesson(action.lessonId,settings,action.seed);}catch{fail('INVALID_INPUT','학습 활동 설정을 확인해 주세요.');}
+      try{lesson=buildLabLesson(action.lessonId,settings,action.seed,level);}catch{fail('INVALID_INPUT','학습 활동 설정을 확인해 주세요.');}
       const key=completionKey(action,settings,lesson,ctx.actor.id);
       let evaluation:LabEvaluation;
       try{evaluation=evaluateLabAnswers(lesson,action.answers);}catch{fail('INVALID_INPUT','활동 답과 관찰 기록을 확인해 주세요.');}
@@ -170,7 +185,7 @@ export function applyLearningLabAction(state:State,action:LearningLabAction,ctx:
       if(action.settingsVersion!==learning.settingsVersion||settingsKey(settings)!==settingsKey(learning.settings))
         fail('QUOTE_CHANGED','학습 설정이 바뀌었어요. 최신 설정으로 다시 시작해 주세요.');
       const run:LabRun={...evaluation,id:action.runId,lessonId:action.lessonId,contentVersion:LAB_CONTENT_VERSION,settingsVersion:action.settingsVersion,
-        settings,seed:action.seed,actorId:ctx.actor.id,actorName:ctx.actor.name,completedAt:ctx.now,day,mode:'preview',stars:0,completionKey:key};
+        settings,seed:action.seed,actorId:ctx.actor.id,actorName:ctx.actor.name,completedAt:ctx.now,day,mode:'preview',stars:0,completionKey:key,...(level===undefined?{}:{level})};
       aggregate(learning.previewProgress,evaluation,ctx.now);
       learning.previews=[...learning.previews,run].slice(-40);
       state.learningLab=learning;
@@ -196,8 +211,9 @@ export function applyLearningLabAction(state:State,action:LearningLabAction,ctx:
       const settings=settingsFor(action.settings);
       if(typeof action.lessonId!=='string'||!LAB_CHILD_LESSONS.includes(action.lessonId))fail('INVALID_INPUT','학습 활동을 확인해 주세요.');
       if(typeof action.contentVersion!=='string'||action.contentVersion.length>80)fail('INVALID_INPUT','학습 내용 버전을 확인해 주세요.');
+      const level=levelFor(action);
       let lesson:LabLesson;
-      try{lesson=buildLabLesson(action.lessonId,settings,action.seed);}catch{fail('INVALID_INPUT','학습 활동 설정을 확인해 주세요.');}
+      try{lesson=buildLabLesson(action.lessonId,settings,action.seed,level);}catch{fail('INVALID_INPUT','학습 활동 설정을 확인해 주세요.');}
       const key=completionKey(action,settings,lesson,ctx.actor.id);
       let evaluation:LabEvaluation;
       try{evaluation=evaluateLabAnswers(lesson,action.answers);}catch{fail('INVALID_INPUT','활동 답을 확인해 주세요.');}
@@ -213,12 +229,23 @@ export function applyLearningLabAction(state:State,action:LearningLabAction,ctx:
       if(action.contentVersion!==LAB_CONTENT_VERSION)fail('LEARNING_CONTENT_CHANGED','학습 내용이 업데이트됐어요. 새로고침 후 다시 시작해 주세요.');
       if(action.settingsVersion!==learning.settingsVersion||settingsKey(settings)!==settingsKey(learning.settings))
         fail('QUOTE_CHANGED','보호자가 학습 단계를 바꿨어요. 처음 화면에서 다시 시작해 주세요.');
+      // A track set is built at the child's current level; a level the guardian or an earlier set already moved is stale.
+      let levelAfter:number|undefined;
+      if(isTrack(action.lessonId)){
+        const id=action.lessonId,tracks=learning.tracks??{},track=tracks[id]??defaultTrack(id);
+        if(track.level!==level)fail('QUOTE_CHANGED','단계가 바뀌었어요. 처음 화면에서 다시 시작해 주세요.');
+        // The first item is a worked example for every inference set and for the first set at a new level.
+        const from=TRACKS[id].group==='inference'||track.fresh?1:0,scored=lesson.steps.slice(from).map(step=>action.answers.find(answer=>answer.stepId===step.id)!);
+        const moved=nextTrack(id,track,{scored:scored.length,independent:scored.filter(answer=>answer.help==='none'&&answer.attempts===1&&answer.observation===undefined).length,
+          usedModel:scored.some(answer=>answer.help==='model'||answer.observation==='retry')},day);
+        tracks[id]=moved.track;learning.tracks=tracks;levelAfter=moved.track.level;
+      }
       // Stars reward finishing, not accuracy, and only the first few sets of a Korean day. More practice stays free.
       const ruled=stars?.amount?.(lesson.subject,day)??null;
       const amount=ruled!==null?ruled:runs.filter(run=>run.day===day).length<child.dailyLimit?child.starsPerSession:0;
       const decision=amount>0&&stars?stars.decide(amount):'none';
       const run:LabChildRun={...evaluation,id:action.runId,lessonId:action.lessonId,contentVersion:LAB_CONTENT_VERSION,settingsVersion:action.settingsVersion,
-        settings,seed:action.seed,actorId:ctx.actor.id,actorName:ctx.actor.name,completedAt:ctx.now,day,mode:'child',stars:decision==='none'?0:amount,star:decision,completionKey:key};
+        settings,seed:action.seed,actorId:ctx.actor.id,actorName:ctx.actor.name,completedAt:ctx.now,day,mode:'child',stars:decision==='none'?0:amount,star:decision,completionKey:key,...(level===undefined?{}:{level,levelAfter})};
       if(decision==='paid')run.praiseId=stars!.pay(run,lesson.title,true);
       const progress=learning.progress??{};aggregate(progress,evaluation,ctx.now);learning.progress=progress;
       // Runs still waiting for a guardian are never trimmed away.
@@ -227,6 +254,15 @@ export function applyLearningLabAction(state:State,action:LearningLabAction,ctx:
       state.learningLab=learning;
       return {message:decision==='paid'?`끝까지 해냈어요! 별 ${amount}개를 받았어요.`:decision==='pending'?`끝까지 해냈어요! 별 ${amount}개는 보호자가 확인해 줄 거예요.`:'끝까지 해냈어요!',
         learningRunId:run.id,earn:{status:decision,stars:run.stars},...(run.praiseId?{praiseId:run.praiseId}:{})};
+    }
+    case 'learning-lab/set-level': {
+      if(!isTrack(action.lessonId))fail('INVALID_INPUT','단계를 바꿀 활동을 확인해 주세요.');
+      integer(action.level,1,TRACKS[action.lessonId].levels);
+      const tracks=learning.tracks??{},previous=tracks[action.lessonId]??defaultTrack(action.lessonId);
+      // Counters restart at the chosen level, and the next set opens with a worked example.
+      tracks[action.lessonId]={...defaultTrack(action.lessonId),level:action.level,best:Math.max(previous.best,action.level),sets:previous.sets};
+      learning.tracks=tracks;state.learningLab=learning;
+      return {message:`${LAB_CATALOG.find(item=>item.id===action.lessonId)?.title??'활동'} 단계를 ${action.level}단계로 맞췄어요.`};
     }
     case 'learning-lab/confirm-child': {
       uuid(action.runId);if(typeof action.give!=='boolean')fail('INVALID_INPUT','별 확인 방식을 확인해 주세요.');

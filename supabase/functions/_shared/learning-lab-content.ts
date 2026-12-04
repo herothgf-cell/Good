@@ -1,8 +1,9 @@
 import {PHONICS_UNITS,buildPhonicsSteps} from './phonics-curriculum.ts';
+import {TRACKS,isTrack,buildTrackSteps,type TrackId,type TrackGroup,type Art,type ThinkVisual,type ThinkMeta} from './math-tracks.ts';
 import {buildDictationSteps,normalizeDictation,type DictationLevel} from './dictation-content.ts';
 /** Reviewed, deterministic guardian-preview curriculum. No transcripts or rewards. */
 export const LAB_CONTENT_VERSION = '2026-11-02.2';
-export type LabLessonId = 'english-conversation'|'english-phonics'|'english-words'|'english-reading'|'math-calculation'|'math-transfer'|'math-clock'|'math-calendar'|'math-groups'|'math-patterns'|'korean-dictation';
+export type LabLessonId = 'english-conversation'|'english-phonics'|'english-words'|'english-reading'|'math-calculation'|'math-transfer'|'math-clock'|'math-calendar'|'math-groups'|'math-patterns'|'korean-dictation'|TrackId;
 export type LabHelp = 'none'|'replay'|'hint'|'model';
 export interface LabSettings {
   phonicsUnit?:string; topic:'play'|'shop'|'build'; phonics:'ai-ay'|'silent-e'|'cvc'; conversationSupport:'guided'|'light';
@@ -38,17 +39,20 @@ export type LabVisual =
  | {kind:'calendar';year:number;month:number;day:number;targetDay?:number;targetMonth?:number}
  | {kind:'bar';parts:(number|null)[];total:number|null;labels:string[]}
  | {kind:'sequence';items:(number|null)[]}
- | {kind:'word';icon:string;label:string};
+ | {kind:'word';icon:string;label:string}
+ | ThinkVisual;
 export interface LabSource {title:string;origin:'source'|'supplement';pdfPages:number[];printedPages:number[];}
-interface LabBaseStep {readingKey?:string;source?:LabSource;id:string;skillId:string;title:string;prompt:string;hint:string;explanation:string;visual?:LabVisual;context:'familiar'|'changed'|'symbolic';}
+interface LabBaseStep {readingKey?:string;source?:LabSource;id:string;skillId:string;title:string;prompt:string;hint:string;explanation:string;visual?:LabVisual;context:'familiar'|'changed'|'symbolic';think?:ThinkMeta;}
 export interface LabNumberStep extends LabBaseStep {kind:'number';answer:string;format:'integer'|'time'|'date';}
-export interface LabChoiceStep extends LabBaseStep {kind:'choice';options:{id:string;label:string}[];answer:string;}
+export interface LabChoiceStep extends LabBaseStep {kind:'choice';options:{id:string;label:string;art?:Art}[];answer:string;}
+/** Put the items in order; the value is the item ids joined by commas. Only the plan-03 tracks use it. */
+export interface LabOrderStep extends LabBaseStep {kind:'order';items:{id:string;label:string;art?:Art}[];answer:string;slots:[string,string];}
 export interface LabPracticeStep extends LabBaseStep {kind:'practice';mode:'model'|'recall'|'read'|'transfer-read'|'conversation';target:string;speech:string;cue:string;helperWords:string[];}
 export interface LabSpellingStep extends LabBaseStep {kind:'spelling';mode:'copy'|'recall';target:string;answer:string;letters:string[];}
 /** Hear Korean read aloud by the device, then type it. `answer` is the comparison form of `target`. */
 export interface LabDictationStep extends LabBaseStep {kind:'dictation';target:string;speech:string;icon:string;answer:string;}
-export type LabStep = LabNumberStep|LabChoiceStep|LabPracticeStep|LabSpellingStep|LabDictationStep;
-export interface LabLesson {id:LabLessonId;subject:'english'|'math'|'korean';title:string;description:string;goal:string;icon:string;steps:LabStep[];}
+export type LabStep = LabNumberStep|LabChoiceStep|LabPracticeStep|LabSpellingStep|LabDictationStep|LabOrderStep;
+export interface LabLesson {id:LabLessonId;subject:'english'|'math'|'korean';title:string;description:string;goal:string;icon:string;steps:LabStep[];area?:TrackGroup;}
 export const LAB_CATALOG:ReadonlyArray<Omit<LabLesson,'steps'>> = Object.freeze([
   {id:'english-conversation',subject:'english',title:'AI 영어 회화',description:'한 대화 화면에서 글이나 목소리로 말하고 AI의 글·음성 답변을 함께 받아요.',goal:'한 단어 또는 짧은 문장으로 뜻을 전하고 이어서 답해요.',icon:'💬'},
   {id:'english-phonics',subject:'english',title:'파닉스 · 듣고 읽고 쓰기',description:'15분 파닉스 참고 · 두 단어씩 순서대로 듣기, 읽기, 쓰기, 문장과 복습을 이어가요.',goal:'소리·글자·뜻을 연결하고 스스로 읽고 써 봐요.',icon:'🔤'},
@@ -61,6 +65,16 @@ export const LAB_CATALOG:ReadonlyArray<Omit<LabLesson,'steps'>> = Object.freeze(
   {id:'math-groups',subject:'math',title:'같은 수씩 묶기',description:'2개 또는 3개씩 묶은 그림을 덧셈과 곱셈에 연결해요.',goal:'묶음 수와 한 묶음의 수를 구분해요.',icon:'🧺'},
   {id:'math-patterns',subject:'math',title:'규칙을 읽고 빈칸 채우기',description:'명시된 한 가지 규칙으로 수 배열의 빈칸을 채워요.',goal:'같은 변화와 번갈아 바뀌는 변화를 설명해요.',icon:'🔎'},
   {id:'korean-dictation',subject:'korean',title:'한글 받아쓰기',description:'기기가 읽어 주는 낱말이나 문장을 듣고 한글로 받아써요. 한 번에 5개예요.',goal:'소리와 다르게 쓰는 받침과 헷갈리는 맞춤법을 바르게 써요.',icon:'📝'},
+  {id:'math-ladder',subject:'math',area:'calc',title:'계산 사다리',description:'C1부터 C7까지 한 칸씩. 다섯 문제를 풀면 맞는 단계로 저절로 맞춰져요.',goal:'두 자리 ± 두 자리를 받아올림·받아내림까지 안정시켜요.',icon:'🪜'},
+  {id:'math-shapes',subject:'math',area:'thinking',title:'도형',description:'같은 모양 찾기, 돌리기와 뒤집기, 조각 맞추기, 쌓기 블록 세기.',goal:'모양을 머릿속에서 돌리고 가려진 부분을 떠올려요.',icon:'🔷'},
+  {id:'math-rules',subject:'math',area:'thinking',title:'규칙',description:'되풀이되는 묶음을 찾고, 이어 놓고, 수가 커지는 규칙을 찾아요.',goal:'되풀이되는 묶음과 변화를 찾아 다음을 알아내요.',icon:'🧩'},
+  {id:'math-order',subject:'math',area:'thinking',title:'순서',description:'일이 일어난 차례와 키 순서를 단서로 정해요.',goal:'앞뒤 관계를 이어서 전체 순서를 세워요.',icon:'🔢'},
+  {id:'think-analogy',subject:'math',area:'inference',title:'짝 관계',description:'한 짝의 관계를 다른 짝에 그대로 써 봐요.',goal:'두 가지 사이의 관계를 말로 붙이고 옮겨 써요.',icon:'🔗'},
+  {id:'think-odd',subject:'math',area:'inference',title:'하나만 달라요',description:'같은 점을 찾아서 다른 하나를 골라요.',goal:'공통점을 찾고 왜 다른지 말해요.',icon:'🔍'},
+  {id:'think-matrix',subject:'math',area:'inference',title:'빠진 칸 찾기',description:'가로와 세로의 규칙으로 표의 빈칸을 채워요.',goal:'두 방향의 규칙을 하나씩 확인해 합쳐요.',icon:'🔲'},
+  {id:'think-symbol',subject:'math',area:'inference',title:'같은 모양의 값',description:'단서를 이어서 모양이 숨긴 수를 찾아요.',goal:'앞에서 알아낸 것을 다음 단서에 써요.',icon:'⭐'},
+  {id:'think-clue',subject:'math',area:'inference',title:'단서 추리',description:'단서에 모두 맞는 친구를 찾아요.',goal:'단서 하나마다 맞지 않는 것을 빼 나가요.',icon:'🕵️'},
+  {id:'think-why',subject:'math',area:'inference',title:'왜 그럴까',description:'그림을 보고 원인과 다음에 일어날 일을 골라요.',goal:'원인과 결과를 이어서 생각해요.',icon:'💭'},
 ].map(item => Object.freeze(item)) as ReadonlyArray<Omit<LabLesson,'steps'>>);
 
 type Random = (min:number,max:number)=>number;
@@ -260,12 +274,14 @@ function conversation(settings:LabSettings,rng:Random):LabStep[] {
   const bank=SCENARIOS[settings.topic], omitted=rng(1,3);
   return bank.filter((_,i)=>i!==omitted).map((item,i) => ({id:`english-conversation-${i+1}`,skillId:`english.conversation.${settings.topic}`,kind:'practice',mode:'conversation',context:i===0?'familiar':'changed',title:'대화 시나리오 미리보기',prompt:settings.conversationSupport==='guided'?item.prompt:item.light,target:item.target,speech:'',cue:'한국어 또는 한 단어로 답해도 괜찮아요. 보호자가 뜻 전달을 관찰해요.',helperWords:settings.conversationSupport==='guided'?['please (부탁할 때)','thank you (고마울 때)']:[],hint:'먼저 전하고 싶은 뜻을 말해 보세요. 필요하면 시범 문장을 듣고 다시 말해요.',explanation:`시범 표현은 ‘${item.target}’예요. 이 활동은 고정 시나리오 연습이며 실제 AI 응답이나 자동 말하기 평가가 아니에요.`}));
 }
-export function buildLabLesson(id:LabLessonId,settings:LabSettings,seed:number):LabLesson {
+/** `level` belongs only to the plan-03 tracks; every older activity ignores it and builds exactly as before. */
+export function buildLabLesson(id:LabLessonId,settings:LabSettings,seed:number,level?:number):LabLesson {
   const validated=validateLabSettings(settings);
   if (!Number.isSafeInteger(seed) || seed<0 || seed>2147483647) throw new Error('학습 씨앗 값이 올바르지 않아요.');
   const meta=LAB_CATALOG.find(item=>item.id===id);
   if (!meta) throw new Error('알 수 없는 학습 활동이에요.');
   const rng=random(seed);
+  if (isTrack(id)) return {...meta,steps:buildTrackSteps(id,level??TRACKS[id].start,rng)};
   let steps:LabStep[];
   switch (id) {
     case 'english-conversation': steps=conversation(validated,rng);break;
@@ -283,6 +299,8 @@ export function buildLabLesson(id:LabLessonId,settings:LabSettings,seed:number):
   return {...meta,steps};
 }
 
+/** A complete ordering of exactly the given ids, or ''. */
+export function normalizeOrder(value:string,ids:readonly string[]):string{if(typeof value!=='string'||value.length>64)return '';const parts=value.split(',');return parts.length===ids.length&&new Set(parts).size===ids.length&&parts.every(part=>ids.includes(part))?parts.join(','):'';}
 export function normalizeSpelling(value:string):string{if(typeof value!=='string'||value.length>64)return '';const normalized=value.normalize('NFKC').trim().toLowerCase();return /^[a-z]{1,24}$/.test(normalized)?normalized:'';}
 
 export function normalizeLabAnswer(value:string,format:'integer'|'time'|'date'):string {
@@ -347,7 +365,7 @@ export function evaluateLabAnswers(lesson:LabLesson,answers:unknown):LabEvaluati
       if (Object.hasOwn(answer,'value') && typeof answer.value!=='string') throw new Error('입력 답을 확인해 주세요.');
       let normalized='';
       if (typeof answer.value==='string') {
-        normalized=step.kind==='number'?normalizeLabAnswer(answer.value,step.format):step.kind==='spelling'?normalizeSpelling(answer.value):step.kind==='dictation'?normalizeDictation(answer.value):answer.value;
+        normalized=step.kind==='number'?normalizeLabAnswer(answer.value,step.format):step.kind==='spelling'?normalizeSpelling(answer.value):step.kind==='dictation'?normalizeDictation(answer.value):step.kind==='order'?normalizeOrder(answer.value,step.items.map(item=>item.id)):answer.value;
         if (!normalized || (step.kind==='choice'&&!step.options.some(o=>o.id===normalized))) throw new Error('올바른 답 형식이 아니에요.');
       }
       if (normalized===step.answer) {

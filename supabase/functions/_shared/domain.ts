@@ -318,6 +318,7 @@ export function applyAction(original: State, input: unknown, ctx: Context): Tran
     case 'learning-lab/save-child':
     case 'learning-lab/complete-child':
     case 'learning-lab/confirm-child':
+    case 'learning-lab/set-level':
     case 'learning-lab/reserve-reading':
     case 'learning-lab/reserve-coach-turn': {
       result=applyLearningLabAction(s,action,ctx,{

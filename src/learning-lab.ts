@@ -7,9 +7,11 @@ import {dayKey,earnFor,usesEarnRules} from '../supabase/functions/_shared/domain
 import type {CoachPort} from './learning-coach.ts';
 import type {RealtimePort} from './learning-realtime.ts';
 import {renderRealtimePanel} from './learning-realtime-ui.ts';
-import {learningLabFor,labChildFor,labChildLessons,labChildRunsOn,type LearningLabAction} from '../supabase/functions/_shared/learning-lab.ts';
+import {learningLabFor,labChildFor,labChildLessons,labChildRunsOn,labTrackFor,type LearningLabAction} from '../supabase/functions/_shared/learning-lab.ts';
 import {LAB_CATALOG,LAB_CONTENT_VERSION,buildLabLesson,validateLabSettings,normalizeLabAnswer,normalizeSpelling,evaluateLabAnswers,type LabLesson,type LabLessonId,type LabSettings,type LabStep,type LabAnswer,type LabHelp} from '../supabase/functions/_shared/learning-lab-content.ts';
 import {labEscape as e,renderLabVisual} from './learning-lab-visuals.ts';
+import {TRACKS,TRACK_IDS,isTrack,type TrackId} from '../supabase/functions/_shared/math-tracks.ts';
+import {renderThinkStep,renderThinkVisual,isThinkVisual,freshThinkUi,thinkUnlocked,calcSlip,HINT_HELP,type ThinkUi} from './learning-think.ts';
 import {englishToday,englishFor} from '../supabase/functions/_shared/english.ts';
 import {DICTATION_LEVELS,dictationFeedback,normalizeDictation} from '../supabase/functions/_shared/dictation-content.ts';
 import {renderDictation,renderDictationResult} from './learning-dictation.ts';
@@ -19,7 +21,7 @@ export const LAB_SUBJECT_NAMES:Record<typeof LAB_SUBJECTS[number],string>={engli
 /** Activities that read the first step aloud as soon as they open. */
 const AUTO_SPEAK:readonly string[]=['english-phonics','korean-dictation'];
 export interface LearningLabHost {snapshot:()=>Snapshot|null;perform:(action:LearningLabAction)=>Promise<boolean>;render:()=>void;toast:(message:string)=>void;coach:CoachPort;realtime?:RealtimePort;reader?:ReaderPort;speaker?:SpeakerPort;}
-interface Session {child:boolean;childVersion:number;ink:InkStrokes;identity:string;lesson:LabLesson;settings:LabSettings;version:number;seed:number;runId:string;index:number;answers:LabAnswer[];attempts:number;help:LabHelp;input:string;feedback:string;revealed:boolean;hint:boolean;plays:number;pending:LabAnswer|null;paused:boolean;finished:boolean;saving:boolean;saved:boolean;stale:boolean;}
+interface Session {level?:number;light:boolean;demoFirst:boolean;think:ThinkUi;child:boolean;childVersion:number;ink:InkStrokes;identity:string;lesson:LabLesson;settings:LabSettings;version:number;seed:number;runId:string;index:number;answers:LabAnswer[];attempts:number;help:LabHelp;input:string;feedback:string;revealed:boolean;hint:boolean;plays:number;pending:LabAnswer|null;paused:boolean;finished:boolean;saving:boolean;saved:boolean;stale:boolean;}
 const identity=(s:Snapshot)=>JSON.stringify([s.familyId,s.me.id,s.me.role]);
 const ranks:Record<LabHelp,number>={none:0,replay:1,hint:2,model:3};
 const btn=(label:string,action:string,extra='',tone='secondary',disabled=false)=>`<button type="button" class="lab-button lab-${tone}" data-lab-action="${e(action)}" ${extra}${disabled?' disabled':''}>${e(label)}</button>`;
@@ -35,14 +37,29 @@ export function labToday(s:Snapshot,now=new Date().toISOString()):{lessonId:LabL
    const today=open.includes('english-phonics')?englishToday(s.state,now):null,talked=englishFor(s.state).talks.some(t=>t.day===dayKey(now));
    return [today?{lessonId:'english-phonics' as LabLessonId,title:today.title,icon:today.kind==='placement'?'🧭':'🔤',subject:subject as typeof LAB_SUBJECTS[number],done:today.done}:{lessonId:'english-conversation' as LabLessonId,title:'AI 톡',icon:'💬',subject:subject as typeof LAB_SUBJECTS[number],done:talked}];
   }
+  if(subject==='math'&&list.some(l=>isTrack(l.id))){
+   // Plan 03 week: calculation on Monday, Wednesday and Friday; inference first and then one thinking set on
+   // Tuesday and Thursday; nothing new at the weekend. Families without the new sets keep the rotation below.
+   const weekday=(Math.floor((new Date(now).getTime()+9*3600000)/86400000)+4)%7,week=Math.floor(day/7);// Korean weekday; 1970-01-01 was a Thursday
+   const group=(area:'calc'|'thinking'|'inference')=>{
+    const items=area==='calc'?list.filter(l=>l.area==='calc'||!l.area):list.filter(l=>l.area===area);if(!items.length)return [];
+    const did=items.find(l=>done.some(r=>r.lessonId===l.id));
+    // The ladder leads; the other kinds take turns so each type comes back regularly.
+    const pick=did??(area==='calc'?items.find(l=>l.id==='math-ladder')??items[0]!:items[(week*2+(weekday>2?1:0))%items.length]!);
+    return [{lessonId:pick.id,title:CHILD_TITLES[pick.id]??pick.title,icon:pick.icon,subject:subject as typeof LAB_SUBJECTS[number],done:!!did}];
+   };
+   if(weekday===0||weekday===6)return [];
+   const calc=group('calc'),think=[...group('inference'),...group('thinking')];
+   return weekday%2===1?(calc.length?calc:think):(think.length?think:calc);
+  }
   const finished=done.find(r=>list.some(l=>l.id===r.lessonId));
   // Calculation leads on most days; other open math activities take turns so the week is not one drill.
   const pick=finished?list.find(l=>l.id===finished.lessonId)!:list.length>1&&day%3===2?list[1+(Math.floor(day/3)%(list.length-1))]!:list[0]!;
   return [{lessonId:pick.id,title:CHILD_TITLES[pick.id]??pick.title,icon:pick.icon,subject:subject as typeof LAB_SUBJECTS[number],done:!!finished}];
  });
 }
-const CHILD_TITLES:Partial<Record<LabLessonId,string>>={'english-phonics':'파닉스','english-conversation':'AI 톡','math-calculation':'덧셈과 뺄셈','math-transfer':'돈으로 세기','math-clock':'시계 보기','math-calendar':'달력 보기','math-groups':'묶어 세기','math-patterns':'규칙 찾기','korean-dictation':'받아쓰기'};
-const CHILD_NOTES:Partial<Record<LabLessonId,string>>={'english-phonics':'두 낱말을 듣고, 읽고, 써 봐요','math-calculation':'두 자리 수 6문제','math-transfer':'돈과 그림과 식을 이어요','math-clock':'시계를 보고 시간을 생각해요','math-calendar':'며칠 뒤는 무슨 날일까요','math-groups':'같은 수만큼 묶어요','math-patterns':'빈칸에 들어갈 수를 찾아요','korean-dictation':'잘 듣고 다섯 개를 써요'};
+const CHILD_TITLES:Partial<Record<LabLessonId,string>>={'english-phonics':'파닉스','english-conversation':'AI 톡','math-calculation':'덧셈과 뺄셈','math-transfer':'돈으로 세기','math-clock':'시계 보기','math-calendar':'달력 보기','math-groups':'묶어 세기','math-patterns':'규칙 찾기','math-ladder':'계산 사다리','math-shapes':'도형','math-rules':'규칙','math-order':'순서','think-analogy':'짝 관계','think-odd':'하나만 달라요','think-matrix':'빠진 칸 찾기','think-symbol':'같은 모양의 값','think-clue':'단서 추리','think-why':'왜 그럴까','korean-dictation':'받아쓰기'};
+const CHILD_NOTES:Partial<Record<LabLessonId,string>>={'english-phonics':'두 낱말을 듣고, 읽고, 써 봐요','math-calculation':'두 자리 수 6문제','math-transfer':'돈과 그림과 식을 이어요','math-clock':'시계를 보고 시간을 생각해요','math-calendar':'며칠 뒤는 무슨 날일까요','math-groups':'같은 수만큼 묶어요','math-patterns':'빈칸에 들어갈 수를 찾아요','math-ladder':'다섯 문제 · 한 칸씩 올라가요','math-shapes':'모양을 돌리고 맞춰요','math-rules':'되풀이되는 묶음을 찾아요','math-order':'차례대로 놓아요','think-analogy':'짝이 된 까닭을 찾아요','think-odd':'다른 하나를 찾아요','think-matrix':'표의 빈칸을 채워요','think-symbol':'모양이 숨긴 수를 찾아요','think-clue':'단서에 맞는 친구를 찾아요','think-why':'왜 그런지 생각해요','korean-dictation':'잘 듣고 다섯 개를 써요'};
 /** Transient runner for the guardian test and for the activities opened to the child. It never persists transcripts, audio, or unfinished answers. */
 export class LearningLabController {
  /** The child's English path draws its own cards and the guardian's progress panel. */
@@ -86,7 +103,7 @@ export class LearningLabController {
   if(s){
    const run=(s.child?lab.runs??[]:lab.previews).find(r=>r.id===s.runId&&r.actorId===snapshot.me.id&&r.lessonId===s.lesson.id&&r.contentVersion===LAB_CONTENT_VERSION&&r.settingsVersion===s.version&&r.seed===s.seed);
    if(run&&!s.saved){s.saved=true;changed=true;}
-   const closed=s.child&&(labChildFor(snapshot.state).version!==s.childVersion||!labChildLessons(snapshot.state).includes(s.lesson.id));
+   const closed=s.child&&(labChildFor(snapshot.state).version!==s.childVersion||!labChildLessons(snapshot.state).includes(s.lesson.id)||(isTrack(s.lesson.id)&&labTrackFor(snapshot.state,s.lesson.id).level!==s.level));
    if((s.version!==lab.settingsVersion||closed)&&!s.saved&&!s.stale){s.stale=true;this.stopAll();changed=true;}
   }
   return changed;
@@ -99,12 +116,16 @@ export class LearningLabController {
  focused(snapshot:Snapshot):boolean{return !!this.session&&this.session.child&&snapshot.me.role==='child';}
  /** Entry from the child home card. */
  async open(id:string):Promise<void>{const snapshot=this.host.snapshot();if(!snapshot||labRole(snapshot)!=='child')return;this.reconcile(snapshot);this.start(snapshot,id);if(this.session&&AUTO_SPEAK.includes(this.session.lesson.id))await this.speak();this.host.render();}
- private start(snapshot:Snapshot,id:string):void{
+ private start(snapshot:Snapshot,id:string,wanted?:number):void{
   const role=labRole(snapshot);if(!role||!LAB_CATALOG.some(l=>l.id===id)||(role==='child'&&!labChildLessons(snapshot.state).includes(id as LabLessonId)))return;
   this.stopAll();const lab=learningLabFor(snapshot.state),settings=validateLabSettings(lab.settings);
   const unit=getPhonicsUnit(settings.phonicsUnit??'01')!;const last=[...(role==='child'?lab.runs??[]:lab.previews)].reverse().find(r=>r.lessonId==='english-phonics'&&r.contentVersion===LAB_CONTENT_VERSION&&r.settings.phonicsUnit===settings.phonicsUnit);
   const seed=id==='english-phonics'?(last&&last.seed+2<unit.words.length?last.seed+2:0):crypto.getRandomValues(new Uint32Array(1))[0]!%2147483648;this.coachText='';this.chatScroll=0;this.chatPinned=true;this.legacyCoachOpen=false;
-  this.session={child:role==='child',childVersion:labChildFor(snapshot.state).version,ink:[],identity:identity(snapshot),lesson:buildLabLesson(id as LabLessonId,settings,seed),settings,version:lab.settingsVersion,seed,runId:crypto.randomUUID(),index:0,answers:[],attempts:0,help:'none',input:'',feedback:'',revealed:false,hint:false,plays:0,pending:null,paused:false,finished:false,saving:false,saved:false,stale:false};this.attach();
+  // A track set is built at the child's level; the guardian may try any level without moving the child.
+  const track=isTrack(id)?labTrackFor(snapshot.state,id):undefined,info=isTrack(id)?TRACKS[id]:undefined;
+  const level=track&&info?(role==='admin'&&wanted&&Number.isInteger(wanted)&&wanted>=1&&wanted<=info.levels?wanted:track.level):undefined;
+  const demoFirst=!!track&&!!info&&(info.group==='inference'||track.fresh||level!==track.level);
+  this.session={level,light:!!track&&track.sets>=3&&level===track.level,demoFirst,think:freshThinkUi(demoFirst),child:role==='child',childVersion:labChildFor(snapshot.state).version,ink:[],identity:identity(snapshot),lesson:buildLabLesson(id as LabLessonId,settings,seed,level),settings,version:lab.settingsVersion,seed,runId:crypto.randomUUID(),index:0,answers:[],attempts:0,help:demoFirst?'model':'none',input:'',feedback:'',revealed:false,hint:false,plays:0,pending:null,paused:false,finished:false,saving:false,saved:false,stale:false};this.attach();
   // The guardian should not have to press a separate check button before talking.
   if(id==='english-conversation'&&role==='admin')void this.host.realtime?.check();
  }
@@ -121,6 +142,12 @@ export class LearningLabController {
   const s=this.session,q=this.step();if(!s||!q||q.kind==='practice'||s.pending)return;
   s.attempts=Math.min(30,s.attempts+1);s.input=value;
   const normalized=q.kind==='number'?normalizeLabAnswer(value,q.format):q.kind==='spelling'?normalizeSpelling(value):q.kind==='dictation'?normalizeDictation(value):value;
+  if(isTrack(s.lesson.id)){
+   // No penalty for a miss: the wrong choice just fades and one more step of help is offered.
+   if(normalized===q.answer){s.pending={stepId:q.id,value:normalized,attempts:s.attempts,help:s.help};s.feedback=`맞았어요! ${q.explanation}`;s.think.pick=normalized;s.think.reason=q.think?.reason&&!s.think.demo?'ask':'none';}
+   else{if(q.kind==='choice'&&!s.think.wrong.includes(value))s.think.wrong.push(value);s.think.pick=null;if(q.kind==='order')s.think.order=[];s.feedback=(q.kind==='number'&&calcSlip(q.prompt,value))||'아직이에요. 괜찮아요. 천천히 다시 보거나 “한 단계 보기”를 눌러요.';}
+   return;
+  }
   if(normalized===q.answer){s.pending={stepId:q.id,value:normalized,attempts:s.attempts,help:s.help};s.feedback=q.kind==='dictation'?'맞았어요! 바르게 썼어요.':`맞았어요. ${q.explanation}`;this.stopSpeech();}
   // Two misses open the hint by themselves, so a stuck child is never left guessing.
   else if(q.kind==='dictation'){s.feedback=dictationFeedback(value,q.answer);if(s.attempts>=2&&!s.hint){this.help('hint');s.hint=true;}}
@@ -148,7 +175,8 @@ export class LearningLabController {
   const action=source.dataset.labAction,s=this.session;
   if(role==='child'&&(['phonics-next-unit','reset-settings'].includes(action??'')||s?.lesson.id==='english-conversation'))return;
   if(s?.saving||this.settingsBusy)return;
-  if(action==='start'){this.start(snapshot,source.dataset.lessonId??'');if(this.session&&AUTO_SPEAK.includes(this.session.lesson.id))await this.speak();}
+  if(action==='set-level'&&role==='admin'){const id=source.dataset.trackId??'',level=Number(source.closest?.('[data-track-row]')?.querySelector<HTMLSelectElement>('select')?.value);if(isTrack(id)&&Number.isInteger(level)){this.settingsBusy=true;try{await this.host.perform({type:'learning-lab/set-level',lessonId:id,level});}finally{this.settingsBusy=false;}}}
+  else if(action==='start'){this.start(snapshot,source.dataset.lessonId??'',Number(source.closest?.('article')?.querySelector<HTMLSelectElement>('select[data-preview-level]')?.value)||undefined);if(this.session&&AUTO_SPEAK.includes(this.session.lesson.id))await this.speak();}
   else if(action==='back'){this.leave();this.reconcile(snapshot);}
   else if(action==='restart'&&s){this.start(snapshot,s.lesson.id);if(AUTO_SPEAK.includes(s.lesson.id))await this.speak();}
   else if(action==='phonics-continue'&&s?.finished&&s.saved){this.start(snapshot,'english-phonics');await this.speak();}
@@ -156,6 +184,7 @@ export class LearningLabController {
   else if(action==='reset-settings'){const lab=learningLabFor(snapshot.state);this.draft=validateLabSettings(lab.settings);this.draftVersion=lab.settingsVersion;this.draftDirty=false;this.draftStale=false;}
   else if(action==='pause'&&s&&!s.finished){this.stopAll();s.paused=!s.paused;}
   else if(action==='retry-save'&&s?.finished&&!s.saved)await this.save(s);
+  else if(this.step()&&s&&action?.startsWith('think-')){if(isTrack(s.lesson.id))this.think(s,this.step()!,action,source);}
   else if(this.step()&&s){
    const q=this.step()!;
    if(action==='hint'&&!s.pending){this.help('hint');s.hint=true;}
@@ -168,7 +197,7 @@ export class LearningLabController {
    else if(action==='practice-next'&&q.kind==='practice'&&!s.pending&&source.dataset.stepId===q.id){
     s.attempts=Math.max(1,s.attempts);s.pending={stepId:q.id,attempts:s.attempts,help:s.help,practiced:true};await this.advance(s);
    }
-   else if(action==='review')this.observe('retry');
+   else if(action==='review'){if(isTrack(s.lesson.id)&&s.think.hint<3)return;this.observe('retry');}
    else if(action==='choice'&&q.kind==='choice'&&q.options.some(o=>o.id===source.dataset.optionId))this.answer(source.dataset.optionId!);
    else if(action==='digit'&&q.kind==='number'&&!s.pending){const digit=source.dataset.digit??'';if(/^[0-9:-]$/.test(digit))s.input=(s.input+digit).slice(0,16);else if(digit==='back')s.input=s.input.slice(0,-1);else if(digit==='clear')s.input='';}
    else if(action==='next'&&s.pending)await this.advance(s);
@@ -196,11 +225,46 @@ export class LearningLabController {
    if(heading&&!document.querySelector('.dictation-form input:not([disabled])')){heading.tabIndex=-1;heading.focus({preventScroll:true});if(!document.querySelector('.lab-conversation'))heading.scrollIntoView({block:'nearest'});}
   }
  }
+ /** Touches inside a plan-03 question. Nothing here is timed, and nothing is lost by a wrong touch. */
+ private think(s:Session,q:LabStep,action:string,source:HTMLElement):void{
+  const ui=s.think,open=thinkUnlocked(q,ui,s.light),inference=isTrack(s.lesson.id)&&TRACKS[s.lesson.id].group==='inference';
+  if(s.pending){
+   if(action==='think-reason'&&ui.reason==='ask'&&q.think?.reason){const id=source.dataset.optionId;if(q.think.reason.options.some(o=>o.id===id))ui.reason=id===q.think.reason.answer?'right':'wrong';}
+   return;
+  }
+  if(action==='think-walk'&&ui.demo)ui.walk=Math.min(q.think?.walk.length??0,ui.walk+1);
+  else if(action==='think-ask')ui.asked=true;
+  else if(action==='think-clue'){const i=Number(source.dataset.index);if(Number.isInteger(i)&&i>=0&&i<(q.think?.clues?.length??0)&&!ui.clues.includes(i))ui.clues.push(i);}
+  else if(action==='think-hint'&&!ui.demo&&ui.hint<3){ui.hint=(ui.hint+1) as ThinkUi['hint'];this.help(HINT_HELP[ui.hint]!);if(ui.hint===3){ui.pick=null;ui.order=[];}}
+  else if(action==='think-pick'&&q.kind==='choice'&&open){
+   const id=source.dataset.optionId??'';if(!q.options.some(o=>o.id===id)||ui.wrong.includes(id))return;
+   // Inference answers get one more look before they count; the worked example and the shown answer go straight through.
+   if(inference&&!ui.demo&&ui.hint<3){ui.pick=id;s.feedback='';}else if(!((ui.demo||ui.hint===3)&&id!==q.answer))this.answer(id);
+  }
+  else if(action==='think-unpick')ui.pick=null;
+  else if(action==='think-check'&&q.kind==='choice'&&ui.pick)this.answer(ui.pick);
+  else if(action==='think-place'&&q.kind==='order'&&open&&ui.hint<3){const id=source.dataset.itemId??'';if(ui.demo&&q.answer.split(',')[ui.order.length]!==id)return;if(q.items.some(item=>item.id===id)&&!ui.order.includes(id))ui.order.push(id);s.feedback='';}
+  else if(action==='think-order-reset')ui.order=[];
+  else if(action==='think-order-check'&&q.kind==='order'&&ui.order.length===q.items.length)this.answer(ui.order.join(','));
+  else if(action==='think-order-model'&&q.kind==='order'&&ui.hint===3)this.answer(q.answer);
+ }
+ private renderThink(q:LabStep,s:Session,total:number):string{
+  const info=TRACKS[s.lesson.id as TrackId],ui=s.think,glow=ui.hint>=1||ui.demo?q.think?.focus??[]:[];
+  // Rods and bars are help, not decoration: they appear with the worked example or the first hint.
+  const aid=!!q.visual&&(q.visual.kind==='place-value'||q.visual.kind==='bar');
+  const visual=!q.visual||(aid&&!ui.demo&&ui.hint<1&&!s.pending)?'':isThinkVisual(q.visual)?renderThinkVisual(q.visual,glow):renderLabVisual(q.visual,false,ui.hint===3||ui.demo||!!s.pending);
+  return `<section class="lab-question think-question think-${info.group}" aria-labelledby="lab-question-title">${renderThinkStep({q,ui,pending:!!s.pending,light:s.light,inference:info.group==='inference',child:s.child,last:s.index+1===total,feedback:s.feedback||(ui.demo?'':'천천히 해도 괜찮아요. 시간은 재지 않아요.'),numberForm:q.kind==='number'?this.renderNumber(q,s):'',visual})}</section>`;
+ }
+ /** Where the child stands on each plan-03 track, and a way for the guardian to put the level right. */
+ private renderLevels(snapshot:Snapshot):string{
+  const name=e(snapshot.state.childName);
+  return `<section class="lab-panel lab-levels" aria-labelledby="lab-levels-title"><div class="lab-section-heading"><h2 id="lab-levels-title">${name}의 단계</h2><span>세트 결과로 저절로 바뀌어요</span></div><p class="lab-muted">계산은 서로 다른 날 두 번 잘 풀면 올라가고, 두 번 이어서 어려워하면 내려가요. 사고력과 추리는 힌트 없이 푼 세트가 세 번 이어지면 올라가요. 빨리 푼 것은 보지 않아요. 지금 수준과 다르면 여기서 맞춰 주세요.</p><div class="lab-level-list">${TRACK_IDS.map(id=>{const track=labTrackFor(snapshot.state,id),info=TRACKS[id],item=LAB_CATALOG.find(l=>l.id===id)!;return `<div class="lab-level-row" data-track-row="${id}"><strong>${e(item.icon)} ${e(item.title)}</strong><small>끝낸 세트 ${track.sets}번</small><select aria-label="${e(item.title)} 단계">${info.levelNames.map((label,i)=>`<option value="${i+1}" ${track.level===i+1?'selected':''}>${i+1}단계 · ${e(label)}</option>`).join('')}</select>${btn('맞추기','set-level',`data-track-id="${id}"`,'secondary',this.settingsBusy)}</div>`;}).join('')}</div></section>`;
+ }
  private async advance(s:Session):Promise<void>{
   if(!s.pending||s.saving||s.finished||s.stale)return;
   this.stopSpeech();s.answers.push({...s.pending});s.pending=null;
   if(s.index+1===s.lesson.steps.length){this.stopAll();s.finished=true;await this.save(s);}
-  else{s.ink=[];s.index++;s.attempts=0;s.help='none';s.input='';s.feedback='';s.revealed=false;s.hint=false;s.plays=0;const next=this.step();this.host.render();if((next?.kind==='practice'&&next.mode==='model'&&s.lesson.id==='english-phonics')||next?.kind==='dictation')await this.speak();}
+  else{s.ink=[];s.index++;s.attempts=0;s.help='none';s.input='';s.feedback='';s.revealed=false;s.hint=false;s.plays=0;s.think=freshThinkUi(false);const next=this.step();this.host.render();if((next?.kind==='practice'&&next.mode==='model'&&s.lesson.id==='english-phonics')||next?.kind==='dictation')await this.speak();}
  }
  async handleSubmit(form:HTMLFormElement):Promise<void>{
   const snapshot=this.host.snapshot();if(!snapshot)return;this.reconcile(snapshot);const role=labRole(snapshot);if(!role)return;
@@ -225,11 +289,15 @@ export class LearningLabController {
  }
  private async save(s:Session):Promise<void>{
   if(s.saving||s.saved||!s.finished||s.stale)return;const snapshot=this.host.snapshot();if(!snapshot)return;this.reconcile(snapshot);if(this.session!==s||s.stale)return;
-  s.saving=true;this.host.render();try{const base={runId:s.runId,lessonId:s.lesson.id,contentVersion:LAB_CONTENT_VERSION,settingsVersion:s.version,settings:{...s.settings},seed:s.seed,answers:s.answers.map(a=>({...a}))};const ok=await this.host.perform(s.child?{type:'learning-lab/complete-child',childVersion:s.childVersion,...base}:{type:'learning-lab/complete-preview',...base});if(this.session===s)s.saved=ok||s.saved;}catch{if(this.session===s)this.host.toast('기록을 저장하지 못했어요. 같은 기록 다시 저장을 눌러 주세요.');}finally{if(this.session===s)s.saving=false;}
+  s.saving=true;this.host.render();try{const base={runId:s.runId,lessonId:s.lesson.id,contentVersion:LAB_CONTENT_VERSION,settingsVersion:s.version,settings:{...s.settings},seed:s.seed,answers:s.answers.map(a=>({...a})),...(s.level===undefined?{}:{level:s.level})};const ok=await this.host.perform(s.child?{type:'learning-lab/complete-child',childVersion:s.childVersion,...base}:{type:'learning-lab/complete-preview',...base});if(this.session===s)s.saved=ok||s.saved;}catch{if(this.session===s)this.host.toast('기록을 저장하지 못했어요. 같은 기록 다시 저장을 눌러 주세요.');}finally{if(this.session===s)s.saving=false;}
  }
  private renderChildHome(snapshot:Snapshot):string{
   const open=labChildLessons(snapshot.state),done=labChildRunsOn(snapshot.state,dayKey(new Date().toISOString()));
-  return `<header class="kid-head"><h1>배우기</h1><p>하나를 골라서 끝까지 해 봐요.</p></header>${LAB_SUBJECTS.map(subject=>{const list=LAB_CATALOG.filter(l=>l.subject===subject&&open.includes(l.id));if(subject==='english'&&list.length&&this.english)return `<section class="kid-group"><h2>${LAB_SUBJECT_NAMES[subject]}</h2><div class="kid-cards">${this.english.cards(snapshot)}</div></section>`;return list.length?`<section class="kid-group"><h2>${LAB_SUBJECT_NAMES[subject]}</h2><div class="kid-cards">${list.map(l=>{const count=done.filter(r=>r.lessonId===l.id).length;return `<button type="button" class="kid-card kid-${subject}${count?' kid-done':''}" data-lab-action="start" data-lesson-id="${e(l.id)}"><span class="kid-icon" aria-hidden="true">${e(l.icon)}</span><span class="kid-text"><strong>${e(CHILD_TITLES[l.id]??l.title)}</strong><small>${e(CHILD_NOTES[l.id]??'')}</small></span><span class="kid-state">${count?`✓ 오늘 ${count}번`:'시작 ▶'}</span></button>`;}).join('')}</div></section>`:'';}).join('')}`;
+  // One inference set a day (plan 03 5.1): after it, the other inference cards rest until tomorrow.
+  const inferenceDone=done.some(r=>isTrack(r.lessonId)&&TRACKS[r.lessonId].group==='inference');
+  type Item=(typeof LAB_CATALOG)[number];
+  const groups:[typeof LAB_SUBJECTS[number],string,(l:Item)=>boolean][]=[['english',LAB_SUBJECT_NAMES.english,l=>l.subject==='english'],['math',LAB_SUBJECT_NAMES.math,l=>l.subject==='math'&&(!l.area||l.area==='calc')],['math','생각하는 수학',l=>l.area==='thinking'],['math','추리',l=>l.area==='inference'],['korean',LAB_SUBJECT_NAMES.korean,l=>l.subject==='korean']];
+  return `<header class="kid-head"><h1>배우기</h1><p>하나를 골라서 끝까지 해 봐요.</p></header>${groups.map(([subject,title,match])=>{const list=LAB_CATALOG.filter(l=>match(l)&&open.includes(l.id));if(subject==='english'&&list.length&&this.english)return `<section class="kid-group"><h2>${title}</h2><div class="kid-cards">${this.english.cards(snapshot)}</div></section>`;return list.length?`<section class="kid-group"><h2>${title}</h2><div class="kid-cards">${list.map(l=>{const count=done.filter(r=>r.lessonId===l.id).length,rest=l.area==='inference'&&inferenceDone,level=isTrack(l.id)?`${labTrackFor(snapshot.state,l.id).level}단계 · `:'';return `<button type="button" class="kid-card kid-${subject}${count?' kid-done':''}" data-lab-action="start" data-lesson-id="${e(l.id)}"${rest?' disabled':''}><span class="kid-icon" aria-hidden="true">${e(l.icon)}</span><span class="kid-text"><strong>${e(CHILD_TITLES[l.id]??l.title)}</strong><small>${e(level+(CHILD_NOTES[l.id]??''))}</small></span><span class="kid-state">${count?`✓ 오늘 ${count}번`:rest?'내일 또 해요':'시작 ▶'}</span></button>`;}).join('')}</div></section>`:'';}).join('')}`;
  }
  private renderChildAccess(snapshot:Snapshot):string{
   const child=labChildFor(snapshot.state),name=e(snapshot.state.childName),runs=[...(learningLabFor(snapshot.state).runs??[])].reverse().slice(0,8);
@@ -237,12 +305,14 @@ export class LearningLabController {
  }
  private renderHome(snapshot:Snapshot):string{
   const lab=learningLabFor(snapshot.state);
-  return `<header class="lab-heading"><div><span class="lab-eyebrow">LEARNING STUDIO · V2</span><h1>학습 테스트</h1><p>알고 있는 것에서, 새로운 상황으로 한 걸음.</p></div><span class="lab-badge">${labChildFor(snapshot.state).enabled?'보호자 테스트 · 아이에게 일부 공개 중':'보호자 전용 · 아이 미공개'}</span></header><section class="lab-hero"><span aria-hidden="true">🌱</span><div><h2>정답보다, 어떻게 생각했는지</h2><p>영어는 한 대화 화면과 순서대로 배우는 파닉스로, 수학은 직접 답하며 표현을 연결해요. 활동마다 목표와 단계가 달라요.</p><small>보호자 테스트 기록 · 별 0개 · 아이의 완료 기록과 별도로 보관</small></div></section>${LAB_SUBJECTS.map(subject=>`<section class="lab-section"><div class="lab-section-heading"><h2>${subject==='english'?'영어 · 듣고, 떠올리고, 말하기':subject==='math'?'수학 · 계산을 생활 속 생각으로':'국어 · 듣고 바르게 쓰기'}</h2><span>${subject==='english'?'2가지 활동':subject==='math'?'6가지 활동':'1가지 활동'}</span></div><div class="lab-catalog">${LAB_CATALOG.filter(l=>l.subject===subject&&!['english-words','english-reading'].includes(l.id)).map(l=>`<article class="lab-card lab-card-${subject}"><div class="lab-card-icon" aria-hidden="true">${e(l.icon)}</div><h3>${e(l.title)}</h3><p>${e(l.description)}</p><div class="lab-card-goal">목표 · ${e(l.goal)}</div>${btn('테스트 시작 →','start',`data-lesson-id="${e(l.id)}"`,'primary')}<small>${lab.previews.some(r=>r.lessonId===l.id&&r.contentVersion===LAB_CONTENT_VERSION)?'✓ 보호자 테스트 기록 있음':'새로운 활동 미리 해보기'}</small></article>`).join('')}</div></section>`).join('')}${this.renderChildAccess(snapshot)}${this.english?.panel(snapshot)??''}${this.renderSettings()}<section class="lab-panel"><div class="lab-section-heading"><h2>영역별 연습 기록</h2><span>시도한 활동을 모아 봐요</span></div>${Object.keys(lab.previewProgress).length?`<div class="lab-progress-grid">${Object.values(lab.previewProgress).map(p=>`<article><strong>${e(this.skillLabel(p.skillId))}</strong><p>연습 ${p.practiced??0}회 · 답 확인 ${Math.max(0,p.independent+p.supported-p.observed)}회</p><small>다시 연습 ${p.review}회</small></article>`).join('')}</div>`:'<p class="lab-muted">활동을 마치면 연습한 단계와 답을 확인한 문제를 모아 보여 드려요.</p>'}</section><section class="lab-panel"><div class="lab-section-heading"><h2>최근 보호자 테스트</h2><span>최근 ${lab.previews.length}개 · 별 0개</span></div>${lab.previews.length?`<div class="lab-history">${[...lab.previews].reverse().map(r=>`<article><div><h3>${e(LAB_CATALOG.find(l=>l.id===r.lessonId)?.title??r.lessonId)}</h3><p>${e(r.actorName)} · ${e(this.date(r.completedAt))}</p></div><div><strong>연습 ${r.practiced??0} · 답 확인 ${r.correct} · 다시 ${r.review}</strong><small>설정 v${r.settingsVersion} · ${r.total}단계</small></div></article>`).join('')}</div>`:'<p class="lab-muted">위에서 활동을 선택해 끝까지 해 보세요. 실패한 저장은 같은 기록으로 다시 시도할 수 있어요.</p>'}</section><footer class="lab-footer"><p>기존에 공개한 학습과 보상 기록은 이전 메뉴에서 관리해요.</p><button class="lab-button lab-quiet" data-action="learning-legacy">이전 학습 관리·기록 열기 →</button></footer>`;
+  return `<header class="lab-heading"><div><span class="lab-eyebrow">LEARNING STUDIO · V2</span><h1>학습 테스트</h1><p>알고 있는 것에서, 새로운 상황으로 한 걸음.</p></div><span class="lab-badge">${labChildFor(snapshot.state).enabled?'보호자 테스트 · 아이에게 일부 공개 중':'보호자 전용 · 아이 미공개'}</span></header><section class="lab-hero"><span aria-hidden="true">🌱</span><div><h2>정답보다, 어떻게 생각했는지</h2><p>영어는 한 대화 화면과 순서대로 배우는 파닉스로, 수학은 직접 답하며 표현을 연결해요. 활동마다 목표와 단계가 달라요.</p><small>보호자 테스트 기록 · 별 0개 · 아이의 완료 기록과 별도로 보관</small></div></section>${([['english','영어 · 듣고, 떠올리고, 말하기',(l:(typeof LAB_CATALOG)[number])=>l.subject==='english'],['math','수학 · 계산을 생활 속 생각으로',(l:(typeof LAB_CATALOG)[number])=>l.subject==='math'&&(!l.area||l.area==='calc')],['math','사고력 · 도형, 규칙, 순서',(l:(typeof LAB_CATALOG)[number])=>l.area==='thinking'],['math','유추·추론 · 단서를 하나씩',(l:(typeof LAB_CATALOG)[number])=>l.area==='inference'],['korean','국어 · 듣고 바르게 쓰기',(l:(typeof LAB_CATALOG)[number])=>l.subject==='korean']] as const).map(([subject,heading,match])=>{const list=LAB_CATALOG.filter(l=>match(l)&&!['english-words','english-reading'].includes(l.id));return `<section class="lab-section"><div class="lab-section-heading"><h2>${heading}</h2><span>${list.length}가지 활동</span></div><div class="lab-catalog">${list.map(l=>`<article class="lab-card lab-card-${subject}"><div class="lab-card-icon" aria-hidden="true">${e(l.icon)}</div><h3>${e(l.title)}</h3><p>${e(l.description)}</p><div class="lab-card-goal">목표 · ${e(l.goal)}</div>${isTrack(l.id)?`<label class="lab-preview-level">해 볼 단계<select data-preview-level aria-label="${e(l.title)} 해 볼 단계">${TRACKS[l.id].levelNames.map((label,i)=>`<option value="${i+1}" ${labTrackFor(snapshot.state,l.id as TrackId).level===i+1?'selected':''}>${i+1} · ${e(label)}</option>`).join('')}</select></label>`:''}${btn('테스트 시작 →','start',`data-lesson-id="${e(l.id)}"`,'primary')}<small>${lab.previews.some(r=>r.lessonId===l.id&&r.contentVersion===LAB_CONTENT_VERSION)?'✓ 보호자 테스트 기록 있음':'새로운 활동 미리 해보기'}</small></article>`).join('')}</div></section>`;}).join('')}${this.renderChildAccess(snapshot)}${this.renderLevels(snapshot)}${this.english?.panel(snapshot)??''}${this.renderSettings()}<section class="lab-panel"><div class="lab-section-heading"><h2>영역별 연습 기록</h2><span>시도한 활동을 모아 봐요</span></div>${Object.keys(lab.previewProgress).length?`<div class="lab-progress-grid">${Object.values(lab.previewProgress).map(p=>`<article><strong>${e(this.skillLabel(p.skillId))}</strong><p>연습 ${p.practiced??0}회 · 답 확인 ${Math.max(0,p.independent+p.supported-p.observed)}회</p><small>다시 연습 ${p.review}회</small></article>`).join('')}</div>`:'<p class="lab-muted">활동을 마치면 연습한 단계와 답을 확인한 문제를 모아 보여 드려요.</p>'}</section><section class="lab-panel"><div class="lab-section-heading"><h2>최근 보호자 테스트</h2><span>최근 ${lab.previews.length}개 · 별 0개</span></div>${lab.previews.length?`<div class="lab-history">${[...lab.previews].reverse().map(r=>`<article><div><h3>${e(LAB_CATALOG.find(l=>l.id===r.lessonId)?.title??r.lessonId)}</h3><p>${e(r.actorName)} · ${e(this.date(r.completedAt))}</p></div><div><strong>연습 ${r.practiced??0} · 답 확인 ${r.correct} · 다시 ${r.review}</strong><small>설정 v${r.settingsVersion} · ${r.total}단계</small></div></article>`).join('')}</div>`:'<p class="lab-muted">위에서 활동을 선택해 끝까지 해 보세요. 실패한 저장은 같은 기록으로 다시 시도할 수 있어요.</p>'}</section><footer class="lab-footer"><p>기존에 공개한 학습과 보상 기록은 이전 메뉴에서 관리해요.</p><button class="lab-button lab-quiet" data-action="learning-legacy">이전 학습 관리·기록 열기 →</button></footer>`;
  }
  private skillLabel(id:string):string{
   const parts=id.split('.'),last=parts.at(-1)??'';
   const labels:Record<string,string>={model:'뜻·소리 시범',recall:'낱말 떠올리기',reuse:'새 상황에서 쓰기',decode:'스스로 읽기',transfer:'새 낱말·상황에 적용',connected:'짧은 글 읽기',meaning:'뜻 확인',money:'돈으로 나타내기',groups:'묶음으로 나타내기',symbolic:'식으로 나타내기',fresh:'새 문제에 적용',equal:'같은 수 묶기',addition:'덧셈으로 연결',multiply:'곱셈으로 연결','within-hour':'한 시간 안의 관계','across-hour':'시간을 넘는 관계',start:'시작 시각',duration:'걸린 시간','within-month':'같은 달 날짜','across-month':'달을 넘는 날짜',constant:'일정한 간격',alternating:'번갈아 규칙'};
   if(id.startsWith('korean.dictation.'))return `받아쓰기 · ${DICTATION_LEVELS.find(l=>`l${l.level}`===last)?.title??last}`;
+  if(id.startsWith('math.ladder.c'))return `계산 사다리 · ${TRACKS['math-ladder'].levelNames[Number(last.slice(1))-1]??last}`;
+  if(id.startsWith('think.')){const names:Record<string,string>={shapes:'도형',rules:'규칙',order:'순서',analogy:'짝 관계',odd:'하나만 달라요',matrix:'빠진 칸 찾기',symbol:'같은 모양의 값',clue:'단서 추리',why:'왜 그럴까'};const kinds:Record<string,string>={same:'같은 모양',turned:'돌린 모양','half-turn':'반 바퀴','mirror':'거울',blocks:'보이는 블록','blocks-hidden':'가려진 블록',fit:'조각 맞추기',ab:'AB 반복',aab:'AAB 반복',middle:'가운데 빈칸',extend:'이어 놓기',constant:'같은 수만큼',alternating:'번갈아',color:'색',shape:'모양',kind:'종류',use:'쓰임새',number:'수',word:'말',next:'다음에 일어날 일'};return `${names[parts[1]??'']??'사고력'} · ${kinds[last]??last.replace(/^l(\d)$/,'$1단계').replace(/^picture(\d)$/,'그림 $1단계').replace(/^story(\d)$/,'일의 순서 $1장').replace(/^height(\d)$/,'키 순서 $1').replace(/^cause(\d)$/,'원인 $1단계')}`;}
   if(id.startsWith('english.phonics.'))return `파닉스 ${getPhonicsUnit(parts[2]??'')?.title??parts[2]} · ${{listen:'듣기',read:'읽기',copy:'따라 쓰기',spell:'철자 떠올리기',recall:'낱말 떠올리기',sentence:'문장 읽기',meaning:'뜻 확인'}[last]??last}`;
   if(id.startsWith('english.conversation.'))return `영어 대화 · ${{play:'함께 놀기',shop:'가게 놀이',build:'만들기'}[last]??'시나리오'}`;
   if(id.startsWith('english.'))return `${parts[1]==='reading'?'영어 읽기':'영어 낱말'} · ${parts[2]==='ai-ay'?'ai / ay':parts[2]==='silent-e'?'silent e':'CVC'} · ${labels[last]??'연습'}`;
@@ -268,7 +338,7 @@ export class LearningLabController {
   }
   const q=lesson.steps[s.index]!;
   const top=s.child?`<div class="lab-runner-top kid-top">${btn('✕ 그만하기','back','','quiet')}<div class="kid-dots" aria-hidden="true">${lesson.steps.map((_,i)=>`<i class="${i<s.index?'done':i===s.index?'now':''}"></i>`).join('')}</div>${btn(s.paused?'계속':'쉬기','pause','','quiet')}</div><div class="lab-progress-caption"><span>${e(lesson.icon)} ${e(CHILD_TITLES[lesson.id]??lesson.title)}</span><span>${s.index+1} / ${total}</span></div>`:`<div class="lab-runner-top">${btn('← 활동 목록','back','','quiet')}<span class="lab-badge">보호자 테스트 · 별 0개</span>${btn(s.paused?'계속하기':'잠깐 쉬기','pause','','quiet')}</div><div class="lab-goal"><span>${e(lesson.icon)} ${e(lesson.title)}</span><p>${e(lesson.goal)}</p>${lesson.id==='english-phonics'?this.sourceLabel(s):''}</div><div class="lab-progress-caption"><span>${s.index+1} / ${total}단계</span><span>${e(q.title)}</span></div>`;
-  return `<div class="lab-runner${s.child?' kid-runner':''}">${top}<div class="lab-progress" role="progressbar" aria-label="활동 진행" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${s.index+1}"><span style="width:${(s.index+1)/total*100}%"></span></div>${s.stale?`<section class="lab-question lab-paused"><h1>${s.child?'학습이 바뀌었어요':'설정이 바뀌었어요'}</h1><p>${s.child?'엄마 아빠가 학습을 바꿨어요. 처음부터 다시 해 봐요.':'활동을 시작한 뒤 다른 기기에서 설정을 저장했어요. 새 설정으로 다시 시작해 주세요. 저장한 테스트 기록은 그대로 보관돼요.'}</p>${s.child?btn('배우기로 돌아가기','back','','primary'):btn('새 설정으로 다시 시작','restart','','primary')}</section>`:s.paused?`<section class="lab-question lab-paused"><span aria-hidden="true">☁️</span><h1>잠깐 쉬어 가요</h1><p>${s.child?'준비되면 이어서 해요.':'소리와 AI 연결을 멈췄어요. 준비되면 이어서 해요.'}</p>${btn('계속하기','pause','','primary')}</section>`:`${lesson.id==='english-conversation'?this.renderCoach():''}<section class="lab-question" ${q.kind==='practice'?`data-practice-mode="${q.mode}"`:''} aria-labelledby="lab-question-title"><span class="lab-eyebrow">${q.kind==='practice'&&q.mode==='conversation'?'시나리오 미리보기 · 고정 검수 콘텐츠':q.context==='changed'?'새로운 상황에 써 보기':q.context==='symbolic'?'기호와 생각 연결하기':'함께 생각하는 한 단계'}</span><h1 id="lab-question-title">${e(q.prompt)}</h1>${q.kind==='practice'?this.renderPractice(q,s):q.visual?this.renderStepVisual(q,s):''}${q.kind==='dictation'?renderDictation(q,{input:s.input,locked:!!s.pending,hint:s.hint,revealed:s.revealed,child:s.child,canSpeak:this.host.speaker?.available()??false}):q.kind==='spelling'?this.renderSpelling(q,s):q.kind==='number'?this.renderNumber(q,s):q.kind==='choice'?`<div class="lab-choices">${q.options.map(o=>btn(o.label,'choice',`data-option-id="${e(o.id)}"`,'choice',!!s.pending)).join('')}</div>`:''}${s.hint?`<p class="lab-hint">💡 ${e(q.hint)}</p>`:''}${s.revealed&&q.kind!=='practice'&&q.kind!=='dictation'?`<div class="lab-model">함께 보는 답 <strong>${e(q.answer)}</strong><p>${e(q.explanation)}</p></div>`:''}<div class="lab-feedback" role="status">${e(s.feedback||(s.child?'천천히 해도 괜찮아요.':'서두르지 않아도 괜찮아요. 필요하면 도움을 선택해요.'))}</div>${q.kind==='practice'&&!s.pending?btn(s.index+1===total?'연습 마치기':'연습했어요 · 다음 →','practice-next',`data-step-id="${e(q.id)}"`,'primary'):''}${s.pending?btn(s.index+1===total?(s.child?'다 했어요! ✦':'활동 마치고 기록하기'):(s.child?'다음 →':'다음 단계 →'),'next','','primary'):`<div class="lab-actions">${btn('💡 힌트','hint','','quiet')}${btn(q.kind==='practice'?'글자·모델 함께 보기':q.kind==='dictation'?'정답 보고 따라 쓰기':'풀이 함께 보기','model','','quiet')}${q.kind!=='practice'&&(s.hint||s.revealed)?btn(s.child?'다음에 다시 할래요':'다시 연습으로 기록하고 넘어가기','review','','quiet'):''}</div>`}</section>`}</div>`;
+  return `<div class="lab-runner${s.child?' kid-runner':''}">${top}<div class="lab-progress" role="progressbar" aria-label="활동 진행" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${s.index+1}"><span style="width:${(s.index+1)/total*100}%"></span></div>${s.stale?`<section class="lab-question lab-paused"><h1>${s.child?'학습이 바뀌었어요':'설정이 바뀌었어요'}</h1><p>${s.child?'엄마 아빠가 학습을 바꿨어요. 처음부터 다시 해 봐요.':'활동을 시작한 뒤 다른 기기에서 설정을 저장했어요. 새 설정으로 다시 시작해 주세요. 저장한 테스트 기록은 그대로 보관돼요.'}</p>${s.child?btn('배우기로 돌아가기','back','','primary'):btn('새 설정으로 다시 시작','restart','','primary')}</section>`:s.paused?`<section class="lab-question lab-paused"><span aria-hidden="true">☁️</span><h1>잠깐 쉬어 가요</h1><p>${s.child?'준비되면 이어서 해요.':'소리와 AI 연결을 멈췄어요. 준비되면 이어서 해요.'}</p>${btn('계속하기','pause','','primary')}</section>`:isTrack(lesson.id)?this.renderThink(q,s,total):`${lesson.id==='english-conversation'?this.renderCoach():''}<section class="lab-question" ${q.kind==='practice'?`data-practice-mode="${q.mode}"`:''} aria-labelledby="lab-question-title"><span class="lab-eyebrow">${q.kind==='practice'&&q.mode==='conversation'?'시나리오 미리보기 · 고정 검수 콘텐츠':q.context==='changed'?'새로운 상황에 써 보기':q.context==='symbolic'?'기호와 생각 연결하기':'함께 생각하는 한 단계'}</span><h1 id="lab-question-title">${e(q.prompt)}</h1>${q.kind==='practice'?this.renderPractice(q,s):q.visual?this.renderStepVisual(q,s):''}${q.kind==='dictation'?renderDictation(q,{input:s.input,locked:!!s.pending,hint:s.hint,revealed:s.revealed,child:s.child,canSpeak:this.host.speaker?.available()??false}):q.kind==='spelling'?this.renderSpelling(q,s):q.kind==='number'?this.renderNumber(q,s):q.kind==='choice'?`<div class="lab-choices">${q.options.map(o=>btn(o.label,'choice',`data-option-id="${e(o.id)}"`,'choice',!!s.pending)).join('')}</div>`:''}${s.hint?`<p class="lab-hint">💡 ${e(q.hint)}</p>`:''}${s.revealed&&q.kind!=='practice'&&q.kind!=='dictation'?`<div class="lab-model">함께 보는 답 <strong>${e(q.answer)}</strong><p>${e(q.explanation)}</p></div>`:''}<div class="lab-feedback" role="status">${e(s.feedback||(s.child?'천천히 해도 괜찮아요.':'서두르지 않아도 괜찮아요. 필요하면 도움을 선택해요.'))}</div>${q.kind==='practice'&&!s.pending?btn(s.index+1===total?'연습 마치기':'연습했어요 · 다음 →','practice-next',`data-step-id="${e(q.id)}"`,'primary'):''}${s.pending?btn(s.index+1===total?(s.child?'다 했어요! ✦':'활동 마치고 기록하기'):(s.child?'다음 →':'다음 단계 →'),'next','','primary'):`<div class="lab-actions">${btn('💡 힌트','hint','','quiet')}${btn(q.kind==='practice'?'글자·모델 함께 보기':q.kind==='dictation'?'정답 보고 따라 쓰기':'풀이 함께 보기','model','','quiet')}${q.kind!=='practice'&&(s.hint||s.revealed)?btn(s.child?'다음에 다시 할래요':'다시 연습으로 기록하고 넘어가기','review','','quiet'):''}</div>`}</section>`}</div>`;
  }
  private renderStepVisual(q:LabStep,s:Session):string{
   const v=q.visual;if(!v)return '';
@@ -309,8 +379,9 @@ export class LearningLabController {
   if(s.child){
    const snapshot=this.host.snapshot(),run=snapshot?(learningLabFor(snapshot.state).runs??[]).find(r=>r.id===s.runId):undefined;
    const star=!s.saved?'':run?.star==='paid'?`<p class="kid-star">✦ 별 ${run.stars}개를 받았어요!</p>`:run?.star==='pending'?`<p class="kid-star">✦ 별 ${run.stars}개는 엄마 아빠가 확인하고 줄 거예요.</p>`:'<p class="kid-star">오늘도 한 걸음 더 나아갔어요.</p>';
+   const moved=run?.level!==undefined&&run.levelAfter!==undefined&&isTrack(s.lesson.id)?run.levelAfter>run.level?`<p class="kid-level kid-level-up">🪜 한 칸 올라갔어요! 이제 ${run.levelAfter}단계예요.</p>`:run.levelAfter<run.level?'<p class="kid-level">다음에는 한 칸 쉬운 문제로 다시 다져요. 그것도 멋진 연습이에요.</p>':'':'';
    const more=unit&&s.saved&&s.seed+2<unit.words.length?btn('다음 두 낱말 하기 →','phonics-continue','','secondary'):'';
-   return `<section class="lab-summary lab-panel kid-summary"><span class="lab-summary-icon" aria-hidden="true">🎉</span><h1>끝까지 해냈어요!</h1><p>${e(CHILD_TITLES[s.lesson.id]??s.lesson.title)}</p>${star}${renderDictationResult(s.lesson,s.answers)}<div class="lab-save-status" role="status">${s.saved?'':s.stale?'<p>학습이 바뀌어서 이번 기록은 남기지 못했어요.</p>':s.saving?'<p>기록하고 있어요…</p>':'<p>아직 기록하지 못했어요. 아래 버튼을 눌러 주세요.</p>'}</div><div class="lab-actions">${!s.saved&&!s.saving&&!s.stale?btn('다시 기록하기','retry-save','','primary'):''}<button type="button" class="lab-button lab-primary" data-nav="home" ${s.saving?'disabled':''}>홈으로</button>${more}${btn('다른 것 하기','back','','secondary',s.saving)}</div></section>`;
+   return `<section class="lab-summary lab-panel kid-summary"><span class="lab-summary-icon" aria-hidden="true">🎉</span><h1>끝까지 해냈어요!</h1><p>${e(CHILD_TITLES[s.lesson.id]??s.lesson.title)}</p>${star}${moved}${renderDictationResult(s.lesson,s.answers)}<div class="lab-save-status" role="status">${s.saved?'':s.stale?'<p>학습이 바뀌어서 이번 기록은 남기지 못했어요.</p>':s.saving?'<p>기록하고 있어요…</p>':'<p>아직 기록하지 못했어요. 아래 버튼을 눌러 주세요.</p>'}</div><div class="lab-actions">${!s.saved&&!s.saving&&!s.stale?btn('다시 기록하기','retry-save','','primary'):''}<button type="button" class="lab-button lab-primary" data-nav="home" ${s.saving?'disabled':''}>홈으로</button>${more}${btn('다른 것 하기','back','','secondary',s.saving)}</div></section>`;
   }
   return `<section class="lab-summary lab-panel"><span class="lab-summary-icon" aria-hidden="true">🌱</span><span class="lab-eyebrow">LEARNING IS A PROCESS</span><h1>한 걸음씩 끝까지 해 봤어요</h1><p>${e(s.lesson.title)} · ${result.total}단계</p>${renderDictationResult(s.lesson,s.answers)}<div class="lab-summary-counts"><div><strong>${result.practiced??0}</strong><span>연습한 단계</span></div><div><strong>${result.correct}</strong><span>답 확인</span></div><div><strong>${result.review}</strong><span>다시 연습</span></div></div><p class="lab-note">말하기·읽기는 연습 완료만 기록해요. 철자·수학 문제는 답을 확인해요.<br>보호자 테스트 · 별 0개</p><div class="lab-save-status" role="status">${s.saved?'<p>테스트 기록을 저장했어요.</p>':s.stale?'<p>설정이 바뀌었어요. 최신 설정으로 다시 테스트해 주세요.</p>':s.saving?'<p>기록을 저장하고 있어요…</p>':'<p>테스트 기록을 아직 저장하지 못했어요. 입력한 결과는 이 화면에 보관했어요.</p>'}</div><div class="lab-actions">${!s.saved&&!s.saving&&!s.stale?btn('같은 기록 다시 저장','retry-save','','primary'):''}${s.stale?btn('새 설정으로 다시 시작','restart','','primary'):''}${continuation}${btn('테스트 목록으로','back','','secondary',s.saving)}</div></section>`;
  }
