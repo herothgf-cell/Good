@@ -172,3 +172,23 @@ test('a star record from another family is not trusted',async()=>{
   assert.deepEqual(await new GameCloud(server,device,ids).reportChapters(['chapter-01','chapter-02']),[]);
   assert.equal(server.sent.length,0);assert.equal(JSON.parse(device.getItem(STARS_KEY)).familyId,FAMILY);
 });
+
+test('a brand-new child device with an empty cloud uploads its very first play without reopening the game',async()=>{
+  const auth=fakeAuth();const device=memory();const cloud=new GameCloud(auth,device);
+  assert.equal(await cloud.sync(),'unchanged');
+  assert.deepEqual(JSON.parse(device.getItem(MARK_KEY)),{familyId:FAMILY,revision:0,hash:'none'},'linked before any save exists');
+  assert.equal(await cloud.pushIfChanged(),'skipped','nothing to upload until the game saves');
+  const first=save(2,20);device.setItem(SAVE_KEY,first);
+  assert.equal(await cloud.pushIfChanged(),'pushed');
+  assert.deepEqual(auth.server.row,{save:JSON.parse(first),revision:1});
+  assert.equal(await cloud.pushIfChanged(),'unchanged');
+  // If another device filled the cloud first, the stale link never overwrites it.
+  const other=fakeAuth({row:remote(save(5,50),3)});const fresh=memory();const late=new GameCloud(other,fresh);
+  fresh.setItem(MARK_KEY,JSON.stringify({familyId:FAMILY,revision:0,hash:'none'}));fresh.setItem(SAVE_KEY,save(1,1));
+  assert.equal(await late.pushIfChanged(),'conflict');assert.equal(other.server.row.revision,3);
+  // Guardians and an unreadable device save still never link or upload.
+  for(const [options,initial] of [[{role:'admin'},{}],[{},{[SAVE_KEY]:'broken'}]]){
+    const a=fakeAuth(options);const d=memory(initial);await new GameCloud(a,d).sync();
+    assert.equal(d.getItem(MARK_KEY),null);assert.equal(a.server.puts,0);
+  }
+});
