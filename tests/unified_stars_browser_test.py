@@ -1,7 +1,8 @@
 """Phase 1-C in Chromium: guardian settings and child game card (built app, demo storage), then the real
 game page + real sync module sending chapter events to the real domain rules (served by a local Node
-stand-in for the Edge function). No real backend is used. A chapter clear is simulated by writing the
-game's own save key, which is what the game does when a chapter ends."""
+stand-in for the Edge function). No real backend is used. Most chapter clears are simulated by writing
+the game's own save key; one scenario plays the chapter 6 golem through the real game buttons."""
+from browser_launch import launch
 import json, os, shutil, mimetypes, subprocess, urllib.request
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
@@ -24,8 +25,7 @@ def main():
     def server_state():return call('/state')[1]
     try:
         with sync_playwright() as p:
-            executable=os.environ.get('CHROMIUM_PATH') or shutil.which('chromium') or shutil.which('google-chrome')
-            browser=p.chromium.launch(**({'executable_path':executable} if executable else {}),headless=True,args=['--no-sandbox'])
+            browser=launch(p)
             def device(cloud,role='child',seed=None,width=393):
                 context=browser.new_context(viewport={'width':width,'height':852},locale='ko-KR',timezone_id='Asia/Seoul',service_workers='block')
                 seed=dict(seed or {})
@@ -161,6 +161,60 @@ def main():
             assert confirmed['state']['balance']==4 and confirmed['state']['praises'][-1]['actorName']=='아빠'
             status,body=call('/functions/v1/family-action',{'familyId':FAMILY,'requestId':'r','action':{'type':'earn/confirm','awardId':waiting[0]['id']}});assert status==400 and body['code']=='INVALID_STATE'
             passed('guardian confirmation pays the waiting stars exactly once')
+
+            # A real chapter clear: the child answers every golem question through the game's own buttons.
+            # Nothing writes the save by hand, so this also covers when the game saves and the sync module notices.
+            act({'type':'earn/save-settings','settings':{'gameMenu':True,'chapterStars':2,'gameMode':'instant','learningMode':'confirm','dailyCap':10},'version':1})
+            fixture=subprocess.run(['node',str(ROOT/'tests'/'game-fixture.cjs'),'6'],capture_output=True,text=True,check=True,cwd=ROOT).stdout
+            seen=json.dumps({'familyId':FAMILY,'seen':['chapter-%02d'%i for i in range(1,6)]})
+            page,context=device(cloud=True,seed={SAVE_KEY:fixture,STARS_KEY:seen})
+            context.add_init_script('window.__MM_TEST__=true')
+            balance=server_state()['state']['balance'];sent=len(game_events())
+            play(page);page.locator('#continue').click();frames=lambda n:page.evaluate('n=>MMApp.testFrames(n)',n);frames(1)
+            inspect=lambda:page.evaluate('MMApp.inspect()')
+            def enter(n):
+                for ch in str(n):page.locator('#key'+('10' if ch=='0' else str(int(ch)-1))).click()
+                page.locator('#key11').click()
+            def solve(qid):
+                p=inspect()['state']['puzzles'][qid]
+                if p['type'] in ('number','cards','symbols'):enter(p['answer'])
+                elif p['type']=='rule':page.locator('#rule%d'%p['options'].index(p['answer'])).click()
+                elif p['type'] in ('order','memory','equipment'):
+                    if p['type']=='memory':page.wait_for_timeout(1000+len(p['sequence'])*150)
+                    choices=p['sequence'] if p['type']=='order' else [0,1,2,3,4]
+                    for value in p['sequence'][0 if p['type']=='memory' else len(p['input']):]:page.locator('#seq%d'%choices.index(value)).click()
+                elif p['type']=='pipe':
+                    target=page.evaluate('id=>MMPuzzles.solvePipe(MMApp.inspect().state.puzzles[id])',qid)
+                    for i,cell in enumerate(p['cells']):
+                        if not cell:continue
+                        for _ in range((target[i]-p['rotations'][i]+4)%4):
+                            if qid in inspect()['state']['flags']:break
+                            page.locator('#pipe%d'%i).click()
+                elif p['type']=='laser':
+                    target=page.evaluate('id=>MMPuzzles.solveLaser(MMApp.inspect().state.puzzles[id])',qid)
+                    for i,r in enumerate(target):
+                        if qid in inspect()['state']['flags']:break
+                        if r!=p['rotations'][i]:page.locator('#mirror%d'%i).click()
+                elif p['type']=='sokoban':
+                    for m in page.evaluate('id=>MMPuzzles.solveSokoban(MMApp.inspect().state.puzzles[id])',qid):page.locator(['#sUp','#sRight','#sDown','#sLeft'][m]).click()
+                else:raise AssertionError('no solver for '+p['type'])
+            page.locator('#use').click();page.locator('#acceptQuestion').click()
+            for _ in range(20):
+                info=inspect()
+                if info['boss']['cleared']:break
+                qid=info['boss']['next']['id']
+                page.wait_for_function("id=>MMApp.modal==='boss-question'&&!!MMApp.inspect().state.puzzles[id]",arg=qid)
+                solve(qid)
+                page.wait_for_function('id=>MMApp.inspect().state.flags.includes(id)',arg=qid)
+                page.wait_for_function("id=>MMApp.inspect().boss.cleared||MMApp.inspect().boss.next?.id!==id",arg=qid,timeout=5000)
+            assert inspect()['boss']['cleared'],'every golem question answered'
+            page.wait_for_function("MMApp.inspect().campaign.completedChapters.includes('chapter-06')")
+            expect(page.locator('[data-star-notice]').last).to_have_text('⭐ 별 2개를 받았어요!',timeout=9000)
+            state=server_state()['state'];assert state['balance']==balance+2,(state['balance'],balance)
+            assert [r['action'] for r in game_events()[sent:]]==[{'type':'game/chapter-clear','chapterId':'chapter-06'}]
+            assert state['praises'][-1]['gameChapterId']=='chapter-06' and state['praises'][-1]['auto'] is True
+            page.screenshot(path=str(out/'unified-stars-real-clear.png'));context.close()
+            passed('answering the chapter 6 golem through the real game buttons saves the clear, sends one event and pays 2 stars')
 
             # Guardian trying the game on their own login never creates events.
             sent=len(game_events());page,context=device(cloud=True,role='admin',seed={SAVE_KEY:save(1)})

@@ -6,6 +6,7 @@ Every page uses independent in-memory demo storage and blocks all requests.
 No family account, production publication, microphone, or live data is used.
 """
 
+from browser_launch import launch
 import copy
 from datetime import datetime, timedelta, timezone
 import json
@@ -196,11 +197,7 @@ def main():
     OUT.mkdir(exist_ok=True)
     html = (ROOT / "preview.html").read_text()
     with sync_playwright() as playwright:
-        executable = os.environ.get("CHROMIUM_PATH") or shutil.which("chromium") or shutil.which("google-chrome")
-        browser = playwright.chromium.launch(
-            **({"executable_path": executable} if executable else {}),
-            headless=True, args=["--no-sandbox"],
-        )
+        browser = launch(playwright)
         pages = []
 
         def page(seed=None, actor="child", width=390, audio=True):

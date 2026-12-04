@@ -1,4 +1,5 @@
 """Real UI geometry and progression. Media/provider boundaries are simulated; no paid API calls."""
+from browser_launch import launch
 import json, os, re, shutil
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
@@ -10,7 +11,7 @@ def main():
     checks=[]; errors=[]
     bundle=re.search(r'<script>(.*)</script>',(ROOT/'preview.html').read_text(),re.S).group(1).replace("load('src/main.js');",'window.__testLoad=load;')
     with sync_playwright() as pw:
-        browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or shutil.which('chromium'),headless=True,args=['--no-sandbox'])
+        browser=launch(pw)
         for width,height in SIZES:
             page=browser.new_page(viewport={'width':width,'height':height},locale='ko-KR')
             page.on('pageerror',lambda e:errors.append(str(e)))

@@ -28,7 +28,8 @@ const store:CommandStore={
   async commit(c:CommitData){return rest('rpc/family_commit',{p_family_id:c.familyId,p_actor_id:c.actorId,p_actor_role:c.actorRole,p_request_id:c.requestId,p_payload:c.action,p_expected_revision:c.revision,p_state:c.state,p_result:c.result});}
 };
 Deno.serve(async(request:Request)=>{
-  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
+  // Names the action set this deployment serves; tests/cloud-smoke.mjs reads it to spot a stale deployment.
+  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...cors,'X-Good-Actions':'game-v1'}});
   if(request.method!=='POST')return json({error:'POST 요청만 지원합니다.'},405);
   if(ORIGIN!=='*'&&request.headers.get('origin')&&request.headers.get('origin')!==ORIGIN)return json({error:'허용되지 않은 출처입니다.'},403);
   const bearer=request.headers.get('Authorization');

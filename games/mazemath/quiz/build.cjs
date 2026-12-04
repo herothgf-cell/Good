@@ -19,6 +19,7 @@ function build(input=path.join(root,'index.html'),output=path.join(root,'_site')
  game=replaceFunction(game,'completeUI','chapterClear','');game=replaceFunction(game,'numberUI','ruleUI',read('answer-ui.js'));
  game=once(game,"if(p.type==='number')numberUI(id,titleText,boss);","if(['number','cards','symbols'].includes(p.type))numberUI(id,titleText,boss);");
  const start=game.indexOf('function openPuzzle('),end=game.indexOf('function mechanismUI(',start);if(start<0||end<0)throw Error('Quiz dispatcher not found');const block=game.slice(start,end),close=block.lastIndexOf('}');game=game.slice(0,start)+block.slice(0,close)+' if(boss)decorateBoss(id);\n'+block.slice(close)+game.slice(end);
+ game=once(game,'설치 없는 모바일 웹판 · Unity 본편과 별도 저장<br>같은 브라우저에서 기록이 이어집니다.','진행은 이 기기에 저장되고,<br>아이 기기로 로그인하면 다른 기기에서도 이어져요.');
  game=once(game,"VERSION='15.1'","VERSION='15.2'");scripts[8]=game;
  // Include the helpers before their consumers. Each generated script is syntax-checked.
  const emitted=[read('rules.js'),...scripts.slice(0,8),read('view.js'),scripts[8]];for(let i=0;i<emitted.length;i++)new vm.Script(emitted[i],{filename:'release-script-'+i+'.js'});

@@ -105,7 +105,7 @@ function transfer(settings:LabSettings,rng:Random):LabStep[] {
   const item=unit===100?'동전':'지폐',counter=unit===100?'개':'장',and=unit===100?'와':'과';
   return [
     numberStep('math-transfer-1','math.transfer.money','돈으로 합치기',`${unit.toLocaleString('ko-KR')}원짜리 ${item} ${left}${counter}${and} ${right}${counter}${unit===100?'를':'을'} 합치면 모두 몇 원인가요?`,total*unit,`먼저 ${item}${unit===100?'이':'가'} 모두 몇 ${counter}인지 생각하고 한 ${counter}의 금액을 곱해 보세요.`,`${left} + ${right} = ${total}${counter}이므로 ${total} × ${unit} = ${total*unit}원이에요.`,{kind:'money',unit,counts:[left,right]},'familiar'),
-    numberStep('math-transfer-2','math.transfer.groups','같은 수량을 묶음으로',`앞에서 합친 ${left}개와 ${right}개를 ${size}개씩 묶었어요. 물건은 모두 몇 개인가요?`,total,'한 묶음의 수와 묶음 수를 연결해 보세요.',`${total/size}묶음에 ${size}개씩 있으므로 모두 ${total}개예요. 돈의 단위를 빼도 수량 관계는 같아요.`,{kind:'groups',size,groups:total/size},'changed'),
+    numberStep('math-transfer-2','math.transfer.groups','같은 수량을 묶음으로',`이번에는 돈 대신 물건 ${left}개와 ${right}개를 모았어요. ${size}개씩 묶으니 ${total/size}묶음이 되었어요. 물건은 모두 몇 개인가요?`,total,'한 묶음의 수와 묶음 수를 연결해 보세요.',`${total/size}묶음에 ${size}개씩 있으므로 모두 ${total}개예요. 돈의 단위를 빼도 수량 관계는 같아요.`,{kind:'groups',size,groups:total/size},'changed'),
     numberStep('math-transfer-3','math.transfer.symbolic','그림에서 식으로',`돈이나 물건 그림 없이 ${left} + ${right} = ?`,total,'앞에서 두 부분을 어떻게 합쳤는지 떠올려 보세요.',`표현이 달라도 ${left} + ${right} = ${total}이라는 관계는 같아요.`,{kind:'bar',parts:[left,right],total:null,labels:['첫 부분','둘째 부분']},'symbolic'),
     numberStep('math-transfer-4','math.transfer.fresh','새 상황에 적용하기',`새 상자에는 블록 ${freshLeft}개와 ${freshRight}개가 있어요. 모두 몇 개인가요?`,freshLeft+freshRight,'앞의 답을 그대로 쓰지 말고 새 두 부분을 합쳐 보세요.',`새 수량은 ${freshLeft} + ${freshRight} = ${freshLeft+freshRight}개예요. 새 문제에서도 같은 합치기 관계를 써요.`,{kind:'bar',parts:[freshLeft,freshRight],total:null,labels:['파란 블록','노란 블록']},'changed'),
   ];
@@ -174,7 +174,7 @@ function wordPractice(id:string,skillId:string,word:Word,mode:LabPracticeStep['m
     prompt:model?'뜻을 확인하고 낱말 전체의 소리를 들어 보세요.':recall?'그림과 뜻을 보고 영어 낱말을 스스로 말해 보세요.':'먼저 듣지 않고 보이는 낱말을 스스로 읽어 보세요.',
     target:word.text,speech:model?word.text:'',cue:recall?'생각이 안 나면 힌트나 시범을 선택해요.':'보호자가 시도한 모습을 관찰해 기록해요.',helperWords:[],
     hint:recall?'어떤 뜻인지 다시 말하고, 이번에 배운 소리 패턴을 떠올려 보세요.':'낱말에서 익힌 소리 패턴을 찾고 앞뒤 소리와 이어 읽어 보세요.',
-    explanation:`${word.text}은(는) ‘${word.meaning}’라는 뜻이에요. 듣기와 스스로 떠올리기·읽기는 서로 다른 연습이에요.`,
+    explanation:`${word.text}은(는) ‘${word.meaning}’(이)라는 뜻이에요. 듣기와 스스로 떠올리기·읽기는 서로 다른 연습이에요.`,
     visual:{kind:'word',icon:word.icon,label:word.meaning}};
 }
 function words(settings:LabSettings,rng:Random):LabStep[] {
@@ -220,8 +220,8 @@ function reading(settings:LabSettings,rng:Random):LabStep[] {
     wordPractice('english-reading-2',`english.reading.${settings.phonics}.decode`,a,'read','familiar'),
     wordPractice('english-reading-3',`english.reading.${settings.phonics}.transfer`,b,'transfer-read','changed'),
     wordPractice('english-reading-4',`english.reading.${settings.phonics}.transfer`,c,'transfer-read','changed'),
-    {id:'english-reading-5',skillId:`english.reading.${settings.phonics}.connected`,kind:'practice',mode:'read',context:'changed',title:'짧은 글 스스로 읽기',prompt:'도움 낱말을 먼저 확인한 뒤, 문장을 듣지 않고 스스로 읽어 보세요.',target:sentence.text,speech:'',cue:'도움 낱말은 보호자가 알려 줄 수 있어요. 문장 읽기는 직접 관찰해 기록해요.',helperWords:helpers,hint:'도움 낱말은 뜻과 소리를 확인하고, 나머지는 익힌 패턴으로 이어 읽어 보세요.',explanation:`‘${sentence.text}’는 ‘${sentence.meaning}’라는 뜻이에요. 음성 재생 여부만으로 읽기 성공을 판단하지 않아요.`},
-    {id:'english-reading-6',skillId:`english.reading.${settings.phonics}.meaning`,kind:'choice',context:'changed',title:'읽은 글의 뜻',prompt:`‘${sentence.text}’는 어떤 뜻인가요?`,hint:'누가 무엇을 하는 문장인지 생각해 보세요.',explanation:sentence.meaning,options,answer:'meaning'},
+    {id:'english-reading-5',skillId:`english.reading.${settings.phonics}.connected`,kind:'practice',mode:'read',context:'changed',title:'짧은 글 스스로 읽기',prompt:'도움 낱말을 먼저 확인한 뒤, 문장을 듣지 않고 스스로 읽어 보세요.',target:sentence.text,speech:'',cue:'도움 낱말은 보호자가 알려 줄 수 있어요. 문장 읽기는 직접 관찰해 기록해요.',helperWords:helpers,hint:'도움 낱말은 뜻과 소리를 확인하고, 나머지는 익힌 패턴으로 이어 읽어 보세요.',explanation:`‘${sentence.text}’ 문장은 ‘${sentence.meaning}’라는 뜻이에요. 음성 재생 여부만으로 읽기 성공을 판단하지 않아요.`},
+    {id:'english-reading-6',skillId:`english.reading.${settings.phonics}.meaning`,kind:'choice',context:'changed',title:'읽은 글의 뜻',prompt:`‘${sentence.text}’ 문장은 어떤 뜻인가요?`,hint:'누가 무엇을 하는 문장인지 생각해 보세요.',explanation:sentence.meaning,options,answer:'meaning'},
   ];
 }
 const SCENARIOS:Record<LabSettings['topic'],readonly {prompt:string;target:string;light:string}[]> = {
