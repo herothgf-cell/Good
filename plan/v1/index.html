@@ -10,10 +10,10 @@
 <a href="01_current_v1.html"><span class="num">01</span><span><b>현재 구현 정리</b><span class="d">칭찬 별·상점·쿠폰, 학습 테스트, AI 영어 대화, 게임, 게임·학습 별 연결</span></span><span class="tag">기록</span></a>
 <a href="02_english_v1.html"><span class="num">02</span><span><b>영어</b><span class="d">자리 찾기 진단과 적응형 파닉스 완주, 단어장, AI 톡 회화</span></span><span class="tag">일부 구현</span></a>
 <a href="03_math_v1.html"><span class="num">03</span><span><b>수학</b><span class="d">두 자리 계산 사다리, 사고력(도형·규칙·순서), 유추·추론</span></span><span class="tag">일부 구현</span></a>
-<a href="04_game_v1.html"><span class="num">04</span><span><b>게임</b><span class="d">블록 세계형 새 게임, 학습을 도구로 녹이는 방법, 지금 게임의 처리</span></span><span class="tag">기획</span></a>
+<a href="04_game_v1.html"><span class="num">04</span><span><b>게임</b><span class="d">블록 세계형 새 게임, 학습을 도구로 녹이는 방법, 지금 게임의 처리</span></span><span class="tag">일부 구현</span></a>
 <a href="05_star_economy_v1.html"><span class="num">05</span><span><b>별 경제 연결</b><span class="d">학습·게임·칭찬이 한 잔액으로 모이고 쓰이는 규칙</span></span><span class="tag">일부 구현</span></a>
 <a href="06_catalog_v1.html"><span class="num">06</span><span><b>학습 도감</b><span class="d">파닉스 낱말 전체, 영어 대화 주제와 표현, 수학 문제 유형, 게임이 쓰는 사고력</span></span><span class="tag">목록</span></a>
-<a href="07_ux_review_v1.html"><span class="num">07</span><span><b>UI/UX 검토</b><span class="d">지금 화면 캡처로 찾은 문제 22건, 새 아이 홈 시안, 새 화면의 기준</span></span><span class="tag">검토</span></a>
+<a href="07_ux_review_v1.html"><span class="num">07</span><span><b>UI/UX 검토</b><span class="d">지금 화면 캡처로 찾은 문제 22건, 새 아이 홈 시안, 새 화면의 기준</span></span><span class="tag">일부 반영</span></a>
 <a href="08_dictation_v1.html"><span class="num">08</span><span><b>한글 받아쓰기</b><span class="d">듣고 한글로 받아쓰는 국어 학습. 다섯 단계 136개, 기기 음성, 학습 별과 연결</span></span><span class="tag">구현됨</span></a>
 </div>
 
@@ -40,13 +40,13 @@
 <div class="tw"><table>
 <tr><th>영역</th><th>목표</th><th>지금 있는 것</th><th>남은 핵심</th><th>상태</th></tr>
 <tr><td>영어 · 파닉스</td><td>22개 단원 완주. 연준이에게 맞는 단원을 자동으로 찾는다</td><td>22개 단원 내용, 2단어 회차, AI 음성 듣기, 철자 채점. dev: 자리 찾기 진단("낱말 탐험"), 숙달 판정과 자동 진급, 낱말별 복습, 보호자 "영어 진도"</td><td>실제 기기에서 써 보기, <code>learning-coach</code> 재배포(진단의 새 낱말 소리), main에 합치기</td><td><span class="st ok">dev 구현됨</span></td></tr>
-<tr><td>영어 · 단어와 회화</td><td>AI 톡으로 단어와 짧은 회화를 늘린다</td><td>글·녹음·실시간 음성 AI 대화 (보호자 테스트 전용). dev: 내 낱말장, 아이용 AI 톡 화면(상황 5개, 준비된 대화), 보호자용 버튼 없는 실시간 음성 대화</td><td>아이용 AI 톡에 실시간 AI 음성 붙이기, 배운 단어를 실제 AI 대화에 넣기</td><td><span class="st part">일부 구현</span></td></tr>
+<tr><td>영어 · 단어와 회화</td><td>AI 톡으로 단어와 짧은 회화를 늘린다</td><td>글·녹음·실시간 음성 AI 대화 (보호자 테스트 전용). dev: 내 낱말장, 아이용 AI 톡 화면(상황 5개, 실시간 음성. 연결이 안 되면 준비된 대화), 보호자용 버튼 없는 실시간 음성 대화</td><td><code>learning-realtime</code> 재배포, 실제 기기에서 음성 확인</td><td><span class="st part">일부 구현</span></td></tr>
 <tr><td>수학 · 계산</td><td>두 자리 ± 두 자리를 탄탄하게</td><td>두 자리 덧셈·뺄셈, 받아올림·받아내림 설정</td><td>단계 사다리와 자동 조절, 두 자리 ± 한 자리 유지 복습</td><td><span class="st part">일부 구현</span></td></tr>
 <tr><td>수학 · 사고력</td><td>도형, 규칙, 순서</td><td>규칙과 빈칸(학습), 카드 위치 바꾸기·수 규칙(게임)</td><td>도형 활동 전체, 순서 활동, 단계 체계</td><td><span class="st part">일부 구현</span></td></tr>
 <tr><td>수학 · 유추와 추론</td><td>약한 추론을 작은 단계로 연습한다</td><td>같은 모양의 값 찾기(게임)</td><td>유추 A:B=C:?, 단서 추리, 빠진 칸 찾기, 원인과 결과</td><td><span class="st new">기획</span></td></tr>
-<tr><td>게임</td><td>블록 세계형 게임에 학습을 녹인다</td><td>모모의 공방 모험 15.2 (15개 장), 서버 저장, 장 클리어 별</td><td>새 게임 방향 결정, 시안, 학습 프로필 연결</td><td><span class="st new">기획</span></td></tr>
-<tr><td>국어 · 받아쓰기</td><td>듣고 한글로 받아쓴다</td><td>다섯 단계 136개, 기기의 한국어 음성, 위치 힌트 (<a href="08_dictation_v1.html">08</a>)</td><td>별을 새 규칙표의 받아쓰기 세트에 연결(지금은 기존 학습 별 흐름), 단계 조절</td><td><span class="st ok">dev 구현됨</span></td></tr>
-<tr><td>별 경제</td><td>모든 활동이 별로 이어진다</td><td>한 잔액, 게임·학습 별 설정, 하루 한도, 확인할 별</td><td>새 별 규칙 9개는 dev와 서버에 구현(모두 꺼진 채 시작). 남은 것: 학습·게임 화면을 규칙에 연결, 별과 게임 시간의 순환</td><td><span class="st part">일부 구현</span></td></tr>
+<tr><td>게임</td><td>블록 세계형 게임에 학습을 녹인다</td><td>모모의 공방 모험 15.2 (15개 장), 서버 저장, 장 클리어 별. dev: 모모의 블록 섬 첫 섬(퀘스트 6개, 제작 문제, 거울 대칭 집짓기, 영어 이름표), 한글 타자 공방(컴퓨터용)</td><td>연준이 반응 확인, 기기 간 저장, 학습 프로필 연결, 나머지 섬</td><td><span class="st part">일부 구현</span></td></tr>
+<tr><td>국어 · 받아쓰기</td><td>듣고 한글로 받아쓴다</td><td>다섯 단계 136개, 기기의 한국어 음성, 위치 힌트 (<a href="08_dictation_v1.html">08</a>)</td><td>시작 단계 정하기, 단계 조절. 별은 보호자가 "별 규칙"을 저장하면 받아쓰기 세트 규칙을 따른다</td><td><span class="st ok">dev 구현됨</span></td></tr>
+<tr><td>별 경제</td><td>모든 활동이 별로 이어진다</td><td>한 잔액, 게임·학습 별 설정, 하루 한도, 확인할 별</td><td>새 별 규칙 9개는 dev와 서버에 구현(모두 꺼진 채 시작). 학습 별의 기준도 규칙표 하나로 합쳤다. 남은 것: <code>family-action</code> 재배포, 별과 게임 시간의 순환</td><td><span class="st part">일부 구현</span></td></tr>
 </table></div>
 
 <h2>진행 순서 제안</h2>
@@ -56,9 +56,9 @@
 <tr><td>1. 아이 공개 바탕 <span class="st ok">dev 구현됨</span></td><td>지금 보호자 전용인 새 학습 활동을 아이 화면에 공개하는 길과 학습 프로필 저장. 2026-12-05에 dev 버전(<code>/Good/dev/</code>)에 구현. 내용은 <a href="01_current_v1.html">01</a> 5.3. 남은 것: 실제 기기 확인 뒤 main에 합치기</td><td>연준이 기기에서 파닉스 한 회차와 계산 한 세트를 끝내고 기록이 남는다</td></tr>
 <tr><td>2. 영어 적응 <span class="st ok">dev 구현됨</span></td><td>자리 찾기 진단, 숙달 판정, 복습 (<a href="02_english_v1.html">02</a>). 2026-12-05 dev에 구현. 읽기는 음성 인식이 아니라 자동 채점 문항으로 확인한다</td><td>진단 뒤 시작 단원이 자동으로 정해지고 단원이 스스로 넘어간다</td></tr>
 <tr><td>3. 수학 사다리와 사고력</td><td>계산 단계 자동 조절, 도형·순서·추론 활동 (<a href="03_math_v1.html">03</a>)</td><td>단계가 오르내리고 추론 1~2단계 활동을 할 수 있다</td></tr>
-<tr><td>4. AI 톡 공개 <span class="st part">일부 구현</span></td><td>아이 음성 공개 조건을 정한 뒤 짧은 상황 대화 (<a href="02_english_v1.html">02</a> 6장). dev: 아이용 화면은 준비된 대화로, 보호자용은 실시간 음성으로 동작. 둘을 잇는 일이 남음</td><td>연준이가 3분 대화를 하고 보호자가 요약을 본다</td></tr>
-<tr><td>5. 게임</td><td>시안 먼저, 확인 뒤 개발 (<a href="04_game_v1.html">04</a>)</td><td>시안 승인 → 첫 플레이 가능한 섬 하나</td></tr>
-<tr><td>6. 별 경제 확장 <span class="st part">일부 구현</span></td><td>단계마다 필요한 별 규칙을 함께 넣는다 (<a href="05_star_economy_v1.html">05</a>). 2026-12-05: 규칙표와 보호자 설정, 주 3일 목표가 dev와 서버에 들어갔다. 화면 연결은 각 단계에서 한다</td><td>각 단계 완료 시 해당 별 규칙이 켜진다</td></tr>
+<tr><td>4. AI 톡 공개 <span class="st part">일부 구현</span></td><td>아이 음성 공개 조건을 정한 뒤 짧은 상황 대화 (<a href="02_english_v1.html">02</a> 6장). dev: 아이용 화면에도 실시간 음성을 붙였다. 서버 재배포와 실제 기기 확인이 남음</td><td>연준이가 3분 대화를 하고 보호자가 요약을 본다</td></tr>
+<tr><td>5. 게임 <span class="st part">일부 구현</span></td><td>시안 먼저, 확인 뒤 개발 (<a href="04_game_v1.html">04</a>). 2026-12-05: 첫 섬이 dev에 나왔다</td><td>시안 승인 → 첫 플레이 가능한 섬 하나</td></tr>
+<tr><td>6. 별 경제 확장 <span class="st part">일부 구현</span></td><td>단계마다 필요한 별 규칙을 함께 넣는다 (<a href="05_star_economy_v1.html">05</a>). 2026-12-05: 규칙표와 보호자 설정, 주 3일 목표가 dev와 서버에 들어갔다. 학습 별의 기준을 규칙표 하나로 합쳤다</td><td>각 단계 완료 시 해당 별 규칙이 켜진다</td></tr>
 </table></div>
 <p class="note">1단계는 dev 버전에 들어갔습니다. 운영 버전(main)에서는 아직 파닉스, 두 자리 계산, AI 대화가 모두 보호자 테스트 전용입니다. dev를 써 보고 문제가 없으면 main에 합칩니다. 다음은 2단계(영어 적응)입니다.</p>
 
@@ -67,7 +67,7 @@
 <li><s>게임 화면 방식</s> → 결정(2026-12-04): 2D 블록 세계. 남은 것: 지금 게임(모모의 공방 모험)을 남길지 바꿀지. (<a href="04_game_v1.html">04</a> 8장)</li>
 <li><s>아이 음성</s> → 결정(2026-12-04): 허용. AI 톡을 음성 대화로 공개합니다. (<a href="02_english_v1.html">02</a> 7장)</li>
 <li><s>읽기 확인의 판정</s> → 결정(2026-12-05): 음성 인식을 쓰지 않고 자동 채점 문항(듣고 고르기, 듣고 쓰기)으로 판정하는 지금 방식을 유지합니다. (<a href="02_english_v1.html">02</a> 구현 메모)</li>
-<li><b>하루 학습량</b>: 하루 몇 분, 몇 회차를 기본으로 할지. 초안은 영어 1회차 + 수학 1세트, 합쳐 15분 안쪽입니다. dev 버전의 "오늘의 모험"은 이 초안대로 영어 하나와 수학 하나를 보여 줍니다.</li>
+<li><b>하루 학습량</b>: 하루 몇 분, 몇 회차를 기본으로 할지. 초안은 영어 1회차 + 수학 1세트, 합쳐 15분 안쪽입니다. dev 버전의 아이 홈은 이 초안대로 영어 하나와 수학 하나를 보여 줍니다.</li>
 <li><b>별 수치</b>: 학습 1회 별, 하루 한도, 게임 시간 쿠폰 가격. (<a href="05_star_economy_v1.html">05</a> 6장)</li>
 <li><s>연준이 육아 프로젝트 자료</s> → 결정(2026-12-04): 자료를 직접 조사해 기획합니다. 조사 결과와 출처는 <a href="03_math_v1.html">03</a> 2장과 9장에 있습니다.</li>
 </ol></div>

@@ -5,14 +5,33 @@
 <header class="doc"><div class="line"><span class="num">04</span><span>연준이의 칭찬 별나라 · 기획서</span><span class="tag v">v1</span><span class="tag">신규</span><span class="tag">초안 2026-12-04</span></div>
 <h1>게임</h1><p>블록 세계형 새 게임, 학습을 도구로 녹이는 방법, 지금 게임의 처리</p></header>
 
-<h2>구현 현황 (2026-12-04 기준)</h2>
+<h2>구현 현황 (2026-12-05 갱신)</h2>
 <div class="tw"><table>
 <tr><th>장</th><th>내용</th><th>상태</th><th>비고</th></tr>
 <tr><td>2</td><td>지금 게임 (모모의 공방 모험 15.2)</td><td><span class="st ok">구현됨</span></td><td>15개 장, 서버 저장, 장 클리어 별</td></tr>
-<tr><td>3~6</td><td>블록 세계 게임</td><td><span class="st new">기획</span></td><td>방향 결정과 시안이 먼저</td></tr>
-<tr><td>7</td><td>학습 프로필 연결</td><td><span class="st new">기획</span></td><td></td></tr>
+<tr><td>3~6</td><td>블록 세계 게임 (모모의 블록 섬)</td><td><span class="st part">일부 구현</span></td><td>dev에 첫 섬이 들어갔다. 나머지 섬은 기획. 아래 구현 메모</td></tr>
+<tr><td>7</td><td>학습 프로필 연결</td><td><span class="st new">기획</span></td><td>지금은 게임 안 보호자 설정에서 계산 단계를 고른다. 퀘스트 완료를 서버에 알리는 길만 먼저 만들었다</td></tr>
 <tr><td>8</td><td>화면 방식, 지금 게임 처리</td><td><span class="st wait">결정 대기</span></td><td>화면 방식은 2D로 결정(2026-12-04). 지금 게임 처리와 게임 시간이 남음</td></tr>
 </table></div>
+
+<h2>구현 메모 (2026-12-05, dev)</h2>
+<div class="shots">
+<figure><img src="img/island_start.jpg" alt="블록 섬 시작 화면"><figcaption><b>시작 화면</b></figcaption></figure>
+<figure><img src="img/island_quest.jpg" alt="블록 섬 첫 퀘스트"><figcaption><b>첫 퀘스트</b> 보호자 테스트 모드</figcaption></figure>
+</div>
+<ul>
+<li><b>여는 곳</b>: 아이 홈의 "모모의 블록 섬" 카드(게임 메뉴를 켰을 때). 보호자는 "블록 섬 테스트"로 따로 해 볼 수 있고, 이때는 저장 칸이 다르고 별도 주지 않는다. 주소는 <code>/Good/dev/game/island/</code>.</li>
+<li><b>놀이</b>: 옆에서 보는 2D. 캐기, 놓기, 작업대 제작.</li>
+<li><b>퀘스트 6개</b>: 나무를 캐자 → 나무 곡괭이 만들기 → 돌을 캐자 → 다리를 놓자 → 돌 곡괭이 만들기 → 모모의 집 짓기.</li>
+<li><b>제작 문제</b>: 계산 C1~C7, 묶어 세기, 무늬 규칙. 풀면 재료가 1.5배이고(도구는 재료 일부를 돌려받는다), "그냥 만들기"로 언제든 건너뛸 수 있다.</li>
+<li><b>도형</b>: 모모의 집은 설계도가 왼쪽 반만 있다. 오른쪽을 거울처럼 맞춰 놓는다.</li>
+<li><b>영어</b>: 재료에 영어 이름표를 붙이면 도감에 등록된다.</li>
+<li><b>밤</b>: 밤 친구 콩콩이가 재료를 숨긴다. 복습 문제로 달래면 돌려준다. 싸움은 없다.</li>
+<li><b>양</b>: 문제는 하루 15개가 처음 값이고 게임 안 보호자 설정에서 0~30개로 바꾼다. 15분쯤 놀면 쉬자고 알린다.</li>
+<li><b>한글 타자 공방</b>(기획에 없던 추가): 키보드가 있는 컴퓨터용. 왼손 자리부터 짧은 문장까지 7단계. 휴대폰에서는 쓸 수 없다.</li>
+<li><b>별</b>: 퀘스트와 타자 단계는 저마다 처음 한 번만, "게임 새 장" 별 설정을 따른다. 바로 지급은 하루 3개까지이고 넘으면 "확인할 별"에서 기다린다(<a href="05_star_economy_v1.html">05</a>).</li>
+</ul>
+<p class="note"><b>아직 안 된 것</b>: 저장이 기기에만 남아 다른 기기에서 이어 할 수 없다. 학습 프로필에서 난이도를 읽지 않는다. 나머지 섬, AI 톡 주민, 추론 유적이 없다. 퀘스트 별은 서버 함수 <code>family-action</code>을 다시 배포해야 나간다. 연준이 휴대폰에서의 조작감은 확인하지 않았다. 자세한 구조는 <code>games/island/README.md</code>.</p>
 
 <h2>1. 목적</h2>
 <ul>
@@ -32,7 +51,7 @@
 <tr><td>서버 저장(<code>game_saves</code>), 별 연결</td><td>장 클리어 별 → 퀘스트 완료 별</td></tr>
 </table></div>
 
-<h2>3. 놀이의 뼈대 <span class="st new">기획</span></h2>
+<h2>3. 놀이의 뼈대 <span class="st ok">dev 구현됨</span></h2>
 <div class="flow">
 <div><b>돌아다닌다</b>섬의 숲, 동굴, 바닷가</div>
 <div><b>캔다</b>나무, 돌, 광석 블록</div>
@@ -71,7 +90,8 @@
 <div class="cap"><p><b>왼쪽: 섬 화면(가로).</b> 지금 게임처럼 옆에서 본다. 땅과 물 위에 블록을 캐고 놓는다. 점선 칸은 설계도가 알려 주는 놓을 자리다. 위에 재료와 별 개수가 있다.</p><p><b>오른쪽: 제작 문제.</b> 작업대를 열면 문제 하나가 나온다. 맞히면 재료를 더 받고, "그냥 만들기"로 지나갈 수도 있다.</p><p>그림은 구성을 보여 주는 약도이고 실제 그림체는 지금 게임을 따른다.</p></div>
 </div>
 
-<h2>4. 학습을 넣는 자리 <span class="st new">기획</span></h2>
+<h2>4. 학습을 넣는 자리 <span class="st part">일부 구현</span></h2>
+<p class="status"><b>2026-12-05 dev</b>: 작업대 제작, 묶어 세기, 이름표, 설계도 건축(거울 대칭), 밤의 복습이 들어갔다. 마법 주문 블록, 주민과의 대화, 유적의 문은 남았다.</p>
 <div class="tw"><table>
 <tr><th>게임 안의 일</th><th>들어가는 학습</th><th>예</th><th>풀면</th></tr>
 <tr><td>작업대 제작</td><td>계산 (<a href="03_math_v1.html">03</a> 3장)</td><td>"다리에 나무 27개가 필요해. 지금 15개 있어. 몇 개 더?"</td><td>재료 1.5배, 틀려도 제작은 된다</td></tr>
@@ -91,7 +111,8 @@
 <li>하루에 게임 안 문제 수에 상한을 둔다(가정값 15문제). 그 뒤로는 문제 없이 논다.</li>
 </ul>
 
-<h2>5. 섬과 진행 <span class="st new">기획</span></h2>
+<h2>5. 섬과 진행 <span class="st part">일부 구현</span></h2>
+<p class="status">시작 섬만 있다.</p>
 <div class="tw"><table>
 <tr><th>섬</th><th>주된 놀이</th><th>주된 학습</th></tr>
 <tr><td>시작 섬 (숲과 공방)</td><td>캐기, 첫 제작, 첫 집</td><td>계산 C1~C3, 파닉스 구간 A</td></tr>
@@ -102,6 +123,7 @@
 <p class="status">섬이 열리는 것은 퀘스트 수로 정한다. 학습 단계가 낮아도 다음 섬에 갈 수 있고, 섬의 문제는 그때의 프로필 단계로 나온다. 섬 구성은 초안이다.</p>
 
 <h2>6. 진행 순서 (시안 먼저)</h2>
+<p class="status"><b>2026-12-05</b>: ③ 첫 섬까지 dev에 나왔다. ②와 ③의 "확인할 것"(조작감, 연준이의 반응)은 써 봐야 안다. ④는 별 알림만 만들었다.</p>
 <div class="tw"><table>
 <tr><th>단계</th><th>산출물</th><th>확인할 것</th></tr>
 <tr><td>① 방향 결정</td><td>8장의 화면 방식 선택</td><td>연준이가 어떤 모습을 좋아하는지</td></tr>

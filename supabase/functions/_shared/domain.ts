@@ -53,6 +53,7 @@ export type Action =
   | {type: 'gacha/set-enabled'; enabled: boolean}
   | {type: 'earn/save-settings'; settings: Omit<EarnSettings, 'version'>; version: number}
   | {type: 'game/chapter-clear'; chapterId: string}
+  | {type: 'game/quest-clear'; questId: string}
   | {type: 'earn/confirm' | 'earn/dismiss'; awardId: string; note?: string}
   | {type: 'earn/save-rules'; rules: Partial<Record<EarnRuleId, EarnRuleSetting>>; version: number}
   | {type: 'earn/claim'; ruleId: EarnRuleId; key: string; label?: string}
@@ -136,6 +137,25 @@ export function dayKey(time: string): string {
 /** MazeMath chapter order → title. Must match the published game (tests/earn-domain.test.mjs compares them). */
 export const GAME_CHAPTERS: readonly string[] = ['광산 입구','용암 제련소','하늘 창고','수정 회로 연구소','별빛 코어 타워','초록 물레방아 숲','얼음 기계 동굴','사막 태양 발전소','구름 시계 공방','별빛 세계수 성채','이끼 다리 숲','추와 도르래 광산','멈춤 시계 공방','바람개비 하늘길','기계 세계수 정상'];
 export const AUTO_SENDER = '칭찬 별나라';
+/** 모모의 블록 섬: quests (q) and typing-workshop stages (t) that can earn stars, once each.
+ *  Must match the published game (tests/island-server.test.mjs compares them with games/island). */
+export const ISLAND_QUESTS: Readonly<Record<string, string>> = {
+  'island-q01':'나무를 캐자','island-q02':'나무 곡괭이 만들기','island-q03':'돌을 캐자','island-q04':'다리를 놓자','island-q05':'돌 곡괭이 만들기','island-q06':'모모의 집 짓기',
+  'island-t01':'타자 공방 · 기본 자리 · 왼손','island-t02':'타자 공방 · 기본 자리 · 오른손','island-t03':'타자 공방 · 윗줄','island-t04':'타자 공방 · 아랫줄','island-t05':'타자 공방 · 받침 낱말','island-t06':'타자 공방 · 윗글쇠 글자','island-t07':'타자 공방 · 짧은 문장',
+};
+/** Island quests paid without a guardian per Korean day (plan 05); later ones wait in "확인할 별". */
+export const ISLAND_QUESTS_PER_DAY = 3;
+function islandQuest(id: unknown): string {
+  const title = typeof id === 'string' && Object.hasOwn(ISLAND_QUESTS, id) ? ISLAND_QUESTS[id] : undefined;
+  if (!title) fail('INVALID_INPUT', '블록 섬 퀘스트를 확인해 주세요.');
+  return title;
+}
+/** What a game award was for, in the guardian's words. Covers both games. */
+export function gameAwardTitle(award: Pick<GameAward, 'chapterId'>): string {
+  if (award.chapterId.startsWith('island-')) return `블록 섬 「${ISLAND_QUESTS[award.chapterId] ?? ''}」`;
+  const order = Number(award.chapterId.slice(-2));
+  return `모험 ${order}장 「${GAME_CHAPTERS[order - 1] ?? ''}」`;
+}
 function chapterOrder(id: unknown): number {
   const match = typeof id === 'string' ? /^chapter-(\d{2})$/.exec(id) : null, order = match ? Number(match[1]) : 0;
   if (order < 1 || order > GAME_CHAPTERS.length) fail('INVALID_INPUT', '모험 챕터를 확인해 주세요.');
@@ -158,7 +178,9 @@ export function earnDecision(state: State, stars: number, mode: EarnMode, now: s
 }
 export function pendingGameAwards(state: State): GameAward[] { return (state.gameAwards ?? []).filter(a => a.status === 'pending'); }
 function payGame(s: State, ctx: Context, award: GameAward, auto: boolean): string {
-  const reason = `모모의 공방 모험 ${chapterOrder(award.chapterId)}장 「${GAME_CHAPTERS[chapterOrder(award.chapterId) - 1]}」을 처음 끝냈어요`;
+  const reason = award.chapterId.startsWith('island-')
+    ? `모모의 블록 섬 「${islandQuest(award.chapterId)}」을(를) 해냈어요`
+    : `모모의 공방 모험 ${chapterOrder(award.chapterId)}장 「${GAME_CHAPTERS[chapterOrder(award.chapterId) - 1]}」을 처음 끝냈어요`;
   const praise: Praise = {id: ctx.newId(), actorId: ctx.actor.id, actorName: auto ? AUTO_SENDER : ctx.actor.name, stars: award.stars, category: '게임 모험', reason, createdAt: ctx.now, reversed: false, gameChapterId: award.chapterId, ...(auto ? {auto: true} : {})};
   appendLedger(s, ctx, 'praise', award.stars, reason, praise.id);
   s.praises.push(praise); s.lifetimeEarned += award.stars;
@@ -557,6 +579,22 @@ export function applyAction(original: State, input: unknown, ctx: Context): Tran
       }
       s.earn={...current,rules,version:current.version+1};
       result={message:'별 규칙을 저장했어요. 지금부터 새로 끝내는 활동에 적용돼요.'};break;
+    }
+    case 'game/quest-clear': {
+      allow(ctx.actor,['child']);
+      const title=islandQuest(action.questId),awards=s.gameAwards??[];
+      // Like a chapter: judged exactly once with the settings of that moment; resends and other devices change nothing.
+      const known=awards.find(a=>a.chapterId===action.questId);
+      if(known){result={message:'이미 기록한 퀘스트예요.',earn:{status:known.status==='dismissed'?'none':known.status,stars:known.stars}};break;}
+      const settings=earnFor(s),stars=settings.chapterStars,day=dayKey(ctx.now);
+      const award:GameAward={id:ctx.newId(),chapterId:action.questId,stars,status:'none',day,createdAt:ctx.now};
+      const paidToday=awards.filter(a=>a.chapterId.startsWith('island-')&&a.day===day&&a.status==='paid').length;
+      let decision=earnDecision(s,stars,settings.gameMode,ctx.now);
+      if(decision==='paid'&&paidToday>=ISLAND_QUESTS_PER_DAY)decision='pending';
+      if(decision==='paid')payGame(s,ctx,award,true);else award.status=decision;
+      s.gameAwards=[...awards,award];
+      result={message:decision==='paid'?`「${title}」을(를) 해내고 별 ${stars}개를 받았어요!`:decision==='pending'?`「${title}」을(를) 해냈어요. 별 ${stars}개는 보호자가 확인해 줄 거예요.`:`「${title}」을(를) 해냈어요.`,
+        earn:{status:decision,stars},...(award.praiseId?{praiseId:award.praiseId}:{})};break;
     }
     case 'earn/claim': {
       allow(ctx.actor,['child']);

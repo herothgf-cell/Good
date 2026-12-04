@@ -122,7 +122,7 @@ def main():
         assert '시간은 재지 않아요' in text and '초' not in text.replace('초록', ''), 'no countdown on the question screen'
         tab.screenshot(path=str(out / 'math-tracks-child-clue-390.png'), full_page=True)
         finish_question(tab, False); finish_question(tab, False)
-        expect(tab.locator('.kid-summary')).to_contain_text('끝까지 해냈어요')
+        expect(tab.locator('.kr-summary')).to_contain_text('끝까지 해냈어요')
         action(tab, 'back').click()
         expect(tab.locator('.kid-card[data-lesson-id="think-why"]')).to_be_disabled()
         expect(tab.locator('.kid-card[data-lesson-id="think-why"]')).to_contain_text('내일 또 해요')
@@ -141,7 +141,7 @@ def main():
                     if track == 'math-ladder':
                         expect(tab.locator('.lab-place-values')).to_have_count(0)  # rods wait for the first hint
                 finish_question(tab, False)
-            expect(tab.locator('.kid-summary')).to_contain_text('끝까지 해냈어요')
+            expect(tab.locator('.kr-summary')).to_contain_text('끝까지 해냈어요')
             action(tab, 'back').click()
             expect(tab.locator(f'.kid-card[data-lesson-id="{track}"]')).to_contain_text('오늘 1번')
         passed('child calculation, shapes, rules and order sets run to the end at 390px')
