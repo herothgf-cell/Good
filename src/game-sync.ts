@@ -6,6 +6,8 @@ export const GAME='mazemath';
 export const SAVE_KEY='mazemath.instant.v1';
 export const MARK_KEY='mazemath.cloud.v1';
 export const BACKUP_KEY='mazemath.instant.cloud-backup';
+/** Mark hash for "no save on this device yet": no real save text has this fingerprint. */
+const EMPTY='none';
 /** Phase 1-C: chapters this device has already reported (or that were finished before stars existed). */
 export const STARS_KEY='mazemath.stars.v1';
 export interface EarnNotice {status:'paid'|'pending';stars:number}
@@ -86,7 +88,12 @@ export class GameCloud {
       const row=await this.cloud.api('/rest/v1/rpc/game_save_get',{p_game:GAME});
       const remote:Remote|null=row&&Number.isSafeInteger(row.revision)&&row.save&&typeof row.save==='object'?{save:row.save,revision:row.revision}:null;
       const local=this.storage.getItem(SAVE_KEY);const decision=decide(local,this.mark(),remote,familyId);
-      if(decision.type==='none')return 'unchanged';
+      if(decision.type==='none'){
+        // Brand-new device and empty cloud: link now, so the very first play is uploaded during
+        // play (expected revision 0) instead of only after the game is opened a second time.
+        if(local===null&&!remote)this.storage.setItem(MARK_KEY,JSON.stringify({familyId,revision:0,hash:EMPTY} satisfies Mark));
+        return 'unchanged';
+      }
       if(decision.type==='pull'){
         const text=JSON.stringify(remote!.save);
         if(decision.backupLocal&&local!==null)this.storage.setItem(BACKUP_KEY,local);

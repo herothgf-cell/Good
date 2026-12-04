@@ -70,6 +70,16 @@ def main():
         assert server['row']=={'save':changed,'revision':2}
         context.close();checks.append('new child device receives cloud progress, can continue, and uploads later progress with the expected revision');print('PASS:',checks[-1],flush=True)
 
+        # Brand-new child device and empty cloud: the first play is uploaded without reopening the game.
+        page,server,context=device(cloud=True)
+        play(page);page.wait_for_function('localStorage.getItem(%s)!==null'%json.dumps(MARK_KEY))
+        assert server['row'] is None and server['puts']==0
+        fresh={'v':3,'seed':7,'chapter':'chapter-01','xp':12,'completedChapters':['chapter-01'],'states':{}}
+        page.evaluate('([k,v])=>{localStorage.setItem(k,v);window.dispatchEvent(new Event("pagehide"));}',[SAVE_KEY,json.dumps(fresh)])
+        page.wait_for_function('JSON.parse(localStorage.getItem(%s)).revision===1'%json.dumps(MARK_KEY))
+        assert server['row']=={'save':fresh,'revision':1}
+        context.close();checks.append('brand-new child device with an empty cloud uploads its first play in the same session');print('PASS:',checks[-1],flush=True)
+
         # Guardian session: plays locally, never reads or writes the child's save.
         page,server,context=device(cloud=True,role='admin',row=cloud_row,save=first)
         play(page);page.evaluate('window.dispatchEvent(new Event("pagehide"))');page.wait_for_timeout(300)
