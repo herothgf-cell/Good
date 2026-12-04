@@ -5,7 +5,7 @@
 <header class="doc"><div class="line"><span class="num">02</span><span>연준이의 칭찬 별나라 · 기획서</span><span class="tag v">v1</span><span class="tag">신규</span><span class="tag">초안 2026-12-04</span></div>
 <h1>영어</h1><p>자리 찾기 진단과 적응형 파닉스 완주, 단어장, AI 톡 회화</p></header>
 
-<h2>구현 현황 (2026-12-04 기준)</h2>
+<h2>구현 현황 (2026-12-05 갱신)</h2>
 <div class="tw"><table>
 <tr><th>장</th><th>내용</th><th>상태</th><th>비고</th></tr>
 <tr><td>2</td><td>파닉스 단원과 회차</td><td><span class="st ok">구현됨</span></td><td>22개 단원 + 보충 ai/ay. dev 버전에서는 보호자가 열면 연준이도 할 수 있다(<a href="01_current_v1.html">01</a> 5.3)</td></tr>
@@ -45,7 +45,8 @@
 </table></div>
 <p class="status">단원마다 단어 5~7개와 예문 1개가 들어 있다(약 125단어). 한 회차는 두 단어이며 듣고 따라 읽기부터 안 보고 쓰기, 예문 읽기까지 간다.</p>
 
-<h2>3. 자리 찾기 진단 <span class="st new">기획</span></h2>
+<h2>3. 자리 찾기 진단 <span class="st ok">dev 구현됨</span></h2>
+<p class="status">dev에 구현됐다. 아래는 처음 기획이고, 실제 구현이 달라진 점(소리 내어 읽기 대신 자동 채점 문항)은 위 "구현 메모"에 있다.</p>
 <p>처음 한 번, 그리고 오래 쉬었다 돌아왔을 때 한다. 시험처럼 보이지 않게 "모모와 낱말 탐험" 같은 짧은 놀이로 만든다.</p>
 <h3>3.1 문항</h3>
 <div class="tw"><table>
@@ -83,7 +84,8 @@
 <li>결과는 보호자 화면에 "시작 단원 제안"으로 보이고, 보호자가 바꿀 수 있다.</li>
 </ul>
 
-<h2>4. 적응형 진행 <span class="st new">기획</span></h2>
+<h2>4. 적응형 진행 <span class="st ok">dev 구현됨</span></h2>
+<p class="status">dev에 구현됐다. 복습은 단원이 아니라 배운 낱말마다 돈다(구현 메모).</p>
 <h3>4.1 단원 숙달</h3>
 <div class="tw"><table>
 <tr><th>상황</th><th>판정</th><th>다음</th></tr>
@@ -111,7 +113,8 @@
 <li>진단 결과와 날짜</li>
 </ul>
 
-<h2>5. 단어장 <span class="st new">기획</span></h2>
+<h2>5. 단어장 <span class="st ok">dev 구현됨</span></h2>
+<p class="status">"내 낱말장"으로 dev에 구현됐다. 게임 아이템과의 연결은 남았다.</p>
 <ul>
 <li>파닉스에서 만난 단어가 자동으로 "내 단어장"에 들어간다. AI 톡에서 새로 쓴 단어도 들어간다.</li>
 <li>단어 상태 네 단계: 만났어요 → 읽어요 → 말해요 → 써요. 단계가 오를 때 아이콘이 채워진다.</li>
@@ -119,6 +122,7 @@
 </ul>
 
 <h2>6. AI 톡 회화 <span class="st part">일부 구현</span></h2>
+<p class="status"><b>2026-12-05 dev</b>: 아이용 AI 톡 화면(상황 5개)은 준비된 대화로 동작한다. 보호자용 실시간 음성 대화는 버튼 없이 이어지는 방식으로 바뀌었다(<a href="01_current_v1.html">01</a> 6장). 둘을 잇는 일(아이 화면에 실시간 음성 붙이기)이 남았다.</p>
 <p class="status"><b>있는 것</b>: 글·녹음·실시간 음성 대화, AI 음성 답, 한국어 도움말, 하루 40턴과 세션 12턴 한도. <b>남은 것</b>: 아이 공개, 아래 규칙.</p>
 <div class="tw"><table>
 <tr><th>항목</th><th>규칙</th><th>상태</th></tr>
