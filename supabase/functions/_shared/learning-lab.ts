@@ -1,4 +1,5 @@
 import {DomainError,dayKey,type State,type Context,type Result} from './domain.ts';
+import {normalizeDictation} from './dictation-content.ts';
 import {LAB_CONTENT_VERSION,LAB_CATALOG,DEFAULT_LAB_SETTINGS,validateLabSettings,buildLabLesson,evaluateLabAnswers,normalizeLabAnswer,normalizeSpelling,
   type LabLessonId,type LabSettings,type LabAnswer,type LabEvaluation,type LabSkillResult,type LabLesson} from './learning-lab-content.ts';
 
@@ -16,7 +17,7 @@ export interface LabChildRun extends LabEvaluation {
   actorId:string;actorName:string;completedAt:string;day:string;mode:'child';stars:number;star:'none'|'pending'|'paid'|'dismissed';praiseId?:string;completionKey:string;
 }
 /** Activities a child can run alone: no open AI conversation, and none of the hidden drafts. */
-export const LAB_CHILD_LESSONS:readonly LabLessonId[]=['english-phonics','math-calculation','math-transfer','math-clock','math-calendar','math-groups','math-patterns'];
+export const LAB_CHILD_LESSONS:readonly LabLessonId[]=['english-phonics','math-calculation','math-transfer','math-clock','math-calendar','math-groups','math-patterns','korean-dictation'];
 export const DEFAULT_LAB_CHILD:LabChildSettings={enabled:false,lessonIds:['english-phonics','math-calculation'],dailyLimit:2,starsPerSession:1,version:0};
 export interface LabProgress extends LabSkillResult {lastSeen:string;lastOutcome:'independent'|'supported'|'review'|'practiced';}
 export interface LabVoiceUsage {day:string;turns:number;sessions:Record<string,{actorId:string;turns:number;startedAt:string}>;}
@@ -57,7 +58,10 @@ function settingsFor(value:unknown):LabSettings {
   catch{fail('INVALID_INPUT','학습 설정의 항목과 범위를 확인해 주세요.');}
 }
 function settingsKey(settings:LabSettings):string {
-  return JSON.stringify(Object.keys(DEFAULT_LAB_SETTINGS).sort().map(key=>[key,validateLabSettings(settings)[key as keyof LabSettings]]));
+  const valid=validateLabSettings(settings),pairs:[string,unknown][]=Object.keys(DEFAULT_LAB_SETTINGS).sort().map(key=>[key,valid[key as keyof LabSettings]]);
+  // Appended only when set, so keys of runs recorded before dictation existed still compare equal.
+  if(valid.dictationLevel!==undefined)pairs.push(['dictationLevel',valid.dictationLevel]);
+  return JSON.stringify(pairs);
 }
 function savedResult(run:LabRun):Result {return {message:'보호자 학습 테스트를 저장했어요. 별은 지급하지 않아요.',learningRunId:run.id};}
 
@@ -95,7 +99,7 @@ function completionKey(action:Extract<LearningLabAction,{type:'learning-lab/comp
       }else{
         // Only recognized bounded number/time/date syntax can enter a comparison key.
         // The normalizer accepts reviewed unit spellings, never general prose.
-        try{value=step.kind==='spelling'?normalizeSpelling(answer.value):normalizeLabAnswer(answer.value,step.format);}catch{fail('INVALID_INPUT','학습 답의 형식을 확인해 주세요.');}
+        try{value=step.kind==='spelling'?normalizeSpelling(answer.value):step.kind==='dictation'?normalizeDictation(answer.value):normalizeLabAnswer(answer.value,step.format);}catch{fail('INVALID_INPUT','학습 답의 형식을 확인해 주세요.');}
         if(!value)fail('INVALID_INPUT','숫자·시각·날짜 형식으로 입력해 주세요.');
       }
     }

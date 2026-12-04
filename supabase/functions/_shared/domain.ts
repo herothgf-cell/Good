@@ -1,6 +1,8 @@
 /** Pure, shared business rules. No database, UI, clock, or global randomness. */
 import {applyLearningAction,type LearningAction,type LearningState} from './learning.ts';
 import {applyLearningLabAction,type LearningLabAction,type LearningLabState} from './learning-lab.ts';
+import {EARN_RULES,WEEKLY_RULE,WEEKLY_DAYS,CLAIM_KEEP_DAYS,earnRule,splitStars,type EarnRule,type EarnRuleId} from './earn-rules.ts';
+export {EARN_RULES,WEEKLY_DAYS,earnRule,splitStars,type EarnRule,type EarnRuleId} from './earn-rules.ts';
 export type Role = 'admin' | 'giver' | 'child';
 export interface Actor { id: string; name: string; role: Role }
 export interface Reward {
@@ -8,7 +10,7 @@ export interface Reward {
   cost: number; stock: number | null; active: boolean; shop: boolean; gacha: boolean; version: number; durationMinutes?: number | null;
 }
 export interface Box { title: string; cost: number; dailyLimit: number; version: number; items: { rewardId: string; weight: number }[] }
-export interface Praise { id: string; actorId: string; actorName: string; stars: number; category: string; reason: string; createdAt: string; praiseDate?: string; reversed: boolean; ruleId?: string; learningRunId?: string; auto?: boolean; gameChapterId?: string }
+export interface Praise { id: string; actorId: string; actorName: string; stars: number; category: string; reason: string; createdAt: string; praiseDate?: string; reversed: boolean; ruleId?: string; learningRunId?: string; auto?: boolean; gameChapterId?: string; earnClaimId?: string }
 export interface Ledger { id: string; kind: 'praise' | 'reversal' | 'purchase' | 'draw' | 'grant' | 'gift' | 'revoke'; delta: number; balance: number; reason: string; actorId: string; actorName: string; createdAt: string; refId: string }
 export type CouponStatus = 'available' | 'requested' | 'approved' | 'used' | 'revoked';
 export interface CouponUsage { id: string; minutes: number; usedAt: string; actorId: string; actorName: string }
@@ -17,11 +19,16 @@ export interface Draw { id: string; cost: number; couponId: string; rewardId: st
 export interface PraiseRule {id:string;title:string;description:string;icon:string;stars:number;dailyLimit:number;active:boolean;featured:boolean;version:number;deleted?:boolean;deletedAt?:string}
 export type EarnMode = 'instant' | 'confirm';
 /** Guardian rules for stars earned by playing and learning. Every default pays nothing automatically. */
-export interface EarnSettings { gameMenu: boolean; chapterStars: number; gameMode: EarnMode; learningMode: EarnMode; dailyCap: number; version: number }
+export interface EarnSettings { gameMenu: boolean; chapterStars: number; gameMode: EarnMode; learningMode: EarnMode; dailyCap: number; version: number; rules?: Partial<Record<EarnRuleId, EarnRuleSetting>> }
+/** A guardian's choice for one rule of earn-rules.ts. A rule nobody saved is off. */
+export interface EarnRuleSetting { on: boolean; stars: number }
+/** One judged `earn/claim`. A rule that splits its stars leaves two records with the same key: 'now' and 'later'. */
+export interface EarnClaim { id: string; ruleId: EarnRuleId; key: string; label?: string; part: 'now' | 'later'; stars: number; status: 'paid' | 'pending' | 'dismissed' | 'none'; day: string; createdAt: string; praiseId?: string }
+export interface EarnOutcome { status: 'paid' | 'pending' | 'none'; stars: number; later?: number; weekly?: {status: 'paid' | 'pending'; stars: number} }
 export interface GameAward { id: string; chapterId: string; stars: number; status: 'paid' | 'pending' | 'dismissed' | 'none'; day: string; createdAt: string; praiseId?: string }
 export interface State {
   schema: 1; familyName: string; childName: string; balance: number; lifetimeEarned: number; goalRewardId: string | null;
-  praiseRules?: PraiseRule[]; praiseRulesVersion?: number; readPraiseIds?: string[]; gachaEnabled?: boolean; learning?: LearningState; learningLab?: LearningLabState; earn?: EarnSettings; gameAwards?: GameAward[];
+  praiseRules?: PraiseRule[]; praiseRulesVersion?: number; readPraiseIds?: string[]; gachaEnabled?: boolean; learning?: LearningState; learningLab?: LearningLabState; earn?: EarnSettings; gameAwards?: GameAward[]; earnClaims?: EarnClaim[];
   rewards: Reward[]; box: Box; praises: Praise[]; ledger: Ledger[]; inventory: Coupon[]; draws: Draw[];
 }
 export type Action =
@@ -43,14 +50,16 @@ export type Action =
   | {type: 'gacha/set-enabled'; enabled: boolean}
   | {type: 'earn/save-settings'; settings: Omit<EarnSettings, 'version'>; version: number}
   | {type: 'game/chapter-clear'; chapterId: string}
-  | {type: 'earn/confirm' | 'earn/dismiss'; awardId: string}
+  | {type: 'earn/confirm' | 'earn/dismiss'; awardId: string; note?: string}
+  | {type: 'earn/save-rules'; rules: Partial<Record<EarnRuleId, EarnRuleSetting>>; version: number}
+  | {type: 'earn/claim'; ruleId: EarnRuleId; key: string; label?: string}
   | {type: 'spend/shop'; rewardId: string; version: number}
   | {type: 'spend/draw'; quote: string}
   | {type: 'coupon/request' | 'coupon/cancel' | 'coupon/approve' | 'coupon/reject' | 'coupon/use'; id: string; note?: string; minutes?: number; usageVersion?: number}
   | {type: 'goal/set'; rewardId: string}
   | {type: 'profile/save'; familyName: string; childName: string};
 export interface Context { actor: Actor; now: string; newId: () => string; random: () => number }
-export interface Result { message: string; coupon?: Coupon; praiseId?: string; learningRunId?: string; coachReservationId?: string; earn?: {status: GameAward['status']; stars: number} }
+export interface Result { message: string; coupon?: Coupon; praiseId?: string; learningRunId?: string; coachReservationId?: string; earn?: {status: GameAward['status']; stars: number; later?: number; weekly?: {status: 'paid' | 'pending'; stars: number}} }
 export interface Transition { state: State; result: Result }
 export class DomainError extends Error {
   constructor(public code: string, message: string) { super(message); this.name = 'DomainError'; }
@@ -153,6 +162,85 @@ function payGame(s: State, ctx: Context, award: GameAward, auto: boolean): strin
   award.status = 'paid'; award.praiseId = praise.id;
   return praise.id;
 }
+/** The guardian's setting for a rule; anything unsaved or unreadable is off with the table's star count. */
+export function earnRuleFor(state: State, id: EarnRuleId): EarnRuleSetting {
+  const rule = earnRule(id), saved = earnFor(state).rules?.[id];
+  if (!rule) fail('INVALID_INPUT', '별 규칙을 확인해 주세요.');
+  return saved && typeof saved.on === 'boolean' && Number.isSafeInteger(saved.stars) && saved.stars >= 1 && saved.stars <= rule.maxStars ? {on: saved.on, stars: saved.stars} : {on: false, stars: rule.stars};
+}
+export function pendingEarnClaims(state: State): EarnClaim[] { return (state.earnClaims ?? []).filter(c => c.status === 'pending'); }
+/** Monday of the Korean week that holds `day` (YYYY-MM-DD). */
+export function weekStart(day: string): string {
+  const date = new Date(`${day}T00:00:00.000Z`);
+  return new Date(date.getTime() - (date.getUTCDay() + 6) % 7 * 86400000).toISOString().slice(0, 10);
+}
+/** Days of this Korean week with a finished session: claims of study rules and child runs of the learning lab. */
+export function studyDaysThisWeek(state: State, now: string): string[] {
+  const today = dayKey(now), start = weekStart(today), days = new Set<string>();
+  for (const claim of state.earnClaims ?? []) if (earnRule(claim.ruleId)?.study && claim.day >= start && claim.day <= today) days.add(claim.day);
+  for (const run of state.learningLab?.runs ?? []) if (run.day >= start && run.day <= today) days.add(run.day);
+  return [...days].sort();
+}
+/** What a finish screen can promise before the child starts: nothing is recorded. */
+export function earnPreview(state: State, id: EarnRuleId, now: string): {on: boolean; now: number; later: number; instant: boolean; leftToday: number | null} {
+  const rule = earnRule(id), setting = earnRuleFor(state, id), day = dayKey(now);
+  const used = (state.earnClaims ?? []).filter(c => c.ruleId === id && c.day === day && c.part === 'now' && c.status !== 'none').length;
+  const leftToday = rule!.perDay === null ? null : Math.max(0, rule!.perDay - used);
+  if (!setting.on || leftToday === 0) return {on: setting.on, now: 0, later: 0, instant: false, leftToday};
+  const split = splitStars(rule!, setting.stars), mode = rule!.source === 'game' ? earnFor(state).gameMode : earnFor(state).learningMode;
+  return {on: true, ...split, instant: split.now > 0 && earnDecision(state, split.now, mode, now) === 'paid', leftToday};
+}
+function payClaim(s: State, ctx: Context, claim: EarnClaim, auto: boolean, note = ''): string {
+  const rule = earnRule(claim.ruleId)!;
+  const reason = `${rule.praise}${claim.label ? ` (${claim.label})` : ''}${note ? ` · ${note}` : ''}`;
+  const praise: Praise = {id: ctx.newId(), actorId: ctx.actor.id, actorName: auto ? AUTO_SENDER : ctx.actor.name, stars: claim.stars, category: rule.source === 'game' ? '게임 모험' : '학습 노력', reason, createdAt: ctx.now, reversed: false, earnClaimId: claim.id, ...(auto ? {auto: true} : {})};
+  appendLedger(s, ctx, 'praise', claim.stars, reason, praise.id);
+  s.praises.push(praise); s.lifetimeEarned += claim.stars;
+  claim.status = 'paid'; claim.praiseId = praise.id;
+  return praise.id;
+}
+function outcomeOf(records: EarnClaim[]): EarnOutcome {
+  const visible = (c: EarnClaim): 'paid' | 'pending' | 'none' => c.status === 'dismissed' ? 'none' : c.status;
+  const first = records.find(c => c.part === 'now'), later = records.find(c => c.part === 'later');
+  if (!first) return later ? {status: visible(later), stars: later.stars} : {status: 'none', stars: 0};
+  return {status: visible(first), stars: first.stars, ...(later && later.status === 'pending' ? {later: later.stars} : {})};
+}
+/** Judges one finished thing exactly once, with the settings of that moment. Resends change nothing. */
+function claimEarn(s: State, ctx: Context, rule: EarnRule, key: string, label: string): EarnOutcome {
+  const all = s.earnClaims ?? [], known = all.filter(c => c.ruleId === rule.id && c.key === key);
+  if (known.length) return outcomeOf(known);
+  const day = dayKey(ctx.now), setting = earnRuleFor(s, rule.id);
+  const usedToday = all.filter(c => c.ruleId === rule.id && c.day === day && c.part === 'now' && c.status !== 'none').length;
+  const stars = setting.on && (rule.perDay === null || usedToday < rule.perDay) ? setting.stars : 0;
+  const split = splitStars(rule, stars), mode = rule.source === 'game' ? earnFor(s).gameMode : earnFor(s).learningMode;
+  const base = {ruleId: rule.id, key, ...(label ? {label} : {}), day, createdAt: ctx.now};
+  const records: EarnClaim[] = [];
+  if (split.now > 0 || split.later < 1) {
+    const claim: EarnClaim = {...base, id: ctx.newId(), part: 'now', stars: split.now, status: 'none'};
+    const decision = earnDecision(s, split.now, mode, ctx.now);
+    if (decision === 'paid') payClaim(s, ctx, claim, true); else claim.status = decision;
+    records.push(claim);
+  }
+  if (split.later > 0) records.push({...base, id: ctx.newId(), part: 'later', stars: split.later, status: 'pending'});
+  const cutoff = dayKey(new Date(new Date(ctx.now).getTime() - CLAIM_KEEP_DAYS * 86400000).toISOString());
+  s.earnClaims = [...all.filter(c => c.status === 'pending' || c.day >= cutoff || (earnRule(c.ruleId)?.once === true && c.ruleId !== WEEKLY_RULE)), ...records];
+  return outcomeOf(records);
+}
+/** "3 days this week" is filled, never lost: the server raises it once per week on the day it is reached. */
+function claimWeekly(s: State, ctx: Context): EarnOutcome['weekly'] {
+  const rule = earnRule(WEEKLY_RULE)!, week = weekStart(dayKey(ctx.now));
+  if (!earnRuleFor(s, rule.id).on || studyDaysThisWeek(s, ctx.now).length < WEEKLY_DAYS || (s.earnClaims ?? []).some(c => c.ruleId === rule.id && c.key === week)) return undefined;
+  const outcome = claimEarn(s, ctx, rule, week, '');
+  return outcome.status === 'none' ? undefined : {status: outcome.status, stars: outcome.stars};
+}
+function earnMessage(done: string, o: EarnOutcome): string {
+  const parts = [done];
+  if (o.status === 'paid') parts.push(`별 ${o.stars}개를 받았어요!`);
+  else if (o.status === 'pending') parts.push(`별 ${o.stars}개는 보호자가 확인해 줄 거예요.`);
+  if (o.later) parts.push(`별 ${o.later}개는 엄마 아빠의 칭찬과 함께 와요.`);
+  if (o.weekly) parts.push(o.weekly.status === 'paid' ? `이번 주 ${WEEKLY_DAYS}일을 채워서 별 ${o.weekly.stars}개를 더 받았어요!` : `이번 주 ${WEEKLY_DAYS}일을 채웠어요. 별 ${o.weekly.stars}개는 보호자가 확인해 줄 거예요.`);
+  return parts.join(' ');
+}
 /** Drawing stays hidden for legacy families until a guardian explicitly enables it. */
 export function isGachaEnabled(state: State): boolean { return state.gachaEnabled === true; }
 export function poolFor(state: State) {
@@ -222,7 +310,12 @@ export function applyAction(original: State, input: unknown, ctx: Context): Tran
           appendLedger(s,ctx,'praise',run.stars,reason,praise.id);
           s.praises.push(praise);s.lifetimeEarned+=run.stars;
           return praise.id;
-        }});break;
+        }});
+      if(action.type==='learning-lab/complete-child'){
+        const weekly=claimWeekly(s,ctx);
+        if(weekly){result.earn={...(result.earn??{status:'none',stars:0}),weekly};result.message=earnMessage(result.message,{status:'none',stars:0,weekly});}
+      }
+      break;
     }
     case 'learning/save-draft':
     case 'learning/complete-preview':
@@ -406,7 +499,7 @@ export function applyAction(original: State, input: unknown, ctx: Context): Tran
       integer(next.chapterStars,0,5,'챕터 별은 0~5개의 정수로 정해 주세요.');
       integer(next.dailyCap,1,20,'하루 자동 지급 한도는 1~20개의 정수로 정해 주세요.');
       for(const mode of [next.gameMode,next.learningMode])if(mode!=='instant'&&mode!=='confirm')fail('INVALID_INPUT','별 지급 방식을 확인해 주세요.');
-      s.earn={gameMenu:next.gameMenu,chapterStars:next.chapterStars,gameMode:next.gameMode,learningMode:next.learningMode,dailyCap:next.dailyCap,version:current.version+1};
+      s.earn={gameMenu:next.gameMenu,chapterStars:next.chapterStars,gameMode:next.gameMode,learningMode:next.learningMode,dailyCap:next.dailyCap,version:current.version+1,...(current.rules?{rules:current.rules}:{})};
       result={message:'별 모으기 설정을 저장했어요. 지금부터 새로 하는 활동에 적용돼요.'};break;
     }
     case 'game/chapter-clear': {
@@ -423,9 +516,43 @@ export function applyAction(original: State, input: unknown, ctx: Context): Tran
       result={message:decision==='paid'?`${order}장을 끝내고 별 ${stars}개를 받았어요!`:decision==='pending'?`${order}장을 끝냈어요. 별 ${stars}개는 보호자가 확인해 줄 거예요.`:`${order}장을 끝냈어요.`,
         earn:{status:decision,stars},...(award.praiseId?{praiseId:award.praiseId}:{})};break;
     }
+    case 'earn/save-rules': {
+      allow(ctx.actor,['admin']);
+      const current=earnFor(s),next=action.rules;
+      if(!next||typeof next!=='object'||Array.isArray(next))fail('INVALID_INPUT','별 규칙을 확인해 주세요.');
+      if(action.version!==current.version)fail('QUOTE_CHANGED','다른 기기에서 별 모으기 설정을 바꿨어요. 최신 설정을 확인해 주세요.');
+      if(current.version>=Number.MAX_SAFE_INTEGER)fail('LIMIT','설정 버전 한도에 도달했어요.');
+      const rules:Partial<Record<EarnRuleId,EarnRuleSetting>>={...(current.rules??{})};
+      for(const [id,value] of Object.entries(next)){
+        const rule=earnRule(id);
+        if(!rule||!value||typeof value!=='object'||typeof value.on!=='boolean')fail('INVALID_INPUT','별 규칙을 확인해 주세요.');
+        integer(value.stars,1,rule.maxStars,`「${rule.title}」의 별은 1~${rule.maxStars}개의 정수로 정해 주세요.`);
+        rules[rule.id]={on:value.on,stars:value.stars};
+      }
+      s.earn={...current,rules,version:current.version+1};
+      result={message:'별 규칙을 저장했어요. 지금부터 새로 끝내는 활동에 적용돼요.'};break;
+    }
+    case 'earn/claim': {
+      allow(ctx.actor,['child']);
+      const rule=earnRule(action.ruleId);
+      if(!rule||rule.server)fail('INVALID_INPUT','별 규칙을 확인해 주세요.');
+      const key=text(action.key,'활동 번호',80),label=action.label===undefined?'':text(action.label,'활동 이름',40,true);
+      const outcome=claimEarn(s,ctx,rule,key,label);
+      const weekly=rule.study?claimWeekly(s,ctx):undefined;
+      const earn:EarnOutcome={...outcome,...(weekly?{weekly}:{})};
+      const praiseId=(s.earnClaims??[]).find(c=>c.ruleId===rule.id&&c.key===key&&c.praiseId)?.praiseId;
+      result={message:earnMessage('끝까지 해냈어요!',earn),earn,...(praiseId?{praiseId}:{})};break;
+    }
     case 'earn/confirm': case 'earn/dismiss': {
       allow(ctx.actor,['admin']);
       const award=(s.gameAwards??[]).find(a=>a.id===action.awardId);
+      const claim=award?undefined:(s.earnClaims??[]).find(c=>c.id===action.awardId);
+      if(claim){
+        if(claim.status!=='pending')fail('INVALID_STATE','이미 처리한 기록이에요. 최신 목록을 확인해 주세요.');
+        if(action.type==='earn/dismiss'){claim.status='dismissed';result={message:'이 기록은 별 없이 닫았어요.'};break;}
+        const note=action.note===undefined?'':text(action.note,'칭찬 말',100,true);
+        result={message:`확인하고 칭찬 별 ${claim.stars}개를 보냈어요!`,praiseId:payClaim(s,ctx,claim,false,note)};break;
+      }
       if(!award)fail('NOT_FOUND','확인할 별 기록을 찾지 못했어요.');
       if(award.status!=='pending')fail('INVALID_STATE','이미 처리한 기록이에요. 최신 목록을 확인해 주세요.');
       if(action.type==='earn/dismiss'){award.status='dismissed';result={message:'이 기록은 별 없이 닫았어요.'};break;}

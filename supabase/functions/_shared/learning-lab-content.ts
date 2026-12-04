@@ -1,26 +1,31 @@
 import {PHONICS_UNITS,buildPhonicsSteps} from './phonics-curriculum.ts';
+import {buildDictationSteps,normalizeDictation,type DictationLevel} from './dictation-content.ts';
 /** Reviewed, deterministic guardian-preview curriculum. No transcripts or rewards. */
 export const LAB_CONTENT_VERSION = '2026-11-02.2';
-export type LabLessonId = 'english-conversation'|'english-phonics'|'english-words'|'english-reading'|'math-calculation'|'math-transfer'|'math-clock'|'math-calendar'|'math-groups'|'math-patterns';
+export type LabLessonId = 'english-conversation'|'english-phonics'|'english-words'|'english-reading'|'math-calculation'|'math-transfer'|'math-clock'|'math-calendar'|'math-groups'|'math-patterns'|'korean-dictation';
 export type LabHelp = 'none'|'replay'|'hint'|'model';
 export interface LabSettings {
   phonicsUnit?:string; topic:'play'|'shop'|'build'; phonics:'ai-ay'|'silent-e'|'cvc'; conversationSupport:'guided'|'light';
   addition:'no-regroup'|'regroup'|'mixed'; subtraction:'no-regroup'|'regroup'|'mixed';
   moneyUnit:100|1000|10000; clockLevel:1|2|3; calendarLevel:1|2; groupSize:2|3; patternLevel:1|2;
+  /** 받아쓰기 단계. Level 1 is stored as absent, so settings saved before this field stay byte-identical. */
+  dictationLevel?:DictationLevel;
 }
 export const DEFAULT_LAB_SETTINGS:LabSettings = Object.freeze({phonicsUnit:'01',topic:'play',phonics:'ai-ay',conversationSupport:'guided',addition:'mixed',subtraction:'mixed',moneyUnit:1000,clockLevel:1,calendarLevel:1,groupSize:2,patternLevel:1});
 const SETTING_VALUES:Record<keyof LabSettings, readonly (string|number)[]> = {
   phonicsUnit:PHONICS_UNITS.map(unit=>unit.id),topic:['play','shop','build'], phonics:['ai-ay','silent-e','cvc'], conversationSupport:['guided','light'],
   addition:['no-regroup','regroup','mixed'], subtraction:['no-regroup','regroup','mixed'],
-  moneyUnit:[100,1000,10000], clockLevel:[1,2,3], calendarLevel:[1,2], groupSize:[2,3], patternLevel:[1,2],
+  moneyUnit:[100,1000,10000], clockLevel:[1,2,3], calendarLevel:[1,2], groupSize:[2,3], patternLevel:[1,2], dictationLevel:[1,2,3,4,5],
 };
 function record(value:unknown):value is Record<string,unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value) && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 }
 export function validateLabSettings(value:unknown):LabSettings {
   if (!record(value) || Reflect.ownKeys(value).some(k=>typeof k!=='string'||!Object.hasOwn(SETTING_VALUES,k))) throw new Error('학습 설정 형식이 올바르지 않아요.');
-  const normalized={...value,phonicsUnit:value.phonicsUnit??'01'};
+  const normalized:Record<string,unknown>={...value,phonicsUnit:value.phonicsUnit??'01'};
+  if (normalized.dictationLevel===1) delete normalized.dictationLevel;
   for (const key of Object.keys(SETTING_VALUES) as (keyof LabSettings)[]) {
+    if (key==='dictationLevel' && !Object.hasOwn(normalized,key)) continue;
     if (!Object.hasOwn(normalized,key) || !SETTING_VALUES[key]!.includes((normalized as Record<string,unknown>)[key] as string|number)) throw new Error(`학습 설정을 확인해 주세요: ${key}`);
   }
   return normalized as unknown as LabSettings;
@@ -40,8 +45,10 @@ export interface LabNumberStep extends LabBaseStep {kind:'number';answer:string;
 export interface LabChoiceStep extends LabBaseStep {kind:'choice';options:{id:string;label:string}[];answer:string;}
 export interface LabPracticeStep extends LabBaseStep {kind:'practice';mode:'model'|'recall'|'read'|'transfer-read'|'conversation';target:string;speech:string;cue:string;helperWords:string[];}
 export interface LabSpellingStep extends LabBaseStep {kind:'spelling';mode:'copy'|'recall';target:string;answer:string;letters:string[];}
-export type LabStep = LabNumberStep|LabChoiceStep|LabPracticeStep|LabSpellingStep;
-export interface LabLesson {id:LabLessonId;subject:'english'|'math';title:string;description:string;goal:string;icon:string;steps:LabStep[];}
+/** Hear Korean read aloud by the device, then type it. `answer` is the comparison form of `target`. */
+export interface LabDictationStep extends LabBaseStep {kind:'dictation';target:string;speech:string;icon:string;answer:string;}
+export type LabStep = LabNumberStep|LabChoiceStep|LabPracticeStep|LabSpellingStep|LabDictationStep;
+export interface LabLesson {id:LabLessonId;subject:'english'|'math'|'korean';title:string;description:string;goal:string;icon:string;steps:LabStep[];}
 export const LAB_CATALOG:ReadonlyArray<Omit<LabLesson,'steps'>> = Object.freeze([
   {id:'english-conversation',subject:'english',title:'AI 영어 회화',description:'한 대화 화면에서 글이나 목소리로 말하고 AI의 글·음성 답변을 함께 받아요.',goal:'한 단어 또는 짧은 문장으로 뜻을 전하고 이어서 답해요.',icon:'💬'},
   {id:'english-phonics',subject:'english',title:'파닉스 · 듣고 읽고 쓰기',description:'15분 파닉스 참고 · 두 단어씩 순서대로 듣기, 읽기, 쓰기, 문장과 복습을 이어가요.',goal:'소리·글자·뜻을 연결하고 스스로 읽고 써 봐요.',icon:'🔤'},
@@ -53,6 +60,7 @@ export const LAB_CATALOG:ReadonlyArray<Omit<LabLesson,'steps'>> = Object.freeze(
   {id:'math-calendar',subject:'math',title:'달력으로 날짜 생각하기',description:'며칠 뒤 날짜를 달 안이나 다음 달에서 찾아요.',goal:'월의 길이와 해의 경계를 달력에서 확인해요.',icon:'📅'},
   {id:'math-groups',subject:'math',title:'같은 수씩 묶기',description:'2개 또는 3개씩 묶은 그림을 덧셈과 곱셈에 연결해요.',goal:'묶음 수와 한 묶음의 수를 구분해요.',icon:'🧺'},
   {id:'math-patterns',subject:'math',title:'규칙을 읽고 빈칸 채우기',description:'명시된 한 가지 규칙으로 수 배열의 빈칸을 채워요.',goal:'같은 변화와 번갈아 바뀌는 변화를 설명해요.',icon:'🔎'},
+  {id:'korean-dictation',subject:'korean',title:'한글 받아쓰기',description:'기기가 읽어 주는 낱말이나 문장을 듣고 한글로 받아써요. 한 번에 5개예요.',goal:'소리와 다르게 쓰는 받침과 헷갈리는 맞춤법을 바르게 써요.',icon:'📝'},
 ].map(item => Object.freeze(item)) as ReadonlyArray<Omit<LabLesson,'steps'>>);
 
 type Random = (min:number,max:number)=>number;
@@ -270,6 +278,7 @@ export function buildLabLesson(id:LabLessonId,settings:LabSettings,seed:number):
     case 'math-calendar': steps=calendars(validated,rng,seed);break;
     case 'math-groups': steps=groups(validated,rng);break;
     case 'math-patterns': steps=patterns(validated,rng);break;
+    case 'korean-dictation': steps=buildDictationSteps(validated.dictationLevel??1,rng);break;
   }
   return {...meta,steps};
 }
@@ -338,7 +347,7 @@ export function evaluateLabAnswers(lesson:LabLesson,answers:unknown):LabEvaluati
       if (Object.hasOwn(answer,'value') && typeof answer.value!=='string') throw new Error('입력 답을 확인해 주세요.');
       let normalized='';
       if (typeof answer.value==='string') {
-        normalized=step.kind==='number'?normalizeLabAnswer(answer.value,step.format):step.kind==='spelling'?normalizeSpelling(answer.value):answer.value;
+        normalized=step.kind==='number'?normalizeLabAnswer(answer.value,step.format):step.kind==='spelling'?normalizeSpelling(answer.value):step.kind==='dictation'?normalizeDictation(answer.value):answer.value;
         if (!normalized || (step.kind==='choice'&&!step.options.some(o=>o.id===normalized))) throw new Error('올바른 답 형식이 아니에요.');
       }
       if (normalized===step.answer) {

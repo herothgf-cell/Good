@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>08 한글 받아쓰기 v1 | 연준이의 칭찬 별나라</title><link rel="stylesheet" href="plan.css"></head>
+<body><div class="wrap">
+<header class="doc"><div class="line"><span class="num">08</span><span>연준이의 칭찬 별나라 · 기획서</span><span class="tag v">v1</span><span class="tag">신규</span><span class="tag">초안 2026-12-04</span></div>
+<h1>한글 받아쓰기</h1><p>기기가 읽어 주는 낱말과 문장을 듣고 한글로 받아쓰는 국어 학습. 맞춤법 연습을 별과 잇는다</p></header>
+
+<h2>구현 현황 (2026-12-04 기준)</h2>
+<div class="tw"><table>
+<tr><th>장</th><th>내용</th><th>상태</th><th>비고</th></tr>
+<tr><td>2</td><td>다섯 단계의 낱말·문장 136개</td><td><span class="st ok">구현됨</span></td><td><code>dictation-content.ts</code></td></tr>
+<tr><td>3</td><td>듣기, 한글 입력, 채점, 힌트, 결과 화면</td><td><span class="st ok">구현됨</span></td><td><code>dev</code> 브랜치. 휴대폰 화면 기준</td></tr>
+<tr><td>4</td><td>별 지급 (기존 학습 별 흐름)</td><td><span class="st ok">구현됨</span></td><td>서버 재배포 뒤부터 동작</td></tr>
+<tr><td>5</td><td>보호자 설정: 단계 고르기, 아이에게 열기</td><td><span class="st ok">구현됨</span></td><td></td></tr>
+<tr><td>6</td><td>틀린 낱말 다시 나오기, 단계 자동 조절, 손글씨</td><td><span class="st new">기획</span></td><td>다음 단계</td></tr>
+</table></div>
+<p class="note">아이 화면의 받아쓰기는 Edge Function <code>family-action</code>(good-praise)을 다시 배포해야 저장되고 별이 나갑니다. 배포 전에는 보호자 설정 저장 단계에서 서버가 거절하므로, 기존 영어·수학 학습에는 영향이 없습니다.</p>
+
+<h2>1. 받아쓰기는 학습인가, 게임인가</h2>
+<p><b>학습입니다.</b> 받아쓰기는 정답이 하나로 정해져 있고, 단계가 교과 순서를 따르며, 무엇을 틀렸는지가 다음에 연습할 것을 알려 줍니다. 그래서 영어·수학과 나란히 <b>국어</b> 과목으로 "배우기"에 넣었고, 별도 같은 학습 별 규칙을 씁니다.</p>
+<ul>
+<li>게임 쪽(<a href="04_game_v1.html">04</a>)에는 한글 <b>타자 연습</b>이 따로 갑니다. 타자는 빠르기와 손의 익숙함을 기르고, 받아쓰기는 바른 맞춤법을 기릅니다. 목적이 달라 둘을 섞지 않습니다.</li>
+<li>나중에 블록 세계 게임이 생기면 받아쓰기 단계를 게임이 읽어 "간판 글자 쓰기" 같은 퀘스트로 쓸 수 있습니다. 문제 은행은 서버와 화면이 같이 쓰는 한 파일에 두었습니다.</li>
+</ul>
+
+<h2>2. 단계와 문제 <span class="st ok">구현됨</span></h2>
+<p>초등 1~2학년 급수 받아쓰기의 흔한 순서를 따릅니다. 한 번에 <b>5개</b>, 3분 안쪽입니다.</p>
+<div class="tw"><table>
+<tr><th>단계</th><th>내용</th><th>예</th><th>개수</th><th>도움말의 초점</th></tr>
+<tr><td>1</td><td>받침 없는 낱말</td><td>나무, 토끼, 시계</td><td>26</td><td>쌍자음(ㄲ, ㅃ), 겹모음(ㅘ, ㅢ, ㅖ, ㅐ/ㅔ)</td></tr>
+<tr><td>2</td><td>받침 있는 낱말 (소리 그대로)</td><td>연필, 친구, 운동장</td><td>26</td><td>글자마다 어떤 받침인지</td></tr>
+<tr><td>3</td><td>소리와 글자가 다른 낱말</td><td>음악[으막], 놀이터[노리터]</td><td>26</td><td>받침이 뒤로 넘어가 들려도 제자리에 쓰기</td></tr>
+<tr><td>4</td><td>헷갈리는 받침과 낱말</td><td>닭, 많아요, 괜찮아요, 며칠</td><td>32</td><td>겹받침, ㅎ 받침, 자주 틀리는 맞춤법</td></tr>
+<tr><td>5</td><td>짧은 문장</td><td>책을 읽어요.</td><td>26</td><td>문장 속 맞춤법과 띄어 쓸 자리</td></tr>
+</table></div>
+<ul>
+<li>문제는 고정된 검수 목록에서 무작위로 5개를 뽑습니다. AI가 그 자리에서 만들지 않습니다.</li>
+<li>낱말마다 그림 하나와 맞춤법 도움말 한 줄이 있습니다. 그림은 소리가 비슷한 낱말(걸음/거름)의 뜻을 알려 주는 용도입니다.</li>
+<li><b>띄어쓰기와 문장 부호는 채점하지 않습니다.</b> 지금 나이에는 글자를 바르게 쓰는 것이 먼저이고, 휴대폰 자판에서 띄어쓰기 실수로 틀리면 의욕만 꺾입니다. 대신 정답과 힌트의 빈칸에서 띄어 쓴 모양을 보여 줍니다.</li>
+</ul>
+
+<h2>3. 한 문제의 흐름 <span class="st ok">구현됨</span></h2>
+<div class="flow">
+<div><b>듣는다</b>화면이 열리면 바로 읽어 준다. "듣기"와 "천천히"는 몇 번이든</div>
+<div><b>쓴다</b>휴대폰 한글 자판으로 쓰고 "확인"</div>
+<div class="s"><b>틀리면</b>몇 번째 글자인지만 알려 준다. 두 번 틀리면 힌트가 열린다</div>
+<div class="s"><b>맞으면</b>바른 글자를 크게 보여 주고 다음으로</div>
+</div>
+<div class="shots">
+<figure><img src="img/dictation_home.jpg" alt="아이 홈의 오늘의 모험에 받아쓰기 카드"><figcaption><b>아이 홈</b> 오늘의 모험에 국어 카드가 생긴다</figcaption></figure>
+<figure><img src="img/dictation_listen.jpg" alt="듣기 버튼과 입력 칸"><figcaption><b>듣고 쓰기</b> 버튼 둘, 입력 칸 하나</figcaption></figure>
+<figure><img src="img/dictation_hint.jpg" alt="두 번 틀린 뒤 글자 칸과 도움말"><figcaption><b>힌트</b> 글자 수 칸과 맞춤법 도움말</figcaption></figure>
+<figure><img src="img/dictation_done.jpg" alt="끝낸 화면과 오늘 쓴 말 목록"><figcaption><b>끝</b> 별과 오늘 쓴 말</figcaption></figure>
+</div>
+<div class="tw"><table>
+<tr><th>상황</th><th>화면이 하는 일</th><th>기록</th></tr>
+<tr><td>한 번에 맞힘</td><td>"맞았어요! 바르게 썼어요."</td><td>스스로 ⭐</td></tr>
+<tr><td>다시 듣기, 천천히 듣기</td><td>횟수 제한 없음</td><td>도움으로 치지 않음. 다시 듣는 것은 받아쓰기의 일부</td></tr>
+<tr><td>틀림</td><td>"2번째 글자를 다시 들어 봐요." 또는 "글자 수가 달라요. 3글자예요."</td><td>정답은 보여 주지 않음</td></tr>
+<tr><td>두 번 틀림, 또는 힌트 누름</td><td>글자 수만큼 빈칸 + 맞춤법 도움말</td><td>도움받아 ✓</td></tr>
+<tr><td>정답 보고 따라 쓰기</td><td>정답을 보여 주고 그대로 따라 쓴다</td><td>도움받아 ✓</td></tr>
+<tr><td>다음에 다시 할래요</td><td>쓰지 않고 넘어간다 (힌트나 정답을 본 뒤에만)</td><td>다시 연습 ↻</td></tr>
+</table></div>
+<p class="status"><b>ADHD를 고려한 점</b> (근거는 <a href="03_math_v1.html">03</a> 2장): 한 화면에 할 일 하나, 5개로 짧게, 틀려도 바로 다음 행동을 알려 주고, 막히면 화면이 먼저 도와주며, 끝내면 그 자리에서 별을 보여 줍니다. 시간 제한과 점수는 없습니다.</p>
+
+<h3>읽어 주는 목소리</h3>
+<div class="tw"><table>
+<tr><th>안</th><th>방식</th><th>좋은 점</th><th>부담</th></tr>
+<tr><td><b>가. 기기의 한국어 음성 (채택)</b></td><td>휴대폰에 들어 있는 음성 합성으로 읽는다</td><td>무료, 즉시 재생, 서버와 OpenAI가 필요 없다. 아이 목소리나 글이 밖으로 나가지 않는다</td><td>기기마다 목소리가 다르다. 한국어 음성이 없는 기기에서는 소리가 나지 않는다</td></tr>
+<tr><td>나. AI 음성 (OpenAI)</td><td>파닉스처럼 서버가 음성을 만들어 보낸다</td><td>목소리가 자연스럽고 기기마다 같다</td><td>요청마다 비용, 1~3초 기다림, 서버 개발과 배포. OpenAI 사용 한도가 끝나면 받아쓰기도 멈춘다</td></tr>
+<tr><td>다. 미리 녹음한 파일</td><td>136개 음성을 만들어 앱에 넣는다</td><td>가장 안정적이고 빠르다</td><td>문제를 고칠 때마다 다시 만들어야 한다</td></tr>
+</table></div>
+<p>가로 시작했습니다. 한국어 음성이 없는 기기에서는 안내 문구가 나오고, 보호자가 읽어 주거나 "정답 보고 따라 쓰기"로 이어 갈 수 있습니다. 연준이 휴대폰에서 발음이 어색한 낱말(특히 3~4단계)이 있으면 그 낱말만 다로 바꾸는 것을 권합니다.</p>
+
+<h2>4. 별 <span class="st ok">구현됨</span></h2>
+<ul>
+<li>새 규칙을 만들지 않고 <b>지금의 학습 별 흐름</b>을 그대로 씁니다. 보호자가 "연준이에게 열기"에서 정한 하루 횟수와 별 수가 받아쓰기에도 적용됩니다(영어·수학과 합쳐서 셉니다).</li>
+<li>별은 <b>맞힌 수가 아니라 끝까지 한 것</b>에 줍니다(<a href="05_star_economy_v1.html">05</a> 1장). 다섯 개를 모두 지나가면 한 번 끝낸 것입니다.</li>
+<li>바로 줄지 보호자 확인 뒤에 줄지는 "별 모으기 설정"을 따르고, 하루 횟수를 넘겨도 연습은 계속할 수 있습니다.</li>
+<li>서버가 정답을 다시 확인합니다. 답이 틀린 채로는 완료가 기록되지 않고, 같은 기록을 두 번 보내도 별은 한 번만 나갑니다.</li>
+</ul>
+<p class="note">별 경제 작업에서 준비 중인 새 규칙(<code>earn/claim</code>의 받아쓰기 세트 1개, 단계 상승 3개)은 <code>dev</code>에 올라오면 옮겨 붙입니다. 그때는 두 번 지급되지 않도록 지금 흐름의 별을 끄고 바꿉니다.</p>
+
+<h2>5. 보호자가 하는 일 <span class="st ok">구현됨</span></h2>
+<ol>
+<li>배우기 → "영역별 다음 활동 설정" → <b>국어 · 받아쓰기 단계</b>를 고르고 저장합니다. 처음 값은 1단계입니다.</li>
+<li>"연준이에게 열기"에서 <b>📝 한글 받아쓰기</b>를 체크하고 저장합니다.</li>
+<li>위쪽 "국어 · 듣고 바르게 쓰기"의 테스트 시작으로 먼저 해 볼 수 있습니다(별 없음).</li>
+<li>"연준이의 최근 활동"과 "영역별 연습 기록"에서 단계별로 스스로 쓴 수와 다시 연습할 수를 봅니다.</li>
+</ol>
+
+<h2>6. 다음 단계 <span class="st new">기획</span></h2>
+<div class="tw"><table>
+<tr><th>일</th><th>내용</th><th>왜</th></tr>
+<tr><td>틀린 낱말 다시 나오기</td><td>도움을 받았거나 넘긴 낱말을 기억해 다음 회차에 1~2개 섞는다. 두 번 연속 혼자 쓰면 뺀다</td><td>받아쓰기 효과의 대부분은 틀린 것을 다시 쓰는 데서 나온다</td></tr>
+<tr><td>단계 자동 조절</td><td>최근 3회에서 혼자 쓴 것이 80% 이상이면 올리기를 제안, 40% 아래면 내리기를 제안</td><td>지금은 보호자가 직접 바꾼다. 영어·수학의 적응 방식과 맞춘다</td></tr>
+<tr><td>틀린 글자 짚어 주기</td><td>틀린 뒤 정답을 볼 때 달랐던 글자를 색으로 표시</td><td>"어디가" 다른지 한눈에</td></tr>
+<tr><td>손글씨 받아쓰기</td><td>파닉스의 손글씨 연습판처럼 손가락으로 쓰고 스스로 맞춰 본다(자동 채점 없음)</td><td>학교 받아쓰기는 손으로 쓴다</td></tr>
+<tr><td>우리 집 낱말</td><td>보호자가 학교 급수표의 낱말을 직접 넣는다</td><td>학교 시험 준비에 바로 쓴다</td></tr>
+<tr><td>문장 단계 넓히기</td><td>띄어쓰기를 채점하는 6단계, 긴 문장</td><td>2학년 뒤쪽 내용</td></tr>
+</table></div>
+
+<h2>7. 미결 사항</h2>
+<div class="ask"><ul>
+<li><b>시작 단계</b>: 연준이가 지금 어디쯤인지. 모르면 1단계로 두고 보호자 테스트로 한 번씩 해 보신 뒤 정하면 됩니다.</li>
+<li><b>띄어쓰기</b>: 5단계에서도 채점하지 않는 지금 방식으로 갈지.</li>
+<li><b>목소리</b>: 연준이 휴대폰에서 들어 보고 3장의 가로 충분한지.</li>
+<li><b>학교 급수표</b>: 학교에서 받은 받아쓰기 급수표가 있으면 그 낱말로 문제 은행을 맞출 수 있습니다.</li>
+</ul></div>
+
+<h2>8. 구현 메모</h2>
+<ul>
+<li>문제 은행과 채점 규칙: <code>supabase/functions/_shared/dictation-content.ts</code>. 화면: <code>src/learning-dictation.ts</code>, 음성: <code>src/learning-speech.ts</code>.</li>
+<li>받아쓰기 단계는 학습 설정의 선택 항목이고 1단계는 저장하지 않습니다. 그래서 받아쓰기를 쓰지 않는 한 기존 설정과 기록의 모양이 바뀌지 않고, 운영 화면(<code>main</code>)과 서버가 그대로 맞습니다.</li>
+<li>학습 내용 버전은 올리지 않았습니다. 올리면 같은 서버를 쓰는 운영 화면의 진행 중 학습이 끊깁니다.</li>
+<li>답은 한글 음절만 남겨 비교합니다(공백, 마침표, 물음표 등은 버림). 한글이 아닌 입력은 서버가 받지 않습니다.</li>
+<li>테스트: <code>tests/dictation.test.mjs</code> (문제 은행 검사, 채점, 별 지급, 아이 화면 흐름, 음성 없는 기기).</li>
+</ul>
+
+<nav class="foot"><a href="07_ux_review_v1.html">← 07 UI/UX 검토</a><a href="index.html">목록</a><span></span></nav>
+</div></body></html>
