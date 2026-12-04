@@ -59,5 +59,7 @@ soft('Game save migration applied and anonymous access denied',()=>{
 const actions=preflight.headers.get('x-good-actions')??'';
 if(actions.split(',').includes('game-v1'))console.log('PASS family-action serves game chapter stars');
 else console.log('WARN family-action does not announce game-v1: redeploy supabase/deploy/good-praise.ts (game stars are not paid until then)');
+if(actions.split(',').includes('earn-rules-v1'))console.log('PASS family-action serves the star rules of plan 05');
+else console.log('WARN family-action does not announce earn-rules-v1: redeploy family-action (new learning and island stars are not paid until then)');
 
 if(failures.length){console.log('Failed checks:',failures.join(' / '));process.exit(1);}
