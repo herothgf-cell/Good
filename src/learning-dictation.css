@@ -1,0 +1,20 @@
+/* 한글 받아쓰기: one word at a time, big listen button first, the keyboard right below it. */
+.dictation{display:grid;gap:14px;justify-items:center;margin:10px 0}
+.dictation-picture{font-size:64px;line-height:1}
+.dictation-listen{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;width:100%}
+.dictation-listen .lab-button{min-height:56px;font-size:18px;padding:10px 22px;flex:1 1 130px;max-width:220px}
+.dictation-form{width:100%}
+.dictation-form input{font-size:26px;letter-spacing:.04em;text-align:center;min-height:56px}
+.dictation-target{font-size:32px;font-weight:800;letter-spacing:.06em;margin:0;padding:10px 18px;border-radius:14px;background:#fff7dc;color:#4a3b12;word-break:keep-all;text-align:center}
+.dictation-target.dictation-right{background:#e4f5ea;color:#1d5c38}
+.dictation-boxes{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+.dictation-boxes span{display:flex;gap:4px}
+.dictation-boxes i{width:34px;height:34px;border:2px solid #c9b8e3;border-radius:8px;background:#fff}
+.dictation-result{list-style:none;margin:14px auto;padding:0;display:grid;gap:8px;max-width:360px;text-align:left}
+.dictation-result li{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;background:#f8f6fb}
+.dictation-result li.alone{background:#fff7dc}
+.dictation-result strong{flex:1;font-size:20px;word-break:keep-all}
+.dictation-result small{color:#6b5a78;font-size:13px;flex:none}
+.kid-card.kid-korean{border-color:#f3d9b8}.kid-korean .kid-state{color:#a2560f}
+.today-job.today-korean{border-color:#f3d9b8}.today-korean .today-go{background:#b8651a}.today-job.today-korean.done .today-go{background:#efe9f6;color:#6b5a78}
+@media(max-width:600px){.dictation-picture{font-size:52px}.dictation-target{font-size:28px}.dictation-boxes i{width:28px;height:28px}}
