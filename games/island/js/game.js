@@ -105,6 +105,16 @@ function breakTile(tx,ty){
   const t=at(tx,ty),drop=TILE[t].drop;
   grid[ty*W+tx]=afterMine(grid,tx,ty);burst(tx,ty,COLOR[t]??'#fff');beep(180,.08,'square',.05);
   if(drop){S.mined[drop]=(S.mined[drop]??0)+1;gain(drop,1,tx,ty);}
+  if(t===T.TRUNK)dropLeaves(tx,ty);
+}
+/** 줄기가 사라지면 붙어 있던 잎도 진다(줄기에서 두 칸 안에 있는 잎만 남는다). */
+function dropLeaves(tx,ty){
+  for(let y=ty-4;y<=ty+3;y++)for(let x=tx-4;x<=tx+4;x++){
+    if(at(x,y)!==T.LEAF)continue;
+    let held=false;
+    for(let dy=-2;dy<=2&&!held;dy++)for(let dx=-2;dx<=2;dx++)if(at(x+dx,y+dy)===T.TRUNK){held=true;break;}
+    if(!held){grid[y*W+x]=T.AIR;if(Math.random()<.4)burst(x,y,COLOR[T.LEAF]);}
+  }
 }
 function place(tx,ty){
   const item=S.sel,t=ITEMS[item]?.place;
@@ -194,7 +204,7 @@ function benchSheet(){
     const got=Object.entries(gained).map(([k,n])=>`${ITEMS[k].icon}×${n}`).join(' ');
     toast(r.tool?`${r.icon} ${r.name} 완성!${bonus?` 재료도 아꼈어 ${got}`:''}`:`${got} 만들었어!${bonus?' (문제 보너스 포함)':''}`);
     beep(660,.12,'triangle',.06);hud();persist();checkQuests();
-    if(RECIPES.some(x=>canCraft(x,S.inv,S.pick)))benchSheet();
+    if(!dialogOpen()&&RECIPES.some(x=>canCraft(x,S.inv,S.pick)))benchSheet();
   });
 }
 

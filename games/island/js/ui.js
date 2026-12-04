@@ -18,7 +18,7 @@ export function sheet(html,{onClose,wide=false,label='알림'}={}){
   const close=value=>{if(closed)return;closed=true;openCount--;wrap.remove();onClose?.(value);};
   wrap.addEventListener('click',e=>{const b=e.target.closest('[data-close]');if(b)close(b.dataset.close);});
   layer().append(wrap);openCount++;
-  wrap.querySelector('button,[tabindex]')?.focus({preventScroll:true});
+  wrap.firstElementChild.tabIndex=-1;wrap.firstElementChild.focus({preventScroll:true});
   return {el:wrap.firstElementChild,close};
 }
 export function speak(word){
@@ -41,7 +41,7 @@ export function askProblem(p,{skip='그냥 지나가기',left=null}={}){
         if(stage==='choose')return `<div class="label-top"><span class="label-icon">${p.icon}</span><button class="btn sound" data-speak aria-label="소리 듣기">🔊 듣기</button></div><div class="choices">${p.choices.map(c=>`<button class="choice word" data-answer="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
         return `<div class="label-top"><span class="label-icon">${p.icon}</span><button class="btn sound" data-speak aria-label="소리 듣기">🔊 듣기</button></div><p class="ask">글자 블록으로 이름표를 써 봐.</p><div class="slots">${p.word.split('').map((c,i)=>`<span class="slot">${spelled[i]??''}</span>`).join('')}</div><div class="choices letters">${p.letters.map((c,i)=>`<button class="choice letter" data-letter="${esc(c)}" data-i="${i}">${esc(c)}</button>`).join('')}</div>`;
       }
-      return `<p class="equation">${esc(p.equation).replace('□',`<b class="blank">${input||'□'}</b>`)}</p><div class="keypad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button class="key" data-digit="${n}">${n}</button>`).join('')}<button class="key" data-back aria-label="지우기">⌫</button><button class="key" data-digit="0">0</button><button class="key ok" data-ok>확인</button></div>`;
+      return `<p class="equation${p.equation.length>14?' long':''}">${esc(p.equation).replace('□',`<b class="blank">${input||'?'}</b>`)}</p><div class="keypad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button class="key" data-digit="${n}">${n}</button>`).join('')}<button class="key" data-back aria-label="지우기">⌫</button><button class="key" data-digit="0">0</button><button class="key ok" data-ok>확인</button></div>`;
     };
     const draw=()=>{
       view.el.innerHTML=`<div class="say">${MOMO}<p>${esc(p.text)}</p></div>${body()}${note?`<p class="note">${esc(note)}</p>`:''}${hints()}<div class="row"><button class="btn ghost" data-skip>${esc(skip)}</button>${left!==null?`<span class="left">오늘 남은 문제 ${left}개</span>`:''}</div>`;

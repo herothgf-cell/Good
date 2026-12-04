@@ -38,6 +38,7 @@ export function surface(x){
   if(x<12)return 27-Math.round((x-8)*1.5);              // 서쪽 모래톱
   if(x>107)return 27-Math.round((111-x)*1.5);
   if(x>=GAP[0]&&x<=GAP[1])return 26;                     // 물길
+  if(x>=GAP[0]-3&&x<=GAP[1]+3)return 21;                 // 물길 양쪽 둑 (다리와 같은 높이)
   if(x>=24&&x<=38)return 21;                             // 공방 마당 (평지)
   if(x>=HOUSE_X-2&&x<=HOUSE_X+10)return 21;              // 집터 (평지)
   if(x>=44&&x<=58){const t=(x-44)/14;return 21-Math.round(Math.sin(t*Math.PI)*5);} // 돌 언덕
@@ -94,7 +95,7 @@ export function generate(){
 }
 
 /** 설계도: 놓아야 할 칸의 목록. */
-export function bridgePlan(){const cells=[];for(let x=GAP[0]-1;x<=GAP[1]+1;x++)cells.push({x,y:21,t:T.PLANK});return cells;}
+export function bridgePlan(){const cells=[];for(let x=GAP[0];x<=GAP[1];x++)cells.push({x,y:21,t:T.PLANK});return cells;}
 /**
  * 집 설계도. 가운데 세로줄을 기준으로 좌우가 같은 모양이다.
  * half:'left' 칸은 설계도에 보이고, 'right' 칸은 아이가 거울처럼 맞춰 놓는다(힌트를 켜면 보인다).
