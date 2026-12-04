@@ -4,7 +4,7 @@ export type RealtimePhase='idle'|'checking'|'ready'|'connecting'|'listening'|'th
 /** One line of the on-screen history. Kept in this screen's memory only, never stored or uploaded by the app. */
 export interface RealtimeMessage {id:string;role:'assistant'|'user';text:string;pending?:boolean;}
 export interface RealtimeView {phase:RealtimePhase;active:boolean;available:boolean|null;message:string;caption:string;captions:boolean;messages:RealtimeMessage[];responses:number;remainingSeconds:number;voice:'marin'|'cedar';}
-export interface RealtimePort {view():RealtimeView;check():Promise<void>;start(topic:LabSettings['topic']):Promise<void>;enableAudio():Promise<void>;toggleCaptions():void;setVoice(voice:'marin'|'cedar'):void;reconcile():void;stop():void;leave():void;}
+export interface RealtimePort {view():RealtimeView;check():Promise<void>;start(topic:LabSettings['topic']|{scene:string}):Promise<void>;sayText?(text:string):boolean;enableAudio():Promise<void>;toggleCaptions():void;setVoice(voice:'marin'|'cedar'):void;reconcile():void;stop():void;leave():void;}
 const TRANSCRIBE_EVENT='good-transcription';
 /** Half-duplex WebRTC: native AI audio, no local TTS or persisted speech/transcripts. */
 export class LearningRealtime implements RealtimePort {
@@ -23,7 +23,9 @@ export class LearningRealtime implements RealtimePort {
  private initial():RealtimeView{return {phase:'idle',active:false,available:null,message:'시작하면 AI가 먼저 인사해요. 이후에는 버튼 없이 말로 이어가세요.',caption:'',captions:false,messages:[],responses:0,remainingSeconds:300,voice:'marin'};}
  view():RealtimeView{return {...this.state,messages:this.state.messages.map(m=>({...m}))};}
  private key():string{const i=this.host.identity();return i?`${i.mode}/${i.familyId}/${i.actorId}/${i.role}`:'';}
- private allowed():boolean{const i=this.host.identity();return i?.mode==='cloud'&&i.role==='admin';}
+ /** Set by the app: true while a guardian keeps the child talk open. Without it only a guardian can connect. */
+ childTalk:()=>boolean=()=>false;
+ private allowed():boolean{const i=this.host.identity();return i?.mode==='cloud'&&(i.role==='admin'||(i.role==='child'&&this.childTalk()));}
  private current(g:number,key:string):boolean{
   if(g!==this.generation)return false;
   if(key!==this.key()||!this.allowed()){this.end('보호자 계정이 바뀌어 음성을 종료했어요.','ended',false);return false;}
@@ -48,7 +50,7 @@ export class LearningRealtime implements RealtimePort {
   }catch(error){if(this.current(g,key))this.update({phase:'error',available:false,message:this.error(error)});}
   finally{if(g===this.generation)this.operation=null;}
  }
- async start(topic:LabSettings['topic']):Promise<void>{
+ async start(topic:LabSettings['topic']|{scene:string}):Promise<void>{
   if(this.state.active||this.state.phase==='checking'||!this.gate())return;
   if(typeof RTCPeerConnection==='undefined'||typeof Audio==='undefined'||!navigator.mediaDevices?.getUserMedia){this.update({phase:'error',message:'이 브라우저는 실시간 마이크 연결을 지원하지 않아요. 최신 Safari 또는 Chrome에서 열어 주세요.'});return;}
   const voice=this.state.voice,captions=this.state.captions,messages=this.settled();this.leave();this.state.voice=voice;this.state.captions=captions;this.state.messages=messages;
@@ -80,7 +82,7 @@ export class LearningRealtime implements RealtimePort {
    const offer=await peer.createOffer();if(!this.current(g,key))return;
    await peer.setLocalDescription(offer);if(!this.current(g,key))return;
    this.sessionId=crypto.randomUUID();
-   const result=await this.host.request({operation:'start',familyId:this.familyId,sessionId:this.sessionId,adultTest:true,topic,voice,sdp:peer.localDescription?.sdp},this.operation!.signal);
+   const result=await this.host.request(typeof topic==='string'?{operation:'start',familyId:this.familyId,sessionId:this.sessionId,adultTest:true,topic,voice,sdp:peer.localDescription?.sdp}:{operation:'start',familyId:this.familyId,sessionId:this.sessionId,scene:topic.scene,voice,sdp:peer.localDescription?.sdp},this.operation!.signal);
    if(!this.current(g,key))return;
    if(typeof result.sdp!=='string'||result.sdp.length>16000||!result.sdp.startsWith('v=0')||!Number.isFinite(result.expiresAt))throw Error('AI 연결 응답을 확인하지 못했어요.');
    this.deadline=Math.min(Date.now()+300000,result.expiresAt);
@@ -102,6 +104,13 @@ export class LearningRealtime implements RealtimePort {
   this.send({type:'session.update',event_id:TRANSCRIBE_EVENT,session:{type:'realtime',audio:{input:{transcription:{model:'gpt-transcribe'}}}}});
   if(!this.send({type:'conversation.item.create',item:{type:'message',role:'user',content:[{type:'input_text',text:'Greet me warmly as an AI English friend in one short sentence, then ask one easy question about our practice topic.'}]}}))return;
   this.reply();
+ }
+ /** A ready answer tapped instead of spoken: it joins the talk as the learner's turn. Only while the AI is listening. */
+ sayText(text:string):boolean{
+  text=text.trim().slice(0,200);if(!text||!this.state.active||this.state.phase!=='listening'||this.pending)return false;
+  this.mic(false);this.send({type:'input_audio_buffer.clear'});
+  if(!this.send({type:'conversation.item.create',item:{type:'message',role:'user',content:[{type:'input_text',text}]}}))return false;
+  this.say({id:`typed-${++this.lines}`,role:'user',text});this.reply();return true;
  }
  private mic(enabled:boolean):void{this.stream?.getAudioTracks().forEach(t=>{t.enabled=enabled;});}
  private reply():void{

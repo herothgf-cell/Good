@@ -51,3 +51,19 @@ test('a refused transcription setting never ends the voice talk',async t=>{const
  const id=b.peers[0].dc.sent.find(x=>x.type==='session.update').event_id;b.event({type:'error',error:{event_id:id,message:'unknown model'}});assert.equal(b.client.view().active,true);
  b.event({type:'output_audio_buffer.stopped'});t.mock.timers.tick(700);b.event({type:'input_audio_buffer.committed',item_id:'u1'});b.event({type:'conversation.item.input_audio_transcription.failed',item_id:'u1'});
  assert.deepEqual(b.client.view().messages.at(-1),{id:'u1',role:'user',text:'',pending:false});});
+test('a child connects only while the child talk is open, with a scene, and can tap a ready answer',async t=>{
+ const b=await setup(t,{role:'child'});
+ await b.client.start({scene:'island'});assert.equal(b.micCalls,0,'closed by default');
+ b.client.childTalk=()=>true;
+ await b.client.start({scene:'island'});await b.open();
+ const sent=b.requests.find(r=>r.operation==='start');
+ assert.deepEqual([sent.scene,sent.adultTest,sent.topic],['island',undefined,undefined]);
+ assert.equal(b.client.sayText('I need wood.'),false,'not while the AI is speaking');
+ b.event({type:'output_audio_buffer.started'});b.event({type:'response.output_audio_transcript.delta',delta:'Hi! What do you need?'});b.event({type:'output_audio_buffer.stopped'});t.mock.timers.tick(800);
+ assert.equal(b.client.view().phase,'listening');
+ assert.equal(b.client.sayText('I need wood.'),true);
+ assert.equal(b.track.enabled,false);
+ const dc=b.peers.at(-1).dc.sent;
+ assert.equal(dc.at(-2).item.content[0].text,'I need wood.');assert.equal(dc.at(-1).type,'response.create');
+ assert.deepEqual(b.client.view().messages.map(m=>[m.role,m.text]),[['assistant','Hi! What do you need?'],['user','I need wood.']]);
+});

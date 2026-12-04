@@ -63,3 +63,27 @@ test('unified API builds audio-only config, no key/transcription/child identity 
  const s=JSON.parse(request.init.body.get('session'));assert.deepEqual(s.output_modalities,['audio']);assert.equal(s.audio.output.voice,'marin');assert.equal(s.audio.input.turn_detection.create_response,false);assert.equal(s.audio.input.turn_detection.interrupt_response,false);assert.equal(s.audio.input.transcription,undefined);assert.equal(s.tracing,null);assert.ok(s.max_output_tokens<=600);
 });
 test('disabling guardian voice also ends the next heartbeat',async()=>{const b=await fixture({configured:false});const r=await b.request({operation:'heartbeat',familyId:F,sessionId:S});assert.equal((await r.json()).active,false);assert.equal(b.counts().closed,1);});
+test('a child reaches the voice only through an open child talk and a known scene',async()=>{
+ const scenes=[{id:'island',topic:'a block island'}];let open=false,input;
+ const b=await fixture({childTalk:async()=>({open,scenes,words:['rock','saw','<bad>']})});
+ b.deps.provider.create=async value=>{input=value;return {sdp:SDP,callId:'rtc_test'};};
+ b.deps.store.member=async()=>({role:'child'});
+ const child={operation:'start',familyId:F,sessionId:S,scene:'island',voice:'marin',sdp:SDP};
+ assert.equal((await b.request(child)).status,403,'closed talk');
+ open=true;
+ assert.equal((await b.request(start)).status,403,'a child cannot start the guardian test');
+ assert.equal((await b.request({...child,scene:'castle'})).status,400,'unknown scene');
+ assert.equal((await b.request({...child,adultTest:true})).status,400,'mixed request');
+ assert.equal(input,undefined);
+ const status=await b.request({operation:'status',familyId:F});assert.equal((await status.json()).guardianOnly,false);
+ assert.equal((await b.request(child)).status,200);
+ assert.deepEqual([input.scene.topic,input.words,input.topic],['a block island',['rock','saw'],undefined]);
+});
+test('the child talk prompt keeps turns short, uses the unit words and ends after six answers',async()=>{
+ const {createRealtimeProvider}=await api();let session;
+ const provider=createRealtimeProvider({apiKey:'k'},async(_,init)=>{session=JSON.parse(init.body.get('session'));return new Response(SDP,{status:201,headers:{location:'/v1/realtime/calls/rtc_abc'}});});
+ await provider.create({sdp:SDP,voice:'marin',safetyId:'x',scene:{topic:'a block island'},words:['rock','saw']},AbortSignal.timeout(1000));
+ for(const part of ['a block island','rock, saw','one easy question','about six times','Say you are an AI','never say it was wrong'])assert.ok(session.instructions.includes(part),part);
+ await provider.create({sdp:SDP,voice:'marin',safetyId:'x',topic:'play'},AbortSignal.timeout(1000));
+ assert.ok(session.instructions.includes('adult guardian'));
+});

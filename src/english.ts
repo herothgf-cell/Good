@@ -2,7 +2,7 @@
  * plus the guardian's progress panel. One job per screen, big targets, no red marks. Nothing unfinished is stored. */
 import type {Snapshot} from './backend.ts';
 import type {ReaderPort} from './learning-reader.ts';
-import {LearningAudio,type GeneratedAudio} from './learning-audio.ts';
+import {LearningAudio} from './learning-audio.ts';
 import {labEscape as e} from './learning-lab-visuals.ts';
 import {earnNoticeLines} from './earn-notice.ts';
 import {dayKey,type EarnOutcome,type EarnRuleId} from '../supabase/functions/_shared/domain.ts';
@@ -10,20 +10,21 @@ import {PHONICS_UNITS,getPhonicsUnit} from '../supabase/functions/_shared/phonic
 import {ENGLISH_BANDS,TALK_SCENES,TALK_TURNS,type TalkScene} from '../supabase/functions/_shared/english-bank.ts';
 import {englishFor,englishOpen,talkOpen,englishToday,buildEnglishSession,buildPlacementSession,wordBook,talkWords,courseWordsIn,bandOf,dueWords,MASTERY,
  type EnglishAction,type EnglishSession,type EnglishStep,type EnglishAnswer,type EnglishState} from '../supabase/functions/_shared/english.ts';
-import {TalkRecorder} from './english-talk.ts';
+import type {RealtimePort} from './learning-realtime.ts';
 
 export interface EnglishHost {
  snapshot:()=>Snapshot|null;mode:()=>'demo'|'cloud';render:()=>void;toast:(message:string)=>void;
  perform:(action:EnglishAction,requestId?:string)=>Promise<boolean>;
  /** Asks the star rules for this finish. Any failure means "no stars" and never blocks the finish screen. */
  claim:(ruleId:EarnRuleId,key:string,label?:string)=>Promise<EarnOutcome|null>;
- talk:(body:unknown,signal:AbortSignal)=>Promise<any>;
+ /** The hands-free voice call. Without it, or when it cannot connect, a talk uses its prepared lines. */
+ realtime?:RealtimePort;
  reader?:ReaderPort;
 }
 interface Run {type:'run';session:EnglishSession;placement?:{band:number;round:number};runId:string;index:number;answers:EnglishAnswer[];tries:number;help:boolean;
  input:string;feedback:string;revealed:boolean;answered:boolean;sound:'idle'|'failed';finished:boolean;saving:boolean;saved:boolean;before:EnglishState;notes:string[];}
 interface TalkLine {who:'ai'|'me';text:string;ko?:string;}
-interface Talk {type:'talk';scene:TalkScene|null;talkId:string;turn:number;lines:TalkLine[];choices:string[];phase:'idle'|'recording'|'sending';live:boolean;picks:number;
+interface Talk {type:'talk';scene:TalkScene|null;talkId:string;turn:number;lines:TalkLine[];choices:string[];phase:'idle'|'sending';live:boolean;closing:boolean;picks:number;
  used:string[];targets:string[];finished:boolean;saved:boolean;notes:string[];showKo:boolean;}
 type View=Run|Talk|{type:'book'};
 const btn=(label:string,action:string,extra='',tone='secondary',disabled=false)=>`<button type="button" class="lab-button lab-${tone}" data-en-action="${e(action)}" ${extra}${disabled?' disabled':''}>${label}</button>`;
@@ -33,18 +34,17 @@ const hasAnswer=(step:EnglishStep):step is Extract<EnglishStep,{answer:string}>=
 
 export class EnglishController {
  private view:View|null=null;private actor='';
- private readonly player:LearningAudio;private readonly recorder:TalkRecorder;private operation:AbortController|null=null;
+ private readonly player:LearningAudio;
  constructor(private readonly host:EnglishHost){
   this.player=new LearningAudio(()=>this.host.render());
-  this.recorder=new TalkRecorder(()=>this.host.render());
   if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(document.hidden)this.quiet();});
  }
  /** True while the child is inside one of these screens. */
- active(snapshot:Snapshot):boolean{this.reconcile(snapshot);return !!this.view;}
+ active(snapshot:Snapshot):boolean{this.reconcile(snapshot);this.syncTalk();return !!this.view;}
  /** Hide the menus while a session or a talk is running. */
  focused(snapshot:Snapshot):boolean{return this.active(snapshot)&&this.view!.type!=='book';}
- private quiet():void{this.host.reader?.stop();this.player.clear();this.recorder.cancel();if(typeof speechSynthesis!=='undefined')speechSynthesis.cancel();}
- leave():void{this.quiet();this.operation?.abort();this.operation=null;this.view=null;this.actor='';}
+ private quiet():void{this.host.reader?.stop();this.player.clear();if(this.view?.type==='talk'&&this.view.live)this.host.realtime?.leave();if(typeof speechSynthesis!=='undefined')speechSynthesis.cancel();}
+ leave():void{this.quiet();this.view=null;this.actor='';}
  private reconcile(snapshot:Snapshot):void{
   const allowed=snapshot.me.role==='child'&&(englishOpen(snapshot.state)||talkOpen(snapshot.state));
   if(this.view&&(!allowed||this.actor!==identity(snapshot)||(this.view.type==='talk'?!talkOpen(snapshot.state):!englishOpen(snapshot.state))))this.leave();
@@ -70,7 +70,7 @@ export class EnglishController {
  async open(what:'start'|'book'|'talk'):Promise<void>{
   const snapshot=this.host.snapshot();if(!snapshot||snapshot.me.role!=='child')return;
   this.quiet();this.actor=identity(snapshot);
-  if(what==='talk'){if(!talkOpen(snapshot.state))return;this.view={type:'talk',scene:null,talkId:crypto.randomUUID(),turn:0,lines:[],choices:[],phase:'idle',live:false,picks:0,used:[],targets:talkWords(snapshot.state,new Date().toISOString()),finished:false,saved:false,notes:[],showKo:false};this.host.render();return;}
+  if(what==='talk'){if(!talkOpen(snapshot.state))return;this.view={type:'talk',scene:null,talkId:crypto.randomUUID(),turn:0,lines:[],choices:[],phase:'idle',live:false,closing:false,picks:0,used:[],targets:talkWords(snapshot.state,new Date().toISOString()),finished:false,saved:false,notes:[],showKo:false};this.host.render();return;}
   if(!englishOpen(snapshot.state))return;
   if(what==='book'){this.view={type:'book'};this.host.render();return;}
   const english=englishFor(snapshot.state),now=new Date().toISOString(),today=englishToday(snapshot.state,now);
@@ -224,57 +224,62 @@ export class EnglishController {
 
  // ---------- AI talk ----------
  private async talkClick(v:Talk,action:string,source:HTMLElement):Promise<void>{
+  const realtime=this.host.realtime;
   if(v.finished){if(action==='retry-save')await this.finishTalk(v);this.host.render();return;}
-  if(action==='scene'&&!v.scene){const scene=TALK_SCENES.find(item=>item.id===source.dataset.value);if(scene){v.scene=scene;await this.talkTurn(v,{});}}
+  if(action==='scene'&&!v.scene){const scene=TALK_SCENES.find(item=>item.id===source.dataset.value);if(scene){v.scene=scene;await this.startTalk(v);}}
   else if(action==='ko'){v.showKo=!v.showKo;}
-  else if(action==='say-again'){const last=[...v.lines].reverse().find(line=>line.who==='ai');if(last)await this.talkSpeak(last.text);}
-  else if(!v.scene||v.phase==='sending'){/* wait */}
-  else if(action==='choice'&&v.phase==='idle'&&v.choices.includes(source.dataset.value??'')){v.picks++;await this.talkTurn(v,{text:source.dataset.value!});}
-  else if(action==='mic'&&v.phase==='idle'&&v.live){this.quiet();if(await this.recorder.start())v.phase='recording';else this.host.toast('마이크를 쓸 수 없어요. 아래 보기를 눌러도 돼요.');}
-  else if(action==='mic-stop'&&v.phase==='recording'){const audio=await this.recorder.finish();if(this.view!==v)return;v.phase='idle';if(audio)await this.talkTurn(v,{audio});else this.host.toast('소리가 들리지 않았어요. 한 번 더 말해 볼까요?');}
+  else if(action==='sound-on'&&v.live)await realtime?.enableAudio();
+  else if(action==='say-again'&&!v.live){const last=[...v.lines].reverse().find(line=>line.who==='ai');if(last)await this.say(last.text);}
+  else if(action==='choice'&&v.scene&&v.choices.includes(source.dataset.value??'')){
+   if(v.live){if(realtime?.sayText?.(source.dataset.value!))v.picks++;}
+   else if(v.phase==='idle'){v.picks++;await this.scriptTurn(v,source.dataset.value!);}
+  }
   this.host.render();
  }
- private async talkSpeak(text:string,audio?:GeneratedAudio):Promise<void>{
-  if(audio){await this.player.play(audio);if(this.player.view().phase!=='error')return;}
-  await this.say(text);
- }
- /** One exchange: the child's answer goes in, the next short line with one question and two ready answers comes back. */
- private async talkTurn(v:Talk,said:{text?:string;audio?:{mime:string;base64:string}}):Promise<void>{
-  const scene=v.scene!,first=!said.text&&!said.audio,snapshot=this.host.snapshot();if(!snapshot)return;
-  const turn=first?0:v.turn+1,closing=turn>=TALK_TURNS;
-  if(said.text)v.lines.push({who:'me',text:said.text});
-  v.phase='sending';v.choices=[];this.host.render();
-  let reply:{text:string;ko?:string;choices:string[];audio?:GeneratedAudio;heard?:string}|null=null;
-  if((first||v.live)&&this.host.mode()==='cloud'){
-   this.operation=new AbortController();
-   try{
-    const history=v.lines.slice(-12).map(line=>({role:line.who==='ai'?'assistant':'user',text:line.text.slice(0,300)}));
-    const result=await this.host.talk({operation:'talk',familyId:snapshot.familyId,sessionId:v.talkId,turnId:crypto.randomUUID(),scene:scene.id,turn,history:said.text?history.slice(0,-1):history,...said},this.operation.signal);
-    if(this.view!==v)return;
-    if(typeof result?.reply==='string'&&result.reply.length<=240&&Array.isArray(result.choices)&&(closing||result.choices.length===2)){
-     reply={text:[result.recast,result.reply].filter(part=>typeof part==='string'&&part).join(' '),ko:typeof result.ko==='string'?result.ko.slice(0,160):undefined,choices:closing?[]:result.choices.map((choice:unknown)=>String(choice).slice(0,80)),audio:result.audio,heard:typeof result.transcript==='string'?result.transcript.slice(0,300):undefined};
-     v.live=true;
-    }
-   }catch{/* Fall back to the fixed lines below. */}
-   finally{this.operation=null;}
+ /** Tries the hands-free voice first; anything that stops it from connecting leaves the prepared lines. */
+ private async startTalk(v:Talk):Promise<void>{
+  const realtime=this.host.realtime;
+  if(realtime&&this.host.mode()==='cloud'){
+   v.live=true;v.phase='sending';v.choices=[...v.scene!.script[0]!.choices];this.host.render();
+   await realtime.start({scene:v.scene!.id});
    if(this.view!==v)return;
+   v.phase='idle';if(realtime.view().active)return;
+   v.live=false;realtime.leave();
   }
-  if(said.audio)v.lines.push({who:'me',text:reply?.heard??'🎤 (말했어요)'});
-  if(!reply){
-   // The AI is not reachable: keep the same scene with its fixed lines, answered with the two ready answers.
-   v.live=false;const line=scene.script[turn];
-   reply=closing||!line?{text:'Great job! See you again. Bye!',ko:'정말 잘했어! 또 만나. 안녕!',choices:[]}:{text:line.ai,ko:line.ko,choices:[...line.choices]};
+  await this.scriptTurn(v);
+ }
+ /** Follows the live call: counts the child's turns, offers ready answers and closes after the sixth answer. Called before every render. */
+ private syncTalk():void{
+  const v=this.view,realtime=this.host.realtime;if(v?.type!=='talk'||!v.live||!v.scene||v.finished||!realtime)return;
+  const view=realtime.view(),mine=view.messages.filter(message=>message.role==='user');
+  v.turn=Math.min(mine.length,TALK_TURNS);v.lines=view.messages.filter(message=>message.text||message.pending).map(message=>({who:message.role==='assistant'?'ai' as const:'me' as const,text:message.text||'…'}));
+  v.choices=v.turn<TALK_TURNS?[...v.scene.script[v.turn]!.choices]:[];
+  v.used=[...new Set(mine.flatMap(message=>courseWordsIn(message.text)))].slice(0,8);
+  // After the sixth answer the AI says goodbye; when it is listening again, or the call ended, the talk is over.
+  const over=v.turn>=TALK_TURNS&&view.phase==='listening',ended=!view.active&&v.phase==='idle';
+  if((over||ended)&&!v.closing){
+   v.closing=true;
+   queueMicrotask(()=>{
+    if(this.view!==v)return;
+    v.lines=v.lines.filter(line=>line.text!=='…');realtime.leave();v.live=false;
+    if(v.turn>0)void this.finishTalk(v);
+    else{v.closing=false;this.host.toast('AI와 연결하지 못했어요. 준비된 대화로 해 봐요.');void this.scriptTurn(v);}
+   });
   }
-  const heard=said.text??reply.heard??'';
-  v.used=[...new Set([...v.used,...courseWordsIn(heard)])].slice(0,8);
-  v.turn=turn;v.lines.push({who:'ai',text:reply.text,...(reply.ko?{ko:reply.ko}:{})});v.choices=reply.choices;v.phase='idle';this.host.render();
-  await this.talkSpeak(reply.text,reply.audio);
+ }
+ /** Prepared lines: the same scene with one short line, one question and two ready answers a turn. */
+ private async scriptTurn(v:Talk,said?:string):Promise<void>{
+  const scene=v.scene!,turn=said===undefined?0:v.turn+1,closing=turn>=TALK_TURNS,line=scene.script[turn];
+  if(said){v.lines.push({who:'me',text:said});v.used=[...new Set([...v.used,...courseWordsIn(said)])].slice(0,8);}
+  const reply=closing||!line?{ai:'Great job! See you again. Bye!',ko:'정말 잘했어! 또 만나. 안녕!',choices:[] as string[]}:{ai:line.ai,ko:line.ko,choices:[...line.choices]};
+  v.turn=turn;v.lines.push({who:'ai',text:reply.ai,ko:reply.ko});v.choices=reply.choices;v.phase='idle';this.host.render();
+  await this.say(reply.ai);
   if(this.view===v&&closing)await this.finishTalk(v);
  }
  private async finishTalk(v:Talk):Promise<void>{
   v.finished=true;this.host.render();
   try{
-   const ok=await this.host.perform({type:'english/complete-talk',talkId:v.talkId,scene:v.scene!.id,turns:Math.min(v.turn,TALK_TURNS),picks:Math.min(v.picks,v.turn),words:v.used},v.talkId);
+   const ok=await this.host.perform({type:'english/complete-talk',talkId:v.talkId,scene:v.scene!.id,turns:Math.max(1,Math.min(v.turn,TALK_TURNS)),picks:Math.min(v.picks,Math.max(1,v.turn)),words:v.used},v.talkId);
    if(this.view!==v)return;v.saved=ok;
    if(ok)v.notes=earnNoticeLines(await this.host.claim('ai-talk',v.talkId));
   }catch{if(this.view===v)this.host.toast('기록하지 못했어요. 다시 기록하기를 눌러 주세요.');}
@@ -283,9 +288,12 @@ export class EnglishController {
  private renderTalk(v:Talk):string{
   if(!v.scene)return `<header class="kid-head">${btn('← 배우기','leave','','quiet')}<h1>💬 AI 톡</h1><p>어디에서 이야기할까요? 하나를 골라요.</p></header><div class="kid-cards">${TALK_SCENES.map(scene=>`<button type="button" class="kid-card kid-english" data-en-action="scene" data-value="${e(scene.id)}"><span class="kid-icon" aria-hidden="true">${e(scene.icon)}</span><span class="kid-text"><strong>${e(scene.title)}</strong><small>${e(scene.who)}와 여섯 번 이야기해요</small></span><span class="kid-state">시작 ▶</span></button>`).join('')}</div><p class="en-privacy">AI가 만든 목소리로 이야기해요. 말한 소리와 대화 글은 저장하지 않아요.</p>`;
   if(v.finished)return `<section class="lab-summary lab-panel kid-summary en-finish"><span class="lab-summary-icon" aria-hidden="true">🎉</span><h1>대화를 끝까지 했어요!</h1>${v.used.length?`<p>오늘 쓴 낱말</p><div class="en-chips">${v.used.map(word=>`<span lang="en">${e(word)}</span>`).join('')}</div>`:'<p>다음에는 낱말장의 낱말도 써 봐요.</p>'}${v.notes.map(line=>`<p class="kid-star">${e(line)}</p>`).join('')}<div class="lab-save-status" role="status">${v.saved?'':'<p>기록하고 있어요…</p>'}</div><div class="en-finish-actions">${v.saved?'':btn('다시 기록하기','retry-save','','primary')}<button type="button" class="lab-button lab-secondary" data-en-action="talk">한 번 더</button><button type="button" class="lab-button lab-secondary" data-nav="home">오늘은 여기까지</button></div></section>`;
-  const scene=v.scene,recording=v.phase==='recording',sending=v.phase==='sending',answered=Math.min(v.turn,TALK_TURNS);
+  const scene=v.scene,sending=v.phase==='sending',answered=Math.min(v.turn,TALK_TURNS),rt=v.live?this.host.realtime?.view():undefined;
   const lines=v.lines.slice(-4).map(line=>`<article class="en-line en-${line.who}"><span aria-hidden="true">${line.who==='ai'?e(scene.whoIcon):'🙂'}</span><div><p lang="en">${e(line.text)}</p>${line.who==='ai'&&line.ko&&v.showKo?`<small>${e(line.ko)}</small>`:''}</div></article>`).join('');
-  return `<div class="lab-runner kid-runner en-talk">${this.top(TALK_TURNS,answered,`${TALK_TURNS}번 중 ${Math.min(answered+1,TALK_TURNS)}번`)}<div class="lab-progress-caption"><span>${e(scene.icon)} ${e(scene.title)}</span>${v.live?'':'<span>준비된 대화</span>'}</div><section class="en-chat" role="log" aria-live="polite">${lines}${sending?'<p class="en-wait" role="status">생각하고 있어요 ···</p>':''}</section><div class="en-talk-tools">${btn('🔊 다시 듣기','say-again','','quiet',sending)}${btn(v.showKo?'한국어 숨기기':'한국어로 보기','ko','','quiet')}</div>${v.choices.length?`<div class="en-options en-talk-choices">${v.choices.map(choice=>`<button type="button" class="lab-button lab-choice" lang="en" data-en-action="choice" data-value="${e(choice)}" ${sending||recording?'disabled':''}>${e(choice)}</button>`).join('')}</div>`:''}${v.live?`<button type="button" class="lab-button lab-primary en-mic${recording?' en-recording':''}" data-en-action="${recording?'mic-stop':'mic'}" ${sending?'disabled':''}>${recording?'■ 다 말했어요':'🎤 말하기'}</button>`:''}<p class="en-targets">오늘의 낱말: <span lang="en">${v.targets.map(e).join(' · ')}</span></p></div>`;
+  const listening=rt?.phase==='listening';
+  const status=!rt?'':rt.phase==='audio-blocked'?btn('🔊 소리 켜기','sound-on','','primary'):`<p class="en-live en-live-${e(rt.phase)}" role="status">${rt.phase==='listening'?'🎤 듣고 있어요. 말해 봐요!':rt.phase==='speaking'?'🔊 이야기하고 있어요':rt.phase==='connecting'||rt.phase==='checking'?'연결하고 있어요…':'생각하고 있어요 ···'}</p>`;
+  const tools=v.live?'':`<div class="en-talk-tools">${btn('🔊 다시 듣기','say-again','','quiet',sending)}${btn(v.showKo?'한국어 숨기기':'한국어로 보기','ko','','quiet')}</div>`;
+  return `<div class="lab-runner kid-runner en-talk">${this.top(TALK_TURNS,answered,`${TALK_TURNS}번 중 ${Math.min(answered+1,TALK_TURNS)}번`)}<div class="lab-progress-caption"><span>${e(scene.icon)} ${e(scene.title)}</span>${v.live?'<span>AI와 말로 이야기해요</span>':'<span>준비된 대화</span>'}</div><section class="en-chat" role="log" aria-live="polite">${lines}${sending&&!v.live?'<p class="en-wait" role="status">생각하고 있어요 ···</p>':''}</section>${status}${tools}${v.choices.length?`${v.live?'<p class="en-targets">말이 막히면 눌러도 돼요</p>':''}<div class="en-options en-talk-choices">${v.choices.map(choice=>`<button type="button" class="lab-button lab-choice" lang="en" data-en-action="choice" data-value="${e(choice)}" ${v.live?(listening?'':'disabled'):sending?'disabled':''}>${e(choice)}</button>`).join('')}</div>`:''}<p class="en-targets">오늘의 낱말: <span lang="en">${v.targets.map(e).join(' · ')}</span></p></div>`;
  }
 
  // ---------- guardian ----------
