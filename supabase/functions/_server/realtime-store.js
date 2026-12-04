@@ -3,9 +3,14 @@ const samePayload=(a,b)=>JSON.stringify(Object.entries(a).sort())===JSON.stringi
 const day=ms=>new Date(ms+9*3600000).toISOString().slice(0,10);
 const fail=(code,message,status=409)=>{throw new RealtimeError(code,message,status);};
 /** Atomic metadata-only writes through the existing service-role family_commit boundary. */
-export function createRealtimeStore(adapter,now=Date.now){
+export function createRealtimeStore(adapter,now=Date.now,childOpen=null){
  const member=(family,user)=>adapter.member(family,user);
- async function load(family,user){if((await member(family,user))?.role!=='admin')fail('FORBIDDEN','보호자 권한을 확인해 주세요.',403);return adapter.load(family);}
+ // A guardian always; the child only while the family state says the child talk is open (childOpen reads that state).
+ async function load(family,user){
+  const role=(await member(family,user))?.role;if(role!=='admin'&&role!=='child')fail('FORBIDDEN','보호자 권한을 확인해 주세요.',403);
+  const loaded=await adapter.load(family);if(role==='child'&&!(childOpen&&childOpen(loaded.state)===true))fail('FORBIDDEN','보호자 권한을 확인해 주세요.',403);
+  return {...loaded,role};
+ }
  const metadata=state=>structuredClone(state.learningRealtime||{day:day(now()),starts:0,calls:[]});
  const prune=calls=>[...calls.filter(c=>c.state!=='closed'),...calls.filter(c=>c.state==='closed'&&now()-c.createdAt<86400000).slice(-58)];
  const staleCall=c=>c.state==='closing'||c.state!=='closed'&&(c.expiresAt<=now()||now()-c.heartbeatAt>75000);
@@ -15,7 +20,7 @@ export function createRealtimeStore(adapter,now=Date.now){
    const receipt=await adapter.receipt(family,requestId);
    if(receipt){if(receipt.actorId!==user||!samePayload(receipt.payload,payload))fail('DUPLICATE','같은 연결 번호의 요청 내용이 달라요.');return receipt.result;}
    const state=structuredClone(loaded.state),meta=metadata(state);const result=fn(meta);state.learningRealtime=meta;
-   const committed=await adapter.commit({familyId:family,actorId:user,actorRole:'admin',requestId,payload,revision:loaded.revision,state,result});
+   const committed=await adapter.commit({familyId:family,actorId:user,actorRole:loaded.role,requestId,payload,revision:loaded.revision,state,result});
    if(!committed.conflict)return committed.result;
   }
   fail('CONFLICT','다른 기기에서 연결을 처리 중이에요. 잠시 후 다시 확인해 주세요.');

@@ -19,3 +19,13 @@ test('failed provider hangup preserves closing call and blocks new admission',as
 test('JSONB receipt key ordering does not turn a retry into a different request',async()=>{const b=await setup();await b.store.reserve(F,U,sid(1),choice);const receipt=b.receipts.get(sid(1));receipt.payload=Object.fromEntries(Object.entries(receipt.payload).reverse());assert.equal((await b.store.reserve(F,U,sid(1),choice)).fresh,false);});
 test('cleanup can retain a known orphan call after stop already cleared metadata',async()=>{const b=await setup();await b.store.reserve(F,U,sid(1),choice);await b.store.markClosed(F,U,sid(1),true);await b.store.markClosed(F,U,sid(1),false,'rtc_late');const c=await b.store.get(F,U,sid(1));assert.equal(c.state,'closing');assert.equal(c.callId,'rtc_late');});
 test('cancellation history pruning never drops the live call',async()=>{const b=await setup();const r=await b.store.reserve(F,U,sid(1),choice);await b.store.attach(F,U,sid(1),r.nonce,'rtc_keep');for(let n=2;n<75;n++)await b.store.markClosed(F,U,sid(n),true);assert.equal((await b.store.get(F,U,sid(1)))?.callId,'rtc_keep');await assert.rejects(b.store.reserve(F,U,sid(80),choice));});
+test('a child writes call metadata only while the family state keeps the child talk open',async()=>{
+ assert.ok(existsSync(url));const {createRealtimeStore}=await import(url.href);
+ let open=false,revision=0,state={schema:1},roles=[];
+ const adapter={member:async()=>({role:'child'}),load:async()=>({state:structuredClone(state),revision}),receipt:async()=>null,commit:async c=>{roles.push(c.actorRole);state=structuredClone(c.state);revision++;return {state,revision,result:c.result};}};
+ const store=createRealtimeStore(adapter,()=>Date.parse('2026-12-05T01:00:00Z'),()=>open);
+ await assert.rejects(store.reserve(F,U,sid(1),{topic:'scene:island',voice:'marin'}),e=>e.code==='FORBIDDEN');
+ open=true;
+ assert.equal((await store.reserve(F,U,sid(1),{topic:'scene:island',voice:'marin'})).fresh,true);
+ assert.deepEqual(roles,['child'],'the commit carries the real role for the database check');
+});

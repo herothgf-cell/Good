@@ -3,6 +3,7 @@ import {timeRequestForm} from './time-coupons.ts';
 import {LearningController} from './learning.ts';
 import {LearningLabController,labRole} from './learning-lab.ts';
 import {EnglishController} from './english.ts';
+import {talkOpen} from '../supabase/functions/_shared/english.ts';
 import {KoreanSpeaker} from './learning-speech.ts';
 import {isLearningPublished} from '../supabase/functions/_shared/learning.ts';
 import {LearningCoach} from './learning-coach.ts';
@@ -54,8 +55,8 @@ async function claimStars(ruleId:EarnRuleId,key:string,label?:string):Promise<Ea
  try{const done=await backend.perform({type:'earn/claim',ruleId,key,...(label?{label}:{})},crypto.randomUUID());snapshot=done.snapshot;return (done.result.earn??null) as EarnOutcome|null;}catch{return null;}
 }
 const english=new EnglishController({snapshot:()=>snapshot,mode:()=>mode,render,toast,reader,claim:claimStars,perform:(action,requestId)=>doAction(action,false,requestId),
- // The live voice talk is a hands-free call owned by the realtime panel; until the child talk is connected to it, the talk uses its prepared lines.
- talk:async()=>{throw new Error('not connected');}});
+ realtime});
+realtime.childTalk=()=>!!snapshot&&talkOpen(snapshot.state);
 learningLab.english=english;
 function leaveLearning(){learning.leave();learningLab.leave();english.leave();coach.leave();realtime.leave();}
 function labActive():boolean{return !!snapshot&&screen==='learning'&&(snapshot.me.role==='admin'?!legacyLearning:labRole(snapshot)==='child');}
