@@ -45,7 +45,10 @@ with sync_playwright() as p:
         # New rule, order changes including reload, and deletion with retained receipts.
         tab.locator('[data-action="edit-rule"]:not([data-id])').click();tab.locator('#rule-form [name="title"]').fill('사용한 블록 정리하기')
         tab.locator('#rule-form [name="description"]').fill('놀고 나서 블록을 상자에 넣어요.')
-        tab.locator('#rule-form button[type="submit"]').click();r=next(r for r in visible_rules() if r['title']=='사용한 블록 정리하기');rid=r['id']
+        tab.locator('#rule-form button[type="submit"]').click()
+        # The demo store saves asynchronously after submit; wait for it instead of reading at once (flaky in CI).
+        tab.wait_for_function("(JSON.parse(localStorage.getItem('praise-star.demo.v1')).state.praiseRules||[]).some(r=>!r.deleted&&r.title==='사용한 블록 정리하기')")
+        r=next(r for r in visible_rules() if r['title']=='사용한 블록 정리하기');rid=r['id']
         order=[r['id'] for r in visible_rules()];first=order[0];tab.locator(f'[data-rule-id="{first}"] [data-action="move-rule-down"]').click()
         changed=order[:];changed[0],changed[1]=changed[1],changed[0];assert [r['id'] for r in visible_rules()]==changed
         assert tab.locator('.rules-list .promise-card').first.get_attribute('data-rule-id')==changed[0]
