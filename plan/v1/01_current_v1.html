@@ -12,7 +12,7 @@
 <tr><td>2</td><td>칭찬 별과 원장</td><td><span class="st ok">구현됨</span></td><td>운영 중</td></tr>
 <tr><td>3</td><td>상점·뽑기·보관함·시간 쿠폰</td><td><span class="st ok">구현됨</span></td><td>뽑기는 아이 화면에서 기본 숨김</td></tr>
 <tr><td>4</td><td>가족과 역할</td><td><span class="st ok">구현됨</span></td><td>가족당 아이 1명</td></tr>
-<tr><td>5</td><td>학습</td><td><span class="st part">일부 구현</span></td><td>새 활동은 보호자 테스트 전용</td></tr>
+<tr><td>5</td><td>학습</td><td><span class="st part">일부 구현</span></td><td>새 활동의 아이 공개는 dev 버전에 구현됨(5.3). 운영(main)은 보호자 테스트 전용</td></tr>
 <tr><td>6</td><td>AI 영어 대화</td><td><span class="st part">일부 구현</span></td><td>보호자 전용, 아이 음성 미공개</td></tr>
 <tr><td>7</td><td>게임</td><td><span class="st ok">구현됨</span></td><td>모모의 공방 모험 15.2</td></tr>
 <tr><td>8</td><td>게임·학습 별 연결</td><td><span class="st ok">구현됨</span></td><td>기본값은 모두 미지급. 운영 반영 확인 필요</td></tr>
@@ -79,7 +79,7 @@
 <li>보호자가 먼저 해 본 뒤 공개한다. 완료하면 설정에 따라 보호자 확인 후 또는 바로 별이 지급된다.</li>
 </ul>
 <h3>5.2 새 학습 활동 (v0.8~v0.11, 보호자 테스트 전용)</h3>
-<p class="status">아래 활동은 <b>연준이 화면에 공개하는 기능이 없다</b>. 기록은 "보호자 테스트 진도"이며 아이의 실력 기록이 아니다.</p>
+<p class="status">운영(main) 버전에서는 아래 활동을 <b>연준이 화면에 공개하는 기능이 없다</b>. dev 버전의 공개 기능은 5.3에 적었다. 기록은 "보호자 테스트 진도"이며 아이의 실력 기록이 아니다.</p>
 <div class="tw"><table>
 <tr><th>활동</th><th>내용</th><th>조절할 수 있는 것</th></tr>
 <tr><td>파닉스 · 듣고 읽고 쓰기</td><td>서울시교육청 「15분 파닉스」 22개 단원 순서. 한 회차에 두 단어: AI 음성 듣고 따라 읽기 → 안 듣고 읽기 → 보고 쓰기 → 뜻 보고 말하기 → 안 보고 쓰기 → 예문 읽기 → 뜻 확인</td><td>시작 단원(보호자가 직접 선택)</td></tr>
@@ -106,6 +106,28 @@
 <figure><img src="img/lab_conversation.jpg" alt="AI 영어 회화"><figcaption><b>AI 영어 회화</b> 연결 전 화면</figcaption></figure>
 </div>
 <p class="status">활동별 낱말, 대화 주제, 문제 유형의 전체 목록은 <a href="06_catalog_v1.html">06 학습 도감</a>에 있다.</p>
+
+<h3>5.3 아이 화면 공개와 새 아이 홈 (dev 버전, 2026-12-05) <span class="st ok">dev 구현됨</span></h3>
+<p class="status"><b>dev 브랜치</b>에 있고 <code>/Good/dev/</code> 주소로 배포된다. 운영 주소(<code>/Good/</code>)의 앱은 그대로다. 서버 함수 <code>family-action</code>, <code>learning-coach</code>는 2026-12-05에 새 규칙으로 다시 배포했다. 보호자가 켜기 전에는 어느 버전에서도 아무것도 달라지지 않는다.</p>
+<div class="shots">
+<figure><img src="img/dev_guardian_open.png" alt="연준이에게 열기"><figcaption><b>연준이에게 열기</b> 보호자 학습 화면</figcaption></figure>
+<figure><img src="img/dev_child_home.png" alt="새 아이 홈"><figcaption><b>새 아이 홈</b> 오늘의 모험과 새 메뉴</figcaption></figure>
+<figure><img src="img/dev_child_calc.png" alt="아이 계산 화면"><figcaption><b>활동 중</b> 메뉴를 숨기고 진행 점만</figcaption></figure>
+<figure><img src="img/dev_child_done.png" alt="완료 화면"><figcaption><b>완료</b> 별을 그 자리에서</figcaption></figure>
+</div>
+<div class="tw"><table>
+<tr><th>항목</th><th>동작</th></tr>
+<tr><td>보호자 설정</td><td>학습 화면의 "연준이에게 열기"에서 공개 여부, 열어 줄 활동, 하루에 별을 받는 횟수(1~4), 한 번에 받는 별(0~3)을 정한다. 난이도는 기존 "영역별 다음 활동 설정"을 그대로 쓴다</td></tr>
+<tr><td>열 수 있는 활동</td><td>파닉스, 두 자리 덧셈과 뺄셈, 돈·그림·식, 시계, 달력, 같은 수 묶기, 규칙 찾기. AI 영어 회화는 보호자 전용으로 남아 있다</td></tr>
+<tr><td>아이 홈</td><td>맨 위에 모은 별과 "오늘의 모험"(영어 하나, 수학 하나). 수학은 계산을 기본으로 하고 사흘에 한 번 다른 열린 활동이 나온다. 그날 끝낸 것은 ✓로 바뀐다</td></tr>
+<tr><td>아래 메뉴</td><td>홈 · 배우기 · 놀기(게임 메뉴를 켰을 때만) · 상점 · 내 쿠폰</td></tr>
+<tr><td>활동 화면</td><td>메뉴를 숨기고 "그만하기", 진행 점, "쉬기"만 둔다. 보호자용 안내 문장은 뺐다</td></tr>
+<tr><td>별</td><td>맞힌 수가 아니라 끝까지 한 것에 준다. 하루 횟수 안의 완료만 별을 받고, 그 뒤에도 연습은 할 수 있다. 바로 줄지 보호자가 확인할지는 기존 "별 모으기 설정"의 학습 지급 방식과 하루 한도를 따른다. 기다리는 별은 보호자 홈 "확인할 별"에 나온다</td></tr>
+<tr><td>기록</td><td>아이 기록과 진도는 보호자 테스트 기록과 따로 쌓인다. 최근 80개를 보관하고, 확인을 기다리는 기록은 지우지 않는다. 보호자 학습 화면에서 최근 8개를 볼 수 있다</td></tr>
+<tr><td>파닉스 소리</td><td>파닉스를 열어 둔 동안에만 아이 기기에서 AI 읽어주기를 쓸 수 있다(가족 합계 하루 120회 제한은 그대로)</td></tr>
+<tr><td>설정이 바뀌면</td><td>보호자가 난이도나 공개 활동을 바꾸면 하던 활동은 기록되지 않고 처음부터 다시 한다</td></tr>
+</table></div>
+<p class="note"><b>아직 안 된 것</b>: 파닉스 단원이 자동으로 넘어가지 않는다(보호자가 단원을 바꾼다). 계산 화면은 숫자판까지 한 화면에 들어오지 않는다. 실제 아이 기기에서 파닉스 소리가 나오는지는 운영에서 확인하지 않았다. 구현 위치: <code>supabase/functions/_shared/learning-lab.ts</code>, <code>src/learning-lab.ts</code>, <code>src/experience.ts</code>, 검사 <code>tests/learning-lab-child.test.mjs</code>.</p>
 
 <h2>6. AI 영어 대화 <span class="st part">일부 구현</span></h2>
 <ul>
@@ -147,6 +169,7 @@
 <p class="note">확인 필요: <code>docs/CURRENT_STATUS.md</code>에는 Edge <code>family-action</code> 재배포와 <code>game_saves</code> 마이그레이션이 "아직 하지 않음"으로 적혀 있다. 그 뒤 적용했는지는 이번에 확인하지 않았다.</p>
 
 <h2>9. 검사와 배포 <span class="st ok">구현됨</span></h2>
+<p class="status"><b>2026-12-05 추가</b>: <code>dev</code> 브랜치는 같은 검사를 거친 뒤 <code>/Good/dev/</code>에 미리보기로 배포된다. <code>main</code>은 지금처럼 <code>/Good/</code>이다. dev 빌드가 실패해도 main 배포는 막히지 않는다. dev도 같은 Supabase 프로젝트(실제 가족 데이터와 별)를 쓴다.</p>
 <ul>
 <li>커밋마다 타입 검사, 규칙·동시성 검사, 브라우저 시나리오(Chromium, WebKit), PostgreSQL 검사, 게임 검사가 돈다. 실패하면 배포하지 않는다.</li>
 <li>실제 iPad·휴대폰에서의 사용과 유료 AI 음성 품질은 자동 검사 범위 밖이다.</li>
@@ -155,7 +178,7 @@
 <h2>10. 다음 목표에서 본 빈틈</h2>
 <div class="tw"><table>
 <tr><th>빈틈</th><th>영향</th><th>다루는 문서</th></tr>
-<tr><td>새 학습을 아이에게 공개하는 길이 없다</td><td>파닉스, 두 자리 계산을 연준이가 직접 쓸 수 없다</td><td><a href="index.html">목록</a> 진행 순서 1단계</td></tr>
+<tr><td><s>새 학습을 아이에게 공개하는 길이 없다</s></td><td>dev 버전에서 해결(5.3). main에 합치면 운영에 반영된다</td><td><a href="index.html">목록</a> 진행 순서 1단계</td></tr>
 <tr><td>아이별 수준 기록과 자동 조절이 없다</td><td>맞는 단원과 단계를 사람이 매번 골라야 한다</td><td><a href="02_english_v1.html">02</a>, <a href="03_math_v1.html">03</a></td></tr>
 <tr><td>도형, 순서, 유추·추론 활동이 거의 없다</td><td>약한 추론을 연습할 곳이 없다</td><td><a href="03_math_v1.html">03</a></td></tr>
 <tr><td>학습과 게임이 서로의 수준을 모른다</td><td>게임 문제 난이도가 장 번호로만 정해진다</td><td><a href="04_game_v1.html">04</a></td></tr>

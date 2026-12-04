@@ -2,8 +2,8 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>기획서 v1 | 연준이의 칭찬 별나라</title><link rel="stylesheet" href="plan.css"></head>
 <body><div class="wrap">
-<header class="doc"><div class="line"><span>연준이의 칭찬 별나라 (Good)</span><span class="tag v">v1</span><span class="tag">초안 2026-12-04</span></div>
-<h1>기획서 v1</h1><p>지금까지 만든 것을 한 번 정리하고, 영어·수학·게임의 다음 목표를 칭찬 별 경제와 묶어 계획합니다. 이 문서는 기획만 담으며 코드는 바꾸지 않았습니다. 수치는 모두 조정 전 가정값입니다.</p>
+<header class="doc"><div class="line"><span>연준이의 칭찬 별나라 (Good)</span><span class="tag v">v1</span><span class="tag">초안 2026-12-04</span><span class="tag">갱신 2026-12-05</span></div>
+<h1>기획서 v1</h1><p>지금까지 만든 것을 한 번 정리하고, 영어·수학·게임의 다음 목표를 칭찬 별 경제와 묶어 계획합니다. 2026-12-05부터 구현을 시작했고, 끝난 작업은 해당 장에 "dev 구현됨"으로 표시합니다. 수치는 모두 조정 전 가정값입니다.</p>
 <p style="margin-top:8px">함께 보는 문서: <a href="../../docs/CURRENT_STATUS.md">CURRENT_STATUS.md</a> (릴리스별 개발 상태) · <a href="../../docs/technical/ARCHITECTURE.md">ARCHITECTURE.md</a> (구조와 보안 경계) · <a href="../../README.md">README.md</a></p></header>
 
 <div class="list">
@@ -51,21 +51,21 @@
 <div class="tw"><table>
 <tr><th>단계</th><th>내용</th><th>끝났다고 보는 기준</th></tr>
 <tr><td>0. 운영 확인</td><td>문서에 "아직 하지 않음"으로 남은 Edge 재배포와 <code>game_saves</code> 마이그레이션이 실제로 적용됐는지 확인</td><td><code>cloud-smoke</code> 검사가 운영에서 통과</td></tr>
-<tr><td>1. 아이 공개 바탕</td><td>지금 보호자 전용인 새 학습 활동을 아이 화면에 공개하는 길과 학습 프로필 저장</td><td>연준이 기기에서 파닉스 한 회차와 계산 한 세트를 끝내고 기록이 남는다</td></tr>
+<tr><td>1. 아이 공개 바탕 <span class="st ok">dev 구현됨</span></td><td>지금 보호자 전용인 새 학습 활동을 아이 화면에 공개하는 길과 학습 프로필 저장. 2026-12-05에 dev 버전(<code>/Good/dev/</code>)에 구현. 내용은 <a href="01_current_v1.html">01</a> 5.3. 남은 것: 실제 기기 확인 뒤 main에 합치기</td><td>연준이 기기에서 파닉스 한 회차와 계산 한 세트를 끝내고 기록이 남는다</td></tr>
 <tr><td>2. 영어 적응</td><td>자리 찾기 진단, 숙달 판정, 복습 (<a href="02_english_v1.html">02</a>)</td><td>진단 뒤 시작 단원이 자동으로 정해지고 단원이 스스로 넘어간다</td></tr>
 <tr><td>3. 수학 사다리와 사고력</td><td>계산 단계 자동 조절, 도형·순서·추론 활동 (<a href="03_math_v1.html">03</a>)</td><td>단계가 오르내리고 추론 1~2단계 활동을 할 수 있다</td></tr>
 <tr><td>4. AI 톡 공개</td><td>아이 음성 공개 조건을 정한 뒤 짧은 상황 대화 (<a href="02_english_v1.html">02</a> 5장)</td><td>연준이가 3분 대화를 하고 보호자가 요약을 본다</td></tr>
 <tr><td>5. 게임</td><td>시안 먼저, 확인 뒤 개발 (<a href="04_game_v1.html">04</a>)</td><td>시안 승인 → 첫 플레이 가능한 섬 하나</td></tr>
 <tr><td>6. 별 경제 확장</td><td>단계마다 필요한 별 규칙을 함께 넣는다 (<a href="05_star_economy_v1.html">05</a>)</td><td>각 단계 완료 시 해당 별 규칙이 켜진다</td></tr>
 </table></div>
-<p class="note">1단계가 가장 중요합니다. 지금 파닉스, 두 자리 계산, AI 대화는 모두 보호자 테스트 전용이라, 연준이가 직접 쓸 수 있는 학습은 예전 v0.7의 고정 활동 6개뿐입니다.</p>
+<p class="note">1단계는 dev 버전에 들어갔습니다. 운영 버전(main)에서는 아직 파닉스, 두 자리 계산, AI 대화가 모두 보호자 테스트 전용입니다. dev를 써 보고 문제가 없으면 main에 합칩니다. 다음은 2단계(영어 적응)입니다.</p>
 
 <h2>결정이 필요한 것</h2>
 <div class="ask"><ol>
 <li><s>게임 화면 방식</s> → 결정(2026-12-04): 2D 블록 세계. 남은 것: 지금 게임(모모의 공방 모험)을 남길지 바꿀지. (<a href="04_game_v1.html">04</a> 8장)</li>
 <li><s>아이 음성</s> → 결정(2026-12-04): 허용. AI 톡을 음성 대화로 공개합니다. (<a href="02_english_v1.html">02</a> 7장)</li>
 <li><b>읽기 확인의 판정</b>: 음성 인식 결과를 "다시 들어 볼까?"로만 쓰고 숙달은 철자 쓰기와 함께 보는 방식으로 갈지.</li>
-<li><b>하루 학습량</b>: 하루 몇 분, 몇 회차를 기본으로 할지. 초안은 영어 1회차 + 수학 1세트, 합쳐 15분 안쪽입니다.</li>
+<li><b>하루 학습량</b>: 하루 몇 분, 몇 회차를 기본으로 할지. 초안은 영어 1회차 + 수학 1세트, 합쳐 15분 안쪽입니다. dev 버전의 "오늘의 모험"은 이 초안대로 영어 하나와 수학 하나를 보여 줍니다.</li>
 <li><b>별 수치</b>: 학습 1회 별, 하루 한도, 게임 시간 쿠폰 가격. (<a href="05_star_economy_v1.html">05</a> 6장)</li>
 <li><s>연준이 육아 프로젝트 자료</s> → 결정(2026-12-04): 자료를 직접 조사해 기획합니다. 조사 결과와 출처는 <a href="03_math_v1.html">03</a> 2장과 9장에 있습니다.</li>
 </ol></div>
