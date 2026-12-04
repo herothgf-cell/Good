@@ -44,7 +44,9 @@ export function labChildLessons(state:State):LabLessonId[] {
 export function labChildRunsOn(state:State,day:string):LabChildRun[] {return (state.learningLab?.runs??[]).filter(run=>run.day===day);}
 export function pendingLabRuns(state:State):LabChildRun[] {return (state.learningLab?.runs??[]).filter(run=>run.star==='pending');}
 /** Supplied by the domain so star payouts share one ledger and one daily rule with games. */
-export interface LabStarPort {decide:(stars:number)=>'none'|'pending'|'paid';pay:(run:LabChildRun,title:string,auto:boolean)=>string;}
+export interface LabStarPort {decide:(stars:number)=>'none'|'pending'|'paid';pay:(run:LabChildRun,title:string,auto:boolean)=>string;
+  /** Stars for this finished run when the family's star rule table decides; null keeps the older per-opening numbers. */
+  amount?:(subject:LabLesson['subject'],day:string)=>number|null;}
 function fail(code:string,message:string):never {throw new DomainError(code,message);}
 function integer(value:unknown,min:number,max:number):asserts value is number {
   if(typeof value!=='number'||!Number.isSafeInteger(value)||value<min||value>max)fail('INVALID_INPUT','학습 요청의 숫자 범위를 확인해 주세요.');
@@ -211,7 +213,8 @@ export function applyLearningLabAction(state:State,action:LearningLabAction,ctx:
       if(action.settingsVersion!==learning.settingsVersion||settingsKey(settings)!==settingsKey(learning.settings))
         fail('QUOTE_CHANGED','보호자가 학습 단계를 바꿨어요. 처음 화면에서 다시 시작해 주세요.');
       // Stars reward finishing, not accuracy, and only the first few sets of a Korean day. More practice stays free.
-      const amount=runs.filter(run=>run.day===day).length<child.dailyLimit?child.starsPerSession:0;
+      const ruled=stars?.amount?.(lesson.subject,day)??null;
+      const amount=ruled!==null?ruled:runs.filter(run=>run.day===day).length<child.dailyLimit?child.starsPerSession:0;
       const decision=amount>0&&stars?stars.decide(amount):'none';
       const run:LabChildRun={...evaluation,id:action.runId,lessonId:action.lessonId,contentVersion:LAB_CONTENT_VERSION,settingsVersion:action.settingsVersion,
         settings,seed:action.seed,actorId:ctx.actor.id,actorName:ctx.actor.name,completedAt:ctx.now,day,mode:'child',stars:decision==='none'?0:amount,star:decision,completionKey:key};
