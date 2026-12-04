@@ -123,7 +123,7 @@ def main():
         tab.screenshot(path=str(out / 'math-tracks-child-clue-390.png'), full_page=True)
         finish_question(tab, False); finish_question(tab, False)
         expect(tab.locator('.kr-summary')).to_contain_text('끝까지 해냈어요')
-        action(tab, 'back').click()
+        action(tab, 'restart').click()  # an inference set never repeats on the same day
         expect(tab.locator('.kid-card[data-lesson-id="think-why"]')).to_be_disabled()
         expect(tab.locator('.kid-card[data-lesson-id="think-why"]')).to_contain_text('내일 또 해요')
         passed('child inference set: example first, answers locked until clues are touched, one set a day')
@@ -142,6 +142,7 @@ def main():
                         expect(tab.locator('.lab-place-values')).to_have_count(0)  # rods wait for the first hint
                 finish_question(tab, False)
             expect(tab.locator('.kr-summary')).to_contain_text('끝까지 해냈어요')
+            action(tab, 'restart').click()
             action(tab, 'back').click()
             expect(tab.locator(f'.kid-card[data-lesson-id="{track}"]')).to_contain_text('오늘 1번')
         passed('child calculation, shapes, rules and order sets run to the end at 390px')
