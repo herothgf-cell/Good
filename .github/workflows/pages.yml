@@ -3,7 +3,8 @@ on:
   workflow_run:
     workflows: ["Verify Praise Star"]
     types: [completed]
-    branches: [main]
+    # main is the family's live app at the site root; dev is a preview published under /dev/.
+    branches: [main, dev]
   workflow_dispatch:
     inputs:
       mode:
@@ -23,14 +24,15 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.head_branch == 'main' &&
+       (github.event.workflow_run.head_branch == 'main' || github.event.workflow_run.head_branch == 'dev') &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          # The root is always main: the verified commit on a main push, otherwise the current main.
+          ref: ${{ github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_sha || 'main' }}
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
@@ -40,6 +42,25 @@ jobs:
       - run: npm run typecheck && npm test
       - name: Build selected deployment mode
         run: npm run build
+        env:
+          SUPABASE_URL: ${{ inputs.mode != 'demo' && (vars.SUPABASE_URL || 'https://oqygpsltwyvwdfiyhzdw.supabase.co') || '' }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ inputs.mode != 'demo' && (vars.SUPABASE_PUBLISHABLE_KEY || vars.SUPABASE_ANON_KEY || 'sb_publishable_r1pTte6b-Sa4xdURkcz_zg_HafV6yLz') || '' }}
+          SUPABASE_ANON_KEY: ${{ inputs.mode != 'demo' && vars.SUPABASE_ANON_KEY || '' }}
+          REQUIRE_CLOUD_CONFIG: ${{ inputs.mode != 'demo' && '1' || '0' }}
+      # The preview never blocks the live app: if dev is missing or does not build, only /dev/ is left out.
+      - name: Check out the dev preview
+        id: dev
+        continue-on-error: true
+        uses: actions/checkout@v6
+        with:
+          ref: dev
+          path: _dev
+          persist-credentials: false
+      - name: Build the dev preview into /dev/
+        if: steps.dev.outcome == 'success'
+        continue-on-error: true
+        working-directory: _dev
+        run: npm ci && npm run build && rm -rf ../dist/dev && cp -r dist ../dist/dev
         env:
           SUPABASE_URL: ${{ inputs.mode != 'demo' && (vars.SUPABASE_URL || 'https://oqygpsltwyvwdfiyhzdw.supabase.co') || '' }}
           SUPABASE_PUBLISHABLE_KEY: ${{ inputs.mode != 'demo' && (vars.SUPABASE_PUBLISHABLE_KEY || vars.SUPABASE_ANON_KEY || 'sb_publishable_r1pTte6b-Sa4xdURkcz_zg_HafV6yLz') || '' }}
