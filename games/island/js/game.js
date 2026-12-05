@@ -20,6 +20,7 @@ const cam={x:player.x,y:player.y-2};
 const keys={left:false,right:false,jump:false};
 let ts=40,cw=0,ch=0,dpr=1,started=false,time=0,mine=null,goal=null,pointer=null,kong=null,hasKeyboard=matchMedia('(hover:hover) and (pointer:fine)').matches;
 const particles=[],floats=[];
+const BREATH=12;let breath=BREATH; // 물속에서 숨을 참을 수 있는 초
 const plans={bridge:{cells:bridgePlan()},house:housePlan()};
 let lastToolToast=0,stuck=0,sessionNote=false;
 
@@ -91,6 +92,32 @@ function physics(dt){
   moveY(player.vy*dt);
   if(dir&&player.ground)player.phase+=dt;else if(!dir)player.phase=0;
   if(player.y>H-1){player.x=SPAWN.x;player.y=SPAWN.y;}
+}
+
+// ---------- 숨 ----------
+const headUnder=()=>at(Math.floor(player.x),Math.floor(player.y-1.3))===T.WATER;
+/** 가장 가까운 뭍(물 위의 설 수 있는 자리). */
+function nearestShore(){
+  const px=Math.floor(player.x);
+  for(let d=0;d<W;d++)for(const x of [px-d,px+d]){
+    if(x<1||x>=W-1)continue;
+    for(let y=3;y<=SEA;y++){
+      if(!solid(x,y))continue;
+      if(!solid(x,y-1)&&!solid(x,y-2)&&at(x,y-1)!==T.WATER)return {x:x+.5,y};
+      break;
+    }
+  }
+  return {x:SPAWN.x,y:SPAWN.y};
+}
+function breathing(dt){
+  if(!headUnder()){breath=Math.min(BREATH,breath+dt*5);return;}
+  const before=breath;breath-=dt;
+  if(breath<=3&&Math.ceil(breath)!==Math.ceil(before))beep(880,.08,'triangle',.05);
+  if(Math.floor(before*2)!==Math.floor(breath*2))particles.push({x:player.x,y:player.y-1.4,vx:(Math.random()-.5)*.6,vy:-1.5,life:.7,color:'rgba(255,255,255,.8)',float:true});
+  if(breath>0)return;
+  // 숨이 다하면 다치지 않고 가까운 뭍으로 올라온다(잃는 것 없음).
+  const s=nearestShore();player.x=s.x;player.y=s.y;player.vx=player.vy=0;goal=null;mine=null;breath=BREATH;
+  toast('🫧 숨이 차서 뭍으로 올라왔어. 숨을 쉬고 다시 들어가자!',3500);
 }
 
 // ---------- 캐기와 놓기 ----------
@@ -300,16 +327,24 @@ function startTyping(){
 }
 function menuSheet(){
   persist();
-  const view=sheet(`<header class="sheet-head"><h2>☰ 쉬기 · 저장</h2><button class="btn ghost" data-close>× 계속하기</button></header><p class="sub">지금까지 한 것을 저장했어요.${TEST?' (보호자 테스트: 별과 아이의 섬에 영향 없음)':''}</p><div class="menu"><button class="btn" data-do="home">🏠 공방으로 돌아가기</button><button class="btn" data-do="dex">📖 도감 · 이름표</button><button class="btn" data-do="typing">⌨️ 타자 공방${hasKeyboard?'':' (컴퓨터에서)'}</button><button class="btn" data-do="sound">${S.settings.sound?'🔊 소리 켜짐':'🔇 소리 꺼짐'}</button><button class="btn" data-do="guardian">🔒 보호자 설정</button><a class="btn" href="../../">← 별나라로 나가기</a></div>`,{label:'메뉴'});
+  const view=sheet(`<header class="sheet-head"><h2>☰ 쉬기 · 저장</h2><button class="btn ghost" data-close>× 계속하기</button></header><p class="sub">지금까지 한 것을 저장했어요.${TEST?' (보호자 테스트: 별과 아이의 섬에 영향 없음)':''}</p><div class="menu"><button class="btn" data-do="home">🏠 공방으로 돌아가기</button><button class="btn" data-do="dex">📖 도감 · 이름표</button><button class="btn" data-do="typing">⌨️ 타자 공방${hasKeyboard?'':' (컴퓨터에서)'}</button><button class="btn" data-do="sound">${S.settings.sound?'🔊 소리 켜짐':'🔇 소리 꺼짐'}</button><button class="btn" data-do="reset">↺ 처음부터 하기</button><button class="btn" data-do="guardian">🔒 보호자 설정</button><a class="btn" href="../../">← 별나라로 나가기</a></div>`,{label:'메뉴'});
   view.el.addEventListener('click',e=>{
     const b=e.target.closest('[data-do]');if(!b)return;view.close();
     if(b.dataset.do==='home'){player.x=SPAWN.x;player.y=SPAWN.y;player.vy=0;goal=null;toast('🏠 공방으로 돌아왔어.');}
     else if(b.dataset.do==='dex')dexSheet();
     else if(b.dataset.do==='typing')startTyping();
+    else if(b.dataset.do==='reset')confirmBox(RESET_ASK,'처음부터','그만두기').then(ok=>{if(ok){resetIsland();toast('새 섬에서 다시 시작해!');setTimeout(()=>questSheet(true),300);}});
     else if(b.dataset.do==='sound'){S.settings.sound=!S.settings.sound;persist();menuSheet();}
     else guardianGate();
   });
 }
+/** 섬, 가방, 퀘스트를 처음으로. 설정, 타자 기록, 이름표, 이미 알린 별은 남긴다. */
+function resetIsland(){
+  const keep={settings:S.settings,starSent:S.starSent,starQueue:S.starQueue,typing:S.typing,labels:S.labels};
+  S=Object.assign(fresh(),keep);grid=generate();kong=null;mine=null;goal=null;breath=BREATH;
+  player.x=SPAWN.x;player.y=SPAWN.y;player.vx=player.vy=0;hud();persist();
+}
+const RESET_ASK='섬을 처음부터 다시 할까? 지은 것과 가방, 부탁이 모두 처음으로 돌아가. (받은 별과 이름표는 그대로야)';
 function guardianGate(){
   const a=6+Math.floor(Math.random()*4),b=6+Math.floor(Math.random()*4);
   const view=sheet(`<header class="sheet-head"><h2>🔒 보호자 확인</h2><button class="btn ghost" data-close>× 닫기</button></header><p class="sub">${a} × ${b} 의 답을 적어 주세요.</p><form class="row"><input class="field" inputmode="numeric" name="n" autocomplete="off" aria-label="답"><button class="btn primary">확인</button></form>`,{label:'보호자 확인'});
@@ -321,9 +356,8 @@ function guardianSheet(){
   view.el.querySelector('form').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);S.settings.calc=String(f.get('calc'));S.settings.limit=Math.max(0,Math.min(30,Math.floor(Number(f.get('limit'))||0)));S.settings.english=f.has('english');persist();view.close();toast('설정을 저장했어요.');});
   view.el.querySelector('[data-reset]').addEventListener('click',async()=>{
     view.close();
-    if(!await confirmBox('섬과 가방을 처음으로 되돌릴까요? 지은 것이 모두 사라져요. (이미 받은 별은 그대로예요)','처음부터','그만두기'))return;
-    const keep={settings:S.settings,starSent:S.starSent,starQueue:S.starQueue,typing:S.typing,labels:S.labels};
-    S=Object.assign(fresh(),keep);grid=generate();kong=null;mine=null;goal=null;player.x=SPAWN.x;player.y=SPAWN.y;hud();persist();toast('새 섬에서 다시 시작해요.');
+    if(!await confirmBox(RESET_ASK,'처음부터','그만두기'))return;
+    resetIsland();toast('새 섬에서 다시 시작해요.');
   });
 }
 
@@ -392,6 +426,10 @@ function render(){
   if(activeQuest(S.done)){g.font=`${Math.round(ts*.5)}px system-ui`;g.textAlign='center';g.fillText('📜',p.x,p.y-ts*1.75+Math.sin(time*3)*3);}
   if(kong){p=toScreen(kong.x,kong.y);drawKong(g,p.x,p.y,u,time,kong.friend);if(kong.hidden){g.font=`${Math.round(ts*.5)}px system-ui`;g.textAlign='center';g.fillText(ITEMS[kong.hidden.item].icon,p.x,p.y-ts*1.3);}}
   p=toScreen(player.x,player.y);drawMomo(g,p.x,p.y,u,player.face,player.phase,mine?time+1:0);
+  if(breath<BREATH-.05){ // 숨 방울: 남은 숨만큼 채워진다
+    const n=6,full=breath/BREATH*n,r=ts*.13,warn=breath<=3&&Math.floor(time*4)%2===0;
+    for(let i=0;i<n;i++){const bx=p.x+(i-(n-1)/2)*r*2.6,by=p.y-ts*2.05;g.beginPath();g.arc(bx,by,r,0,7);g.fillStyle=i<full?(warn?'#ffb3a6':'#bfeaff'):'rgba(255,255,255,.18)';g.fill();g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=1.5;g.stroke();}
+  }
   if(mine){const m=toScreen(mine.tx,mine.ty),k=Math.min(1,mine.p/mineTime(at(mine.tx,mine.ty),S.pick));g.strokeStyle='#fff';g.lineWidth=2;g.strokeRect(m.x+1,m.y+1,ts-2,ts-2);g.fillStyle='rgba(0,0,0,.35)';g.fillRect(m.x,m.y+ts*(1-k),ts,ts*k);}
   if(pointer&&!mine&&hasKeyboard&&pointer.hover){const m=toScreen(pointer.tx,pointer.ty);g.strokeStyle=inReach(pointer.tx,pointer.ty)?'rgba(255,255,255,.8)':'rgba(255,255,255,.3)';g.lineWidth=2;g.strokeRect(m.x+1,m.y+1,ts-2,ts-2);}
   for(const q2 of particles){const s=toScreen(q2.x,q2.y);g.fillStyle=q2.color;g.fillRect(s.x,s.y,ts*.14,ts*.14);}
@@ -408,8 +446,8 @@ function frame(now){
   if(started&&!dialogOpen()&&!typingOpen()){
     time+=dt;
     for(let i=0;i<2;i++)physics(dt/2);
-    mining(dt);dayNight(dt);
-    for(const q of particles){q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=18*dt;q.life-=dt;}
+    mining(dt);dayNight(dt);breathing(dt);
+    for(const q of particles){q.x+=q.vx*dt;q.y+=q.vy*dt;if(!q.float)q.vy+=18*dt;q.life-=dt;}
     for(const f of floats){f.y-=dt*1.2;f.life-=dt;}
     for(let i=particles.length-1;i>=0;i--)if(particles[i].life<=0)particles.splice(i,1);
     for(let i=floats.length-1;i>=0;i--)if(floats[i].life<=0)floats.splice(i,1);
@@ -461,8 +499,9 @@ window.addEventListener('pagehide',persist);
 
 // ---------- 시작 ----------
 function title(){
-  const fresh0=!S.done.length&&!Object.keys(S.mined).length;
-  const view=sheet(`<div class="title"><h1>모모의 블록 섬</h1><p>캐고, 만들고, 지어 보자!</p><div class="how"><span>👆 블록을 누르면 캐요</span><span>🧱 빈칸을 누르면 놓아요</span><span>◀ ▶ ▲ 로 움직여요</span></div><div class="menu"><button class="btn primary big" data-close="play">${fresh0?'▶ 시작하기':'▶ 이어서 하기'}</button>${hasKeyboard?'<button class="btn" data-close="typing">⌨️ 타자 공방 (한글 타자 연습)</button>':''}<a class="btn ghost" href="../../">← 별나라로</a></div>${TEST?'<p class="sub">보호자 테스트 모드 · 별과 아이의 섬에 영향 없음</p>':''}</div>`,{label:'모모의 블록 섬',onClose:v=>{
+  const fresh0=!S.done.length&&!Object.keys(S.mined).length&&!Object.keys(S.inv).length&&!Object.keys(S.diff).length;
+  const view=sheet(`<div class="title"><h1>모모의 블록 섬</h1><p>캐고, 만들고, 지어 보자!</p><div class="how"><span>👆 블록을 누르면 캐요</span><span>🧱 빈칸을 누르면 놓아요</span><span>◀ ▶ ▲ 로 움직여요</span></div><div class="menu"><button class="btn primary big" data-close="play">${fresh0?'▶ 시작하기':'▶ 이어서 하기'}</button>${fresh0?'':'<button class="btn" data-close="reset">↺ 처음부터 하기</button>'}${hasKeyboard?'<button class="btn" data-close="typing">⌨️ 타자 공방 (한글 타자 연습)</button>':''}<a class="btn ghost" href="../../">← 별나라로</a></div>${TEST?'<p class="sub">보호자 테스트 모드 · 별과 아이의 섬에 영향 없음</p>':''}</div>`,{label:'모모의 블록 섬',onClose:v=>{
+    if(v==='reset')return confirmBox(RESET_ASK,'처음부터','그만두기').then(ok=>{if(!ok)return title();resetIsland();started=true;sendStars();setTimeout(()=>questSheet(true),300);});
     started=true;sendStars();
     if(v==='typing')startTyping();
     else if(fresh0)setTimeout(()=>questSheet(true),300);
@@ -473,4 +512,4 @@ if(TEST)document.body.classList.add('test');
 if(TEST)document.body.insertAdjacentHTML('beforeend','<div class="test-badge" role="status">보호자 테스트 모드 · 별·아이 저장에 영향 없음</div>');
 resize();hud();requestAnimationFrame(frame);title();
 // 브라우저 시험과 점검용 손잡이 (게임 규칙에는 쓰지 않는다)
-window.__island={toScreen,get state(){return S;},player,get grid(){return grid;},act,give:(k,n)=>{give(k,n);hud();},check:checkQuests,set clock(v){S.clock=v;},get kong(){return kong;}};
+window.__island={get breath(){return breath;},toScreen,get state(){return S;},player,get grid(){return grid;},act,give:(k,n)=>{give(k,n);hud();},check:checkQuests,set clock(v){S.clock=v;},get kong(){return kong;}};
