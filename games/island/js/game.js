@@ -81,10 +81,12 @@ function physics(dt){
   const speed=water?3:5.2;
   player.vx=dir*speed;if(dir)player.face=dir;
   player.vy+=(water?9:34)*dt;if(water)player.vy=Math.min(player.vy,2.2);else player.vy=Math.min(player.vy,22);
-  if(keys.jump&&(player.ground||water)){player.vy=water?-4.2:-12.6;player.ground=false;}
+  // 물 위로 머리가 나왔을 때(발만 물속): 헤엄 대신 힘껏 뛰어 둑 위로 올라선다.
+  const wading=!water&&at(Math.floor(player.x),Math.floor(player.y-.05))===T.WATER;
+  if(keys.jump&&(player.ground||water||wading)){player.vy=water?-4.2:-12.6;player.ground=false;}
   const blocked=moveX(player.vx*dt);
   // 벽에 막히면 알아서 폴짝 뛴다(작은 화면에서 계단 오르기를 쉽게).
-  if(blocked&&dir&&(player.ground||water)){player.vy=water?-4.6:-12.6;player.ground=false;stuck+=dt;}else if(!blocked)stuck=0;
+  if(blocked&&dir&&(player.ground||water||wading)){player.vy=water?-4.6:-12.6;player.ground=false;stuck+=dt;}else if(!blocked)stuck=0;
   if(auto&&stuck>1.6){goal=null;stuck=0;}
   moveY(player.vy*dt);
   if(dir&&player.ground)player.phase+=dt;else if(!dir)player.phase=0;
