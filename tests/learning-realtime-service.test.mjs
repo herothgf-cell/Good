@@ -87,5 +87,6 @@ test('the child talk prompt keeps turns short, uses the unit words and ends afte
  await provider.create({sdp:SDP,voice:'marin',safetyId:'x',scene:{topic:'a block island',questions:['Hi! What do you need?','How many?']},words:[]},AbortSignal.timeout(1000));
  for(const part of ['word for word: 1) Hi! What do you need? 2) How many?','the last question','Great job! Bye!'])assert.ok(session.instructions.includes(part),part);
  await provider.create({sdp:SDP,voice:'marin',safetyId:'x',topic:'play'},AbortSignal.timeout(1000));
- assert.ok(session.instructions.includes('adult guardian'));
+ for(const part of ['adult guardian','seven-year-old','Never say more than eight words','very slowly'])assert.ok(session.instructions.includes(part),part);
+ assert.equal(session.audio.output.speed,0.8);
 });

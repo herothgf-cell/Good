@@ -14,6 +14,7 @@ import {TRACKS,TRACK_IDS,isTrack,type TrackId} from '../supabase/functions/_shar
 import {renderThinkStep,renderThinkVisual,isThinkVisual,freshThinkUi,thinkUnlocked,calcSlip,HINT_HELP,type ThinkUi} from './learning-think.ts';
 import {renderKidStep,renderKidSummary} from './learning-lab-kid.ts';
 import {englishToday,englishFor} from '../supabase/functions/_shared/english.ts';
+import {TALK_SCENES} from '../supabase/functions/_shared/english-bank.ts';
 import {DICTATION_LEVELS,dictationFeedback,normalizeDictation} from '../supabase/functions/_shared/dictation-content.ts';
 import {renderDictation,renderDictationResult} from './learning-dictation.ts';
 import type {SpeakerPort} from './learning-speech.ts';
@@ -76,7 +77,7 @@ export class LearningLabController {
  private coachText='';
  private chatScroll=0;private chatPinned=true;
  private readonly onChatScroll=(event:Event)=>{const el=event.target;if(el instanceof HTMLElement&&el.matches('.lab-chat')){this.chatScroll=el.scrollTop;this.chatPinned=el.scrollHeight-el.clientHeight-el.scrollTop<60;}};
- private legacyCoachOpen=false;
+ private legacyCoachOpen=false;private voiceScene='';private lastVoiceScene='';
  private attached=false;
  private readonly onInput=(event:Event)=>{
   const el=event.target;if(!(el instanceof HTMLInputElement||el instanceof HTMLSelectElement||el instanceof HTMLTextAreaElement))return;
@@ -206,7 +207,8 @@ export class LearningLabController {
    else if(action==='next'&&s.pending)await this.advance(s);
    else if(s.lesson.id==='english-conversation'){
     try{
-     if(action==='realtime-start'){this.stopSpeech();this.host.coach.leave();this.legacyCoachOpen=false;await this.host.realtime?.start(s.settings.topic);}
+     if(action==='realtime-start'){this.stopSpeech();this.host.coach.leave();this.legacyCoachOpen=false;const pick=this.host.realtime?.view().scene??'any',known=TALK_SCENES.find(item=>item.id===pick);if(!known&&this.host.realtime?.setScene){const rest=TALK_SCENES.filter(item=>item.id!==this.lastVoiceScene),chosen=rest[Math.floor(Math.random()*rest.length)]!;this.lastVoiceScene=chosen.id;this.voiceScene=chosen.id;}else this.voiceScene=known?.id??'';await this.host.realtime?.start(this.voiceScene?{scene:this.voiceScene}:s.settings.topic);}
+     else if(action==='realtime-scene')this.host.realtime?.setScene?.(source.dataset.value??'');
      else if(action==='realtime-check')await this.host.realtime?.check();
      else if(action==='realtime-stop')this.host.realtime?.stop();
      else if(action==='realtime-audio')await this.host.realtime?.enableAudio();
