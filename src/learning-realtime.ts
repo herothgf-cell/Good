@@ -2,10 +2,10 @@ import type {CoachHost} from './learning-coach.ts';
 import type {LabSettings} from '../supabase/functions/_shared/learning-lab-content.ts';
 export type RealtimePhase='idle'|'checking'|'ready'|'connecting'|'listening'|'thinking'|'speaking'|'audio-blocked'|'ended'|'error';
 /** One line of the on-screen history. Kept in this screen's memory only, never stored or uploaded by the app. */
-export interface RealtimeMessage {id:string;role:'assistant'|'user';text:string;pending?:boolean;}
-export interface RealtimeView {phase:RealtimePhase;active:boolean;available:boolean|null;message:string;caption:string;captions:boolean;messages:RealtimeMessage[];responses:number;remainingSeconds:number;voice:'marin'|'cedar';}
-export interface RealtimePort {view():RealtimeView;check():Promise<void>;start(topic:LabSettings['topic']|{scene:string}):Promise<void>;sayText?(text:string):boolean;enableAudio():Promise<void>;toggleCaptions():void;setVoice(voice:'marin'|'cedar'):void;reconcile():void;stop():void;leave():void;}
-const TRANSCRIBE_EVENT='good-transcription';
+export interface RealtimeMessage {id:string;role:'assistant'|'user';text:string;pending?:boolean;/** Korean for an AI line, asked from the same call as a text-only side answer. */ko?:string;}
+export interface RealtimeView {phase:RealtimePhase;active:boolean;available:boolean|null;message:string;caption:string;captions:boolean;messages:RealtimeMessage[];responses:number;remainingSeconds:number;voice:'marin'|'cedar';/** The guardian's pick of what to talk about: a scene id, or 'any' for a different one each time. */scene:string;}
+export interface RealtimePort {view():RealtimeView;check():Promise<void>;start(topic:LabSettings['topic']|{scene:string}):Promise<void>;sayText?(text:string):boolean;enableAudio():Promise<void>;toggleCaptions():void;setVoice(voice:'marin'|'cedar'):void;setScene?(scene:string):void;reconcile():void;stop():void;leave():void;}
+const TRANSCRIBE_EVENT='good-transcription',KO_EVENT='good-ko';
 /** Half-duplex WebRTC: native AI audio, no local TTS or persisted speech/transcripts. */
 export class LearningRealtime implements RealtimePort {
  private state:RealtimeView=this.initial();
@@ -13,14 +13,14 @@ export class LearningRealtime implements RealtimePort {
  private peer:RTCPeerConnection|null=null;private channel:RTCDataChannel|null=null;private stream:MediaStream|null=null;private audio:HTMLAudioElement|null=null;
  private operation:AbortController|null=null;private tickTimer:ReturnType<typeof setInterval>|undefined;private watchdog:ReturnType<typeof setTimeout>|undefined;private unmuteTimer:ReturnType<typeof setTimeout>|undefined;
  private remoteAudio=false;private connected=false;private greeted=false;private pending=false;private blocked=false;private playbackStopped=false;private heartbeatBusy=false;
- private deadline=0;private lastActivity=0;private lastHeartbeat=0;private committed=new Set<string>();private speakingId='';private lines=0;
+ private deadline=0;private lastActivity=0;private lastHeartbeat=0;private committed=new Set<string>();private speakingId='';private lines=0;private koBusy=false;private afterKo:(()=>void)|null=null;private koTimer:ReturnType<typeof setTimeout>|undefined;
  constructor(private readonly host:CoachHost){
   if(typeof document!=='undefined'){
    document.addEventListener('visibilitychange',()=>{if(document.hidden&&this.state.active)this.end('화면을 벗어나 음성 연결을 종료했어요.','ended');});
    if(typeof window!=='undefined')window.addEventListener('pagehide',()=>this.leave());
   }
  }
- private initial():RealtimeView{return {phase:'idle',active:false,available:null,message:'시작하면 AI가 먼저 인사해요. 이후에는 버튼 없이 말로 이어가세요.',caption:'',captions:false,messages:[],responses:0,remainingSeconds:300,voice:'marin'};}
+ private initial():RealtimeView{return {phase:'idle',active:false,available:null,message:'시작하면 AI가 먼저 인사해요. 이후에는 버튼 없이 말로 이어가세요.',caption:'',captions:false,messages:[],responses:0,remainingSeconds:300,voice:'marin',scene:'any'};}
  view():RealtimeView{return {...this.state,messages:this.state.messages.map(m=>({...m}))};}
  private key():string{const i=this.host.identity();return i?`${i.mode}/${i.familyId}/${i.actorId}/${i.role}`:'';}
  /** Set by the app: true while a guardian keeps the child talk open. Without it only a guardian can connect. */
@@ -38,6 +38,7 @@ export class LearningRealtime implements RealtimePort {
  }
  reconcile():void{if(this.identityKey&&this.identityKey!==this.key())this.leave();}
  setVoice(voice:'marin'|'cedar'):void{if(!this.state.active&&this.state.phase!=='checking'&&['marin','cedar'].includes(voice))this.update({voice});}
+ setScene(scene:string):void{if(!this.state.active&&/^[a-z]{2,24}$/.test(scene))this.update({scene});}
  toggleCaptions():void{this.update({captions:!this.state.captions});}
  async check():Promise<void>{
   if(this.state.active||this.state.phase==='checking'||!this.gate())return;
@@ -118,8 +119,18 @@ export class LearningRealtime implements RealtimePort {
   if(this.state.responses>=40){this.end('이번 음성 대화의 응답 40회를 마쳤어요.','ended');return;}
   this.pending=true;this.speakingId='';this.playbackStopped=false;this.lastActivity=Date.now();this.mic(false);clearTimeout(this.unmuteTimer);
   this.update({phase:this.blocked?'audio-blocked':'thinking',caption:'',responses:this.state.responses+1,message:this.blocked?'AI 소리를 허용해 주세요.':'AI가 듣고 답하고 있어요. 잠시만 귀 기울여 주세요.'});
-  if(!this.send({type:'response.create',response:{max_output_tokens:512}}))return;
-  this.watch(30000);
+  const fire=()=>{if(this.send({type:'response.create',response:{max_output_tokens:512}}))this.watch(30000);};
+  // A Korean side answer still being written finishes first (two seconds at most), so two answers are never asked for at once.
+  if(this.koBusy){const g=this.generation;this.afterKo=fire;clearTimeout(this.koTimer);this.koTimer=setTimeout(()=>{if(g===this.generation)this.koDone();},2000);}else fire();
+ }
+ private koDone():void{clearTimeout(this.koTimer);this.koBusy=false;const next=this.afterKo;this.afterKo=null;if(next&&this.state.active)next();}
+ /** Asks for the Korean of the AI line just spoken, outside the talk itself: text only, never spoken, and a failure changes nothing. */
+ private translate():void{
+  const line=this.state.messages.find(m=>m.id===this.speakingId&&m.role==='assistant');
+  if(!line||line.ko||this.koBusy||!/[A-Za-z]/.test(line.text))return;
+  if(this.send({type:'response.create',event_id:`${KO_EVENT}-${line.id}`,response:{conversation:'none',metadata:{purpose:'ko',line:line.id},output_modalities:['text'],max_output_tokens:120,
+   instructions:'Translate the English text into short, natural, friendly Korean that a seven-year-old understands. Reply with the Korean translation only.',
+   input:[{type:'message',role:'user',content:[{type:'input_text',text:line.text.slice(0,400)}]}]}}))this.koBusy=true;
  }
  private watch(ms:number):void{clearTimeout(this.watchdog);const g=this.generation,key=this.identityKey;this.watchdog=setTimeout(()=>{if(this.current(g,key))this.end('AI 음성 응답이 지연되어 연결을 종료했어요.','error');},ms);}
  private event(raw:unknown):void{
@@ -148,9 +159,17 @@ export class LearningRealtime implements RealtimePort {
     this.listenAfterPlayback();break;
    case 'response.done':
     // Generation completion is NOT playback completion. Only buffer.stopped unmutes.
+    if(e.response?.metadata?.purpose==='ko'){
+     const text=(Array.isArray(e.response.output)?e.response.output:[]).flatMap((item:any)=>Array.isArray(item?.content)?item.content:[]).map((part:any)=>typeof part?.text==='string'?part.text:'').join(' ').trim().slice(0,200);
+     const line=this.state.messages.find(m=>m.role==='assistant'&&m.id===e.response.metadata.line);
+     if(line&&text&&e.response.status==='completed'){line.ko=text;this.update({});}
+     this.koDone();break;
+    }
+    if(e.response?.status==='completed')this.translate();
     if(e.response?.status&&e.response.status!=='completed')this.end('AI가 응답을 마치지 못해 연결을 종료했어요.','error');break;
    case 'error':
     if(e.event_id===TRANSCRIBE_EVENT||e.error?.event_id===TRANSCRIBE_EVENT)break;
+    if(typeof e.error?.event_id==='string'&&e.error.event_id.startsWith(KO_EVENT)){this.koDone();break;}
     this.end('AI 음성 처리 중 오류가 발생했어요. 자동 재전송하지 않았어요.','error');break;
   }
  }
