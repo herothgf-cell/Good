@@ -9,9 +9,9 @@ export interface RealtimeStore {
  stale(family:string,user:string):Promise<RealtimeRecord[]>;
 }
 export interface RealtimeProvider {
- create(input:{sdp:string;topic?:string;scene?:{topic:string};words?:string[];voice:string;safetyId:string},signal:AbortSignal):Promise<{sdp:string;callId:string}>;
+ create(input:{sdp:string;topic?:string;scene?:{topic:string;questions?:string[]};words?:string[];voice:string;safetyId:string},signal:AbortSignal):Promise<{sdp:string;callId:string}>;
  hangup(id:string,signal:AbortSignal):Promise<void>;
 }
 export class RealtimeError extends Error {code:string;status:number;constructor(code:string,message:string,status?:number);}
 export function createRealtimeProvider(config:{apiKey:string;model?:string},fetcher?:typeof fetch):RealtimeProvider;
-export function createRealtimeHandler(deps:{origin:string;configured:boolean;model:string;now?:()=>number;verify:(bearer:string)=>Promise<string|null>;store:RealtimeStore;provider:RealtimeProvider;childTalk?:(familyId:string)=>Promise<{open:boolean;scenes:readonly {id:string;topic:string}[];words:string[]}>}):(request:Request)=>Promise<Response>;
+export function createRealtimeHandler(deps:{origin:string;configured:boolean;model:string;now?:()=>number;verify:(bearer:string)=>Promise<string|null>;store:RealtimeStore;provider:RealtimeProvider;childTalk?:(familyId:string)=>Promise<{open:boolean;scenes:readonly {id:string;topic:string;script?:readonly {ai:string}[]}[];words:string[]}>}):(request:Request)=>Promise<Response>;

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,demoState} from '../dist/supabase/functions/_shared/domain.js';
 import * as en from '../dist/supabase/functions/_shared/english.js';
-import {ENGLISH_BANDS,PLACEMENT_BANK,PLACEMENT_WORDS,TALK_SCENES,TALK_TURNS} from '../dist/supabase/functions/_shared/english-bank.js';
+import {ENGLISH_BANDS,PLACEMENT_BANK,PLACEMENT_WORDS,TALK_SCENES,TALK_TURNS,talkKo} from '../dist/supabase/functions/_shared/english-bank.js';
 import {PHONICS_UNITS,resolvePhonicsAudio} from '../dist/supabase/functions/_shared/phonics-curriculum.js';
 const at=(day,hour=4)=>`2026-12-${String(day).padStart(2,'0')}T${String(hour).padStart(2,'0')}:00:00.000Z`;
 let counter=0;const uuid=()=>`b0000000-0000-4000-8000-${(++counter).toString().padStart(12,'0')}`;
@@ -31,7 +31,16 @@ test('the bank covers every course unit with real, distinct choices',()=>{
  }
  for(const word of PLACEMENT_WORDS)assert.equal(resolvePhonicsAudio('placement',word),word);
  assert.equal(resolvePhonicsAudio('placement','password'),null);
- for(const scene of TALK_SCENES)assert.equal(scene.script.length,TALK_TURNS);
+ for(const scene of TALK_SCENES){
+  assert.equal(scene.script.length,TALK_TURNS);
+  // A seven-year-old's talk: short lines, short ready answers, Korean under every one.
+  for(const line of scene.script){
+   assert.ok(line.ai.split(' ').length<=6&&line.ai.endsWith('?'),line.ai);assert.ok(line.ko.trim());
+   line.choices.forEach((choice,at)=>{assert.ok(choice.split(' ').length<=4,choice);assert.ok(line.choicesKo[at].trim());assert.equal(talkKo(scene,'me',choice.toUpperCase()),line.choicesKo[at]);});
+   assert.equal(talkKo(scene,'ai',`Nice! ${line.ai}`),line.ko);
+  }
+  assert.equal(talkKo(scene,'ai','Great job! Bye!'),'정말 잘했어! 안녕!');assert.equal(talkKo(scene,'ai','I like trains.'),'');assert.equal(talkKo(scene,'me','나무 주세요'),'');
+ }
 });
 test('nothing works until a guardian opens phonics, and roles are kept apart',()=>{
  const closed=demoState(at(4)),p=en.englishFor(closed).placement,s=en.buildPlacementSession(0,0);
@@ -39,7 +48,7 @@ test('nothing works until a guardian opens phonics, and roles are kept apart',()
  const state=open(['english-phonics']);
  fails(()=>dad(state,{type:'english/placement',runId:uuid(),band:0,round:0,answers:perfect(s)}),'FORBIDDEN');
  fails(()=>kid(state,{type:'english/set-unit',unitId:'03',version:0}),'FORBIDDEN');
- fails(()=>kid(state,{type:'english/complete-talk',talkId:uuid(),scene:'island',turns:6,picks:1,words:[]}),'LEARNING_UNPUBLISHED');
+ fails(()=>kid(state,{type:'english/complete-talk',talkId:uuid(),scene:'island',turns:4,picks:1,words:[]}),'LEARNING_UNPUBLISHED');
 });
 test('placement walks up the bands, stops at the first weak one and starts at the missed rule',()=>{
  let state=open();
@@ -167,7 +176,7 @@ test('a talk marks course words as said and feeds the word book',()=>{
  let state=teach(open(),'04');
  assert.deepEqual(en.talkWords(state,at(4)),['cop','hot','sock','top']);
  assert.deepEqual(en.courseWordsIn('I need a ROCK and a saw, please.').sort(),['rock','saw']);
- const action={type:'english/complete-talk',talkId:uuid(),scene:'island',turns:6,picks:2,words:['rock','saw']};
+ const action={type:'english/complete-talk',talkId:uuid(),scene:'island',turns:4,picks:2,words:['rock','saw']};
  fails(()=>kid(state,{...action,words:['password']}),'INVALID_INPUT');
  fails(()=>kid(state,{...action,turns:9}),'INVALID_INPUT');
  state=kid(state,action);

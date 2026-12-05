@@ -38,49 +38,50 @@ export const PLACEMENT_BANK:readonly PlacementUnit[]=[
 /** Every word the placement game may ask the narrator to say. */
 export const PLACEMENT_WORDS:readonly string[]=[...new Set(PLACEMENT_BANK.flatMap(u=>[u.pick[0],u.novelPick[0],u.spell,u.novelSpell]))];
 
-/** AI talk scenes for the child. `script` is the fixed fallback used when the AI is unreachable: it keeps the same shape (one short line, one question, two ready answers). */
-export interface TalkLine {ai:string;ko:string;choices:readonly [string,string];}
+/** AI talk scenes for the child (age 7, beginner): very short lines, one question a turn, two ready answers, Korean under every line.
+ * `script` is what the AI is asked to follow in the live voice call and the fixed fallback when the AI is unreachable. */
+export interface TalkLine {ai:string;ko:string;choices:readonly [string,string];choicesKo:readonly [string,string];}
 export interface TalkScene {id:string;icon:string;title:string;who:string;whoIcon:string;topic:string;script:readonly TalkLine[];}
 export const TALK_SCENES:readonly TalkScene[]=[
- {id:'island',icon:'🏝️',title:'블록 섬 · 재료 부탁하기',who:'섬 주민',whoIcon:'🧑‍🌾',topic:'a friendly villager on a block-building island who gives the child building materials (wood, rock, tools)',script:[
-  {ai:'Hi! What do you need?',ko:'안녕! 무엇이 필요하니?',choices:['I need wood.','I need a rock.']},
-  {ai:'OK! How many do you need?',ko:'좋아! 몇 개 필요하니?',choices:['Two, please.','Three, please.']},
-  {ai:'Here you are. What will you make?',ko:'여기 있어. 무엇을 만들 거니?',choices:['A house.','A boat.']},
-  {ai:'Nice! Is it big or small?',ko:'멋지다! 큰 거니, 작은 거니?',choices:['It is big.','It is small.']},
-  {ai:'Do you need a tool?',ko:'도구가 필요하니?',choices:['Yes, a saw, please.','No, thank you.']},
-  {ai:'Good luck! Are you happy?',ko:'잘 만들어 봐! 기분 좋니?',choices:['Yes! Thank you.','I am happy.']},
+ {id:'island',icon:'🏝️',title:'블록 섬 · 재료 부탁하기',who:'섬 주민',whoIcon:'🧑‍🌾',topic:'a friendly villager on a block-building island who gives the child building materials (wood, rock)',script:[
+  {ai:'Hi! What do you need?',ko:'안녕! 뭐가 필요해?',choices:['Wood, please.','A rock, please.'],choicesKo:['나무 주세요.','돌 주세요.']},
+  {ai:'OK! How many?',ko:'좋아! 몇 개?',choices:['Two, please.','Three, please.'],choicesKo:['두 개 주세요.','세 개 주세요.']},
+  {ai:'Big or small?',ko:'큰 거, 작은 거?',choices:['Big!','Small!'],choicesKo:['큰 거!','작은 거!']},
+  {ai:'Here you are. Are you happy?',ko:'여기 있어. 기분 좋아?',choices:['Yes! Thank you.','I am happy.'],choicesKo:['응! 고마워.','나는 기뻐.']},
  ]},
- {id:'play',icon:'⚽',title:'함께 놀기',who:'친구 모모',whoIcon:'🤖',topic:'playing soccer, games and drawing together',script:[
-  {ai:'Hi! What do you want to play?',ko:'안녕! 무슨 놀이 하고 싶어?',choices:['Let’s play soccer.','Let’s draw.']},
-  {ai:'Fun! Do you want a ball or a pen?',ko:'재미있겠다! 공이 필요해, 펜이 필요해?',choices:['A ball, please.','A pen, please.']},
-  {ai:'Here you are. Whose turn is it?',ko:'여기 있어. 누구 차례야?',choices:['My turn, please.','Your turn.']},
-  {ai:'Good job! Is it fun?',ko:'잘했어! 재미있어?',choices:['It is fun.','Yes, it is.']},
-  {ai:'Can we play again?',ko:'또 놀 수 있을까?',choices:['Yes, again!','Not now, thank you.']},
-  {ai:'OK! Are you happy?',ko:'좋아! 기분 좋아?',choices:['I am happy.','Thank you.']},
+ {id:'play',icon:'⚽',title:'함께 놀기',who:'친구 모모',whoIcon:'🤖',topic:'playing with a ball or drawing with a pen together',script:[
+  {ai:'Hi! Ball or pen?',ko:'안녕! 공, 아니면 펜?',choices:['A ball!','A pen!'],choicesKo:['공!','펜!']},
+  {ai:'OK! Who is first?',ko:'좋아! 누가 먼저 할까?',choices:['Me!','You!'],choicesKo:['나!','너!']},
+  {ai:'Good job! Is it fun?',ko:'잘했어! 재미있어?',choices:['It is fun.','So fun!'],choicesKo:['재미있어.','정말 재미있어!']},
+  {ai:'Play again?',ko:'또 할까?',choices:['Yes, again!','No, thank you.'],choicesKo:['응, 또!','아니, 괜찮아.']},
  ]},
- {id:'shop',icon:'🛒',title:'가게 놀이',who:'가게 주인',whoIcon:'🧑‍🍳',topic:'a pretend toy and snack shop',script:[
-  {ai:'Hello! What do you want?',ko:'어서 와! 무엇을 줄까?',choices:['An apple, please.','Jam, please.']},
-  {ai:'OK! How many?',ko:'좋아! 몇 개 줄까?',choices:['One, please.','Two, please.']},
-  {ai:'Here you are. Do you want a cup of tea?',ko:'여기 있어. 차도 한 잔 줄까?',choices:['Yes, please.','No, thank you.']},
-  {ai:'Is it hot?',ko:'뜨겁니?',choices:['It is hot.','It is not hot.']},
-  {ai:'Do you need a bag?',ko:'가방이 필요하니?',choices:['Yes, a bag, please.','No, thank you.']},
-  {ai:'Thank you! Will you come again?',ko:'고마워! 또 올 거니?',choices:['Yes! Goodbye.','Thank you. Goodbye.']},
+ {id:'shop',icon:'🛒',title:'가게 놀이',who:'가게 주인',whoIcon:'🧑‍🍳',topic:'a pretend snack shop',script:[
+  {ai:'Hello! Apple or jam?',ko:'어서 와! 사과, 아니면 잼?',choices:['An apple, please.','Jam, please.'],choicesKo:['사과 주세요.','잼 주세요.']},
+  {ai:'OK! How many?',ko:'좋아! 몇 개?',choices:['One, please.','Two, please.'],choicesKo:['한 개 주세요.','두 개 주세요.']},
+  {ai:'Do you want a bag?',ko:'가방 줄까?',choices:['Yes, please.','No, thank you.'],choicesKo:['네, 주세요.','아니요, 괜찮아요.']},
+  {ai:'Here you are. Is it good?',ko:'여기 있어. 마음에 들어?',choices:['It is good!','Thank you!'],choicesKo:['좋아요!','고마워요!']},
  ]},
- {id:'animals',icon:'🐷',title:'동물 친구',who:'농장 친구',whoIcon:'👩‍🌾',topic:'animals on a small farm: which animals the child likes, where they are and what they can do',script:[
-  {ai:'Welcome! What animal do you like?',ko:'어서 와! 어떤 동물을 좋아해?',choices:['I like pigs.','I like sheep.']},
-  {ai:'Me too! Where is the pig?',ko:'나도! 돼지는 어디 있을까?',choices:['It is on the rock.','It is in the mud.']},
-  {ai:'Look, a bug! Is it big?',ko:'봐, 벌레야! 크니?',choices:['It is big.','It is small.']},
-  {ai:'What can the fish do?',ko:'물고기는 무엇을 할 수 있을까?',choices:['It can swim.','It can jump.']},
-  {ai:'Do you see the bee?',ko:'벌이 보이니?',choices:['Yes, I see the bee.','No, I see a crow.']},
-  {ai:'Great! Do you want to hug the sheep?',ko:'좋아! 양을 안아 주고 싶니?',choices:['Yes, a big hug!','No, thank you.']},
+ {id:'animals',icon:'🐷',title:'동물 친구',who:'농장 친구',whoIcon:'👩‍🌾',topic:'animals on a small farm',script:[
+  {ai:'Hi! Pig or sheep?',ko:'안녕! 돼지, 아니면 양?',choices:['A pig!','A sheep!'],choicesKo:['돼지!','양!']},
+  {ai:'Is it big?',ko:'크니?',choices:['It is big.','It is small.'],choicesKo:['커요.','작아요.']},
+  {ai:'Look, a fish! Can it swim?',ko:'봐, 물고기야! 헤엄칠 수 있을까?',choices:['It can swim.','Yes!'],choicesKo:['헤엄칠 수 있어요.','응!']},
+  {ai:'Do you want a hug?',ko:'안아 주고 싶니?',choices:['Yes, a big hug!','No, thank you.'],choicesKo:['응, 꼭 안아 줄래!','아니, 괜찮아.']},
  ]},
- {id:'food',icon:'🍚',title:'먹을 것',who:'요리사',whoIcon:'👨‍🍳',topic:'food the child wants to eat, asking for more and saying how it tastes',script:[
-  {ai:'Hi! What do you want to eat?',ko:'안녕! 무엇을 먹고 싶니?',choices:['I want rice.','I want ham.']},
-  {ai:'Good! Do you want jam or a peach?',ko:'좋아! 잼 줄까, 복숭아 줄까?',choices:['Jam, please.','A peach, please.']},
-  {ai:'Here you are. Is it hot?',ko:'여기 있어. 뜨겁니?',choices:['It is hot.','It is good.']},
-  {ai:'Do you want more?',ko:'더 줄까?',choices:['More, please.','No, thank you.']},
-  {ai:'Do you want tea?',ko:'차 마실래?',choices:['Yes, tea, please.','No, thank you.']},
-  {ai:'All done! Was it good?',ko:'다 먹었네! 맛있었니?',choices:['It was good!','Thank you.']},
+ {id:'food',icon:'🍚',title:'먹을 것',who:'요리사',whoIcon:'👨‍🍳',topic:'food the child wants to eat',script:[
+  {ai:'Hi! Rice or ham?',ko:'안녕! 밥, 아니면 햄?',choices:['Rice, please.','Ham, please.'],choicesKo:['밥 주세요.','햄 주세요.']},
+  {ai:'Is it hot?',ko:'뜨겁니?',choices:['It is hot.','It is good.'],choicesKo:['뜨거워요.','맛있어요.']},
+  {ai:'Do you want more?',ko:'더 줄까?',choices:['More, please.','No, thank you.'],choicesKo:['더 주세요.','아니요, 괜찮아요.']},
+  {ai:'Was it good?',ko:'맛있었니?',choices:['It was good!','Thank you!'],choicesKo:['맛있었어요!','고마워요!']},
  ]},
 ];
-export const TALK_TURNS=6;
+export const TALK_TURNS=4;
+/** The goodbye after the last answer. */
+export const TALK_BYE={ai:'Great job! Bye!',ko:'정말 잘했어! 안녕!'} as const;
+const plain=(text:string):string=>text.toLowerCase().replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
+/** Korean for a line of a talk, when it is one of the scene's prepared lines or answers (the AI may add a word or two before its question). */
+export function talkKo(scene:TalkScene,who:'ai'|'me',text:string):string{
+ const said=plain(text);if(!said)return '';
+ if(who==='me'){for(const line of scene.script){const at=line.choices.findIndex(choice=>plain(choice)===said);if(at>=0)return line.choicesKo[at]!;}return '';}
+ const line=[...scene.script].reverse().find(item=>said.endsWith(plain(item.ai))||said.includes(plain(item.ai)));
+ return line?line.ko:said.includes(plain(TALK_BYE.ai))||said.endsWith('bye')?TALK_BYE.ko:'';
+}

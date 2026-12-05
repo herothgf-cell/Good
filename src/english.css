@@ -25,12 +25,15 @@
 .en-word{background:#fff;border:2px solid #e3d6f2;border-radius:16px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
 .en-word-icon{font-size:30px}.en-word strong{font-size:19px}.en-word small{font-size:12px;color:#7d7389}.en-locked{border-style:dashed;background:#faf8fc;color:#a79fb1}
 .en-badges{display:flex;gap:4px;margin-top:4px}.en-badges i{font-style:normal;font-size:15px;filter:grayscale(1);opacity:.28}.en-badges i.on{filter:none;opacity:1}
-.en-chat{display:flex;flex-direction:column;gap:10px;min-height:200px;justify-content:flex-end;margin:8px 0}
-.en-line{display:flex;gap:8px;align-items:flex-end;max-width:92%}.en-line>span{font-size:30px;flex:none}.en-line>div{background:#fff;border:1px solid #e1d8e9;border-radius:18px;padding:10px 14px}
-.en-line p{margin:0;font-size:21px;line-height:1.4;font-weight:700}.en-line small{display:block;font-size:14px;color:#6b5a78;margin-top:4px}
-.en-me{align-self:flex-end;flex-direction:row-reverse}.en-me>div{background:#efe6fa;border-color:#d9c8ef}.en-wait{color:#7d7389;font-size:14px;margin:0}
+.en-chat{display:flex;flex-direction:column-reverse;overflow-y:auto;height:min(44vh,380px);margin:8px 0;padding:10px;background:#f6f1fb;border-radius:20px;overscroll-behavior:contain}
+.en-chat-lines{display:flex;flex-direction:column;gap:10px}
+.en-line{display:flex;gap:8px;align-items:flex-end;max-width:88%}.en-face{font-size:30px;flex:none}
+.en-bubble{background:#fff;border:1px solid #e1d8e9;border-radius:20px 20px 20px 6px;padding:10px 14px;box-shadow:0 1px 2px rgba(60,40,90,.08)}
+.en-bubble p{margin:0;font-size:22px;line-height:1.35;font-weight:800;color:#2c2140}.en-bubble small{display:block;font-size:15px;line-height:1.35;color:#6b5a78;margin-top:3px;font-weight:600}
+.en-me{align-self:flex-end;flex-direction:row-reverse}.en-me .en-bubble{background:#6a4599;border-color:#6a4599;border-radius:20px 20px 6px 20px}.en-me .en-bubble p{color:#fff}.en-me .en-bubble small{color:#e9dcfa}
+.en-wait{color:#7d7389;font-size:14px;margin:0}
 .en-talk-tools{display:flex;gap:8px;justify-content:center}.en-talk-tools .lab-button{width:auto;margin:0;min-height:44px;font-size:13px}
-.en-talk-choices .lab-button{font-size:20px;min-height:60px}
+.en-talk-choices .lab-button{font-size:21px;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.en-talk-choices .lab-button small{font-size:14px;font-weight:600;color:#6b5a78}
 .en-page .lab-button.en-mic{width:100%;min-height:68px;font-size:21px;border-radius:20px;margin-top:10px}.en-page .lab-button.en-recording{background:#c2453d;border-color:#c2453d}
 .en-targets,.en-privacy{font-size:13px;color:#6b5a78;text-align:center;margin:12px 0 0}
 .en-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}.en-facts>div{background:#f1eaf8;border-radius:14px;padding:14px 8px;text-align:center;display:flex;flex-direction:column;gap:4px}
