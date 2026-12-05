@@ -199,3 +199,13 @@ body:has(.kr-summary) #toast{display:none}
 .kid-jobs-3 .kid-job{min-height:140px;padding:12px 4px 10px}.kid-jobs-3 .kid-job-icon{font-size:32px}.kid-jobs-3 .kid-job strong{font-size:16px}.kid-jobs-3 .kid-job small{font-size:12px}.kid-jobs-3 .kid-job-go{font-size:13px;padding:7px 9px}
 .kid-job-korean{border-color:#f0d9b8}.kid-job-korean .kid-job-go{background:#b8651b}
 .kid-home .weekly-goal{margin:0}
+
+/* ── Guardian sub-menu: parts of a long page listed under its menu item ── */
+.subnav{display:grid;gap:2px;margin:-2px 0 6px 22px;padding-left:12px;border-left:2px solid #ebe4f3}
+.subnav button{text-align:left;min-height:38px;padding:7px 12px;border-radius:10px;font-size:14px;color:#6f6480}
+.subnav button:hover{background:#f8f5fc}.subnav button.active{background:#f0eafa;color:#62409e;font-weight:750}
+.subnav-chips{display:none;gap:8px;overflow-x:auto;margin:0 0 16px;padding-bottom:4px}
+.subnav-chips button{flex:none;min-height:44px;padding:8px 16px;border:1px solid #e3dce9;border-radius:999px;background:#fff;font-size:14px;color:#6f6480;white-space:nowrap}
+.subnav-chips button.active{background:#7753bd;border-color:#7753bd;color:#fff;font-weight:750}
+.lab-page [hidden],#main-content>[hidden]{display:none!important}
+@media(max-width:760px){.subnav-chips{display:flex}}

@@ -75,6 +75,7 @@ def main():
         kind = getattr(p, os.environ.get('PW_BROWSER', 'chromium'))
         browser = kind.launch(**({'executable_path': executable} if executable and kind is p.chromium else {}), headless=True, **({'args': ['--no-sandbox']} if kind is p.chromium else {}))
         tab = browser.new_page(viewport={'width': 390, 'height': 844}, locale='ko-KR', timezone_id='Asia/Seoul', reduced_motion='reduce')
+        tab.evaluate('window.PRAISE_SHOW_ALL_PARTS=true')  # these scenarios walk the whole page; the guardian sub-menu has its own test
         tab.on('pageerror', lambda e: ERRORS.append(str(e)))
         tab.route('**/*', lambda route: route.abort())
         # about:blank has no usable storage; the demo keeps its data in this in-memory stand-in.

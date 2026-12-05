@@ -206,6 +206,7 @@ def main():
                 locale="ko-KR", timezone_id="Asia/Seoul", reduced_motion="reduce",
             )
             tab = context.new_page()
+            tab.evaluate('window.PRAISE_SHOW_ALL_PARTS=true')  # these scenarios walk the whole page; the guardian sub-menu has its own test
             tab.set_default_timeout(7000)
             tab.on("pageerror", lambda error: ERRORS.append(str(error)))
             tab.on("request", lambda request: REQUESTS.append(request.url))

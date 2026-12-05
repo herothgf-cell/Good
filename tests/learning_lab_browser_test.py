@@ -51,6 +51,7 @@ def main():
         browser=p.chromium.launch(**({'executable_path':executable} if executable else {}),headless=True,args=['--no-sandbox'])
         def page(width=390):
             tab=browser.new_page(viewport={'width':width,'height':1000 if width>760 else 844},locale='ko-KR',timezone_id='Asia/Seoul',reduced_motion='reduce')
+            tab.evaluate('window.PRAISE_SHOW_ALL_PARTS=true')  # these scenarios walk the whole page; the guardian sub-menu has its own test
             tab.on('pageerror',lambda e:ERRORS.append(str(e)))
             tab.route('**/*',lambda route:route.abort())
             tab.evaluate("""()=>{const memory=new Map([['praise-star.demo-actor','dad']]);window.__store=memory;
