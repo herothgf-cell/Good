@@ -73,6 +73,36 @@ export const TALK_SCENES:readonly TalkScene[]=[
   {ai:'Do you want more?',ko:'더 줄까?',choices:['More, please.','No, thank you.'],choicesKo:['더 주세요.','아니요, 괜찮아요.']},
   {ai:'Was it good?',ko:'맛있었니?',choices:['It was good!','Thank you!'],choicesKo:['맛있었어요!','고마워요!']},
  ]},
+ {id:'colors',icon:'🎨',title:'색깔 놀이',who:'화가 친구',whoIcon:'🧑‍🎨',topic:'colors of things the child likes',script:[
+  {ai:'Hi! Red or blue?',ko:'안녕! 빨강, 아니면 파랑?',choices:['Red!','Blue!'],choicesKo:['빨강!','파랑!']},
+  {ai:'Do you like pink?',ko:'분홍색 좋아해?',choices:['Yes, I do.','No, I do not.'],choicesKo:['응, 좋아해.','아니, 안 좋아해.']},
+  {ai:'What color is the sun?',ko:'해는 무슨 색이야?',choices:['Yellow!','It is red.'],choicesKo:['노랑!','빨간색이야.']},
+  {ai:'Is it pretty?',ko:'예쁘니?',choices:['It is pretty.','Yes!'],choicesKo:['예뻐요.','응!']},
+ ]},
+ {id:'weather',icon:'🌤️',title:'오늘 날씨',who:'날씨 친구',whoIcon:'🧑‍🚀',topic:'today\'s weather and what to wear outside',script:[
+  {ai:'Hi! Is it sunny?',ko:'안녕! 날씨가 맑아?',choices:['It is sunny.','It is rainy.'],choicesKo:['맑아요.','비가 와요.']},
+  {ai:'Is it hot or cold?',ko:'더워, 추워?',choices:['It is hot.','It is cold.'],choicesKo:['더워요.','추워요.']},
+  {ai:'Do you like rain?',ko:'비 좋아해?',choices:['Yes, I do.','No, I do not.'],choicesKo:['응, 좋아해.','아니, 안 좋아해.']},
+  {ai:'Hat or coat?',ko:'모자, 아니면 외투?',choices:['A hat!','A coat!'],choicesKo:['모자!','외투!']},
+ ]},
+ {id:'feelings',icon:'😊',title:'오늘 기분',who:'친구 모모',whoIcon:'🤖',topic:'how the child feels today: happy, sad, hungry or sleepy',script:[
+  {ai:'Hi! Are you happy?',ko:'안녕! 기분 좋아?',choices:['I am happy.','I am sad.'],choicesKo:['나는 기뻐.','나는 슬퍼.']},
+  {ai:'Are you hungry?',ko:'배고파?',choices:['I am hungry.','No, I am not.'],choicesKo:['배고파.','아니, 안 고파.']},
+  {ai:'Are you sleepy?',ko:'졸려?',choices:['I am sleepy.','Not sleepy!'],choicesKo:['졸려.','안 졸려!']},
+  {ai:'Do you want a hug?',ko:'안아 줄까?',choices:['Yes, please.','No, thank you.'],choicesKo:['응, 안아 줘.','아니, 괜찮아.']},
+ ]},
+ {id:'ride',icon:'🚗',title:'탈것 타기',who:'운전사',whoIcon:'🧑‍✈️',topic:'cars, buses and trains the child wants to ride',script:[
+  {ai:'Hi! Car or bus?',ko:'안녕! 자동차, 아니면 버스?',choices:['A car!','A bus!'],choicesKo:['자동차!','버스!']},
+  {ai:'Is it fast?',ko:'빠르니?',choices:['It is fast.','It is slow.'],choicesKo:['빨라요.','느려요.']},
+  {ai:'Red or blue?',ko:'빨강, 아니면 파랑?',choices:['Red!','Blue!'],choicesKo:['빨강!','파랑!']},
+  {ai:'Ready? Go or stop?',ko:'준비됐어? 출발, 아니면 멈춰?',choices:['Go!','Stop!'],choicesKo:['출발!','멈춰!']},
+ ]},
+ {id:'clothes',icon:'👕',title:'옷 입기',who:'옷 가게 친구',whoIcon:'🧑‍🎤',topic:'getting dressed: socks, shoes, a hat and a coat',script:[
+  {ai:'Hi! Socks or shoes?',ko:'안녕! 양말, 아니면 신발?',choices:['Socks!','Shoes!'],choicesKo:['양말!','신발!']},
+  {ai:'Big or small?',ko:'큰 거, 작은 거?',choices:['Big!','Small!'],choicesKo:['큰 거!','작은 거!']},
+  {ai:'Do you want a hat?',ko:'모자도 줄까?',choices:['Yes, please.','No, thank you.'],choicesKo:['네, 주세요.','아니요, 괜찮아요.']},
+  {ai:'Do you like it?',ko:'마음에 들어?',choices:['I like it!','Thank you!'],choicesKo:['마음에 들어!','고마워!']},
+ ]},
 ];
 export const TALK_TURNS=4;
 /** The goodbye after the last answer. */

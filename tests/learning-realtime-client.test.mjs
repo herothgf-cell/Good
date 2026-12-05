@@ -67,3 +67,20 @@ test('a child connects only while the child talk is open, with a scene, and can 
  assert.equal(dc.at(-2).item.content[0].text,'I need wood.');assert.equal(dc.at(-1).type,'response.create');
  assert.deepEqual(b.client.view().messages.map(m=>[m.role,m.text]),[['assistant','Hi! What do you need?'],['user','I need wood.']]);
 });
+test('each finished AI line gets a Korean side answer that is text only, outside the talk, and never ends the call',async t=>{const b=await setup(t);await b.client.start('play');await b.open();
+ const dc=b.peers.at(-1).dc.sent;
+ b.event({type:'output_audio_buffer.started'});b.event({type:'response.output_audio_transcript.delta',delta:'Hi! Are you happy?'});b.event({type:'response.done',response:{status:'completed'}});
+ const ask=dc.filter(x=>x.type==='response.create').at(-1);
+ assert.deepEqual([ask.response.conversation,ask.response.output_modalities,ask.response.metadata.purpose],['none',['text'],'ko']);
+ assert.equal(ask.response.input[0].content[0].text,'Hi! Are you happy?');
+ // The learner answers before the Korean arrives: the next AI turn waits for it.
+ b.event({type:'output_audio_buffer.stopped'});t.mock.timers.tick(800);const before=dc.filter(x=>x.type==='response.create').length;
+ b.event({type:'input_audio_buffer.committed',item_id:'u1'});assert.equal(dc.filter(x=>x.type==='response.create').length,before,'waits');
+ b.event({type:'response.done',response:{status:'completed',metadata:ask.response.metadata,output:[{content:[{type:'output_text',text:'안녕! 기분 좋아?'}]}]}});
+ assert.equal(b.client.view().messages.find(m=>m.role==='assistant').ko,'안녕! 기분 좋아?');
+ assert.equal(dc.filter(x=>x.type==='response.create').length,before+1,'then answers');assert.equal(dc.at(-1).response.conversation,undefined);
+ // A refused or failed side answer changes nothing.
+ b.event({type:'output_audio_buffer.started'});b.event({type:'response.output_audio_transcript.delta',delta:'Good!'});b.event({type:'response.done',response:{status:'completed'}});
+ const second=dc.filter(x=>x.type==='response.create').at(-1);b.event({type:'error',error:{event_id:second.event_id}});
+ b.event({type:'response.done',response:{status:'failed',metadata:second.response.metadata}});
+ assert.equal(b.client.view().active,true);b.client.leave();});

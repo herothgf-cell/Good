@@ -223,10 +223,11 @@ export class EnglishController {
  }
 
  // ---------- AI talk ----------
+ private lastScene='';
  private async talkClick(v:Talk,action:string,source:HTMLElement):Promise<void>{
   const realtime=this.host.realtime;
   if(v.finished){if(action==='retry-save')await this.finishTalk(v);this.host.render();return;}
-  if(action==='scene'&&!v.scene){const scene=TALK_SCENES.find(item=>item.id===source.dataset.value);if(scene){v.scene=scene;await this.startTalk(v);}}
+  if(action==='scene'&&!v.scene){const pool=TALK_SCENES.filter(item=>item.id!==this.lastScene),scene=source.dataset.value==='any'?pool[Math.floor(Math.random()*pool.length)]:TALK_SCENES.find(item=>item.id===source.dataset.value);if(scene){v.scene=scene;this.lastScene=scene.id;await this.startTalk(v);}}
   else if(action==='sound-on'&&v.live)await realtime?.enableAudio();
   else if(action==='say-again'&&!v.live){const last=[...v.lines].reverse().find(line=>line.who==='ai');if(last)await this.say(last.text);}
   else if(action==='choice'&&v.scene&&v.choices.includes(source.dataset.value??'')){
@@ -251,7 +252,7 @@ export class EnglishController {
  private syncTalk():void{
   const v=this.view,realtime=this.host.realtime;if(v?.type!=='talk'||!v.live||!v.scene||v.finished||!realtime)return;
   const view=realtime.view(),mine=view.messages.filter(message=>message.role==='user');
-  v.turn=Math.min(mine.length,TALK_TURNS);v.lines=view.messages.filter(message=>message.text||message.pending).map(message=>{const who=message.role==='assistant'?'ai' as const:'me' as const;return {who,text:message.text||'…',ko:talkKo(v.scene!,who,message.text||'')};});
+  v.turn=Math.min(mine.length,TALK_TURNS);v.lines=view.messages.filter(message=>message.text||message.pending).map(message=>{const who=message.role==='assistant'?'ai' as const:'me' as const;return {who,text:message.text||'…',ko:talkKo(v.scene!,who,message.text||'')||(who==='ai'?message.ko??'':'')};});
   v.choices=v.turn<TALK_TURNS?[...v.scene.script[v.turn]!.choices]:[];v.choicesKo=v.turn<TALK_TURNS?[...v.scene.script[v.turn]!.choicesKo]:[];
   v.used=[...new Set(mine.flatMap(message=>courseWordsIn(message.text)))].slice(0,8);
   // After the last answer the AI says goodbye; when it is listening again, or the call ended, the talk is over.
@@ -285,7 +286,7 @@ export class EnglishController {
   if(this.view===v)this.host.render();
  }
  private renderTalk(v:Talk):string{
-  if(!v.scene)return `<header class="kid-head">${btn('← 배우기','leave','','quiet')}<h1>💬 AI 톡</h1><p>어디에서 이야기할까요? 하나를 골라요.</p></header><div class="kid-cards">${TALK_SCENES.map(scene=>`<button type="button" class="kid-card kid-english" data-en-action="scene" data-value="${e(scene.id)}"><span class="kid-icon" aria-hidden="true">${e(scene.icon)}</span><span class="kid-text"><strong>${e(scene.title)}</strong><small>${e(scene.who)}와 짧게 네 번 이야기해요</small></span><span class="kid-state">시작 ▶</span></button>`).join('')}</div><p class="en-privacy">AI가 만든 목소리로 이야기해요. 말한 소리와 대화 글은 저장하지 않아요.</p>`;
+  if(!v.scene)return `<header class="kid-head">${btn('← 배우기','leave','','quiet')}<h1>💬 AI 톡</h1><p>어디에서 이야기할까요? 하나를 골라요.</p></header><div class="kid-cards en-scenes"><button type="button" class="kid-card kid-english" data-en-action="scene" data-value="any"><span class="kid-icon" aria-hidden="true">🎲</span><span class="kid-text"><strong>아무거나</strong><small>오늘의 깜짝 이야기</small></span><span class="kid-state">시작 ▶</span></button>${TALK_SCENES.map(scene=>`<button type="button" class="kid-card kid-english" data-en-action="scene" data-value="${e(scene.id)}"><span class="kid-icon" aria-hidden="true">${e(scene.icon)}</span><span class="kid-text"><strong>${e(scene.title)}</strong><small>${e(scene.who)}와 짧게 네 번 이야기해요</small></span><span class="kid-state">시작 ▶</span></button>`).join('')}</div><p class="en-privacy">AI가 만든 목소리로 이야기해요. 말한 소리와 대화 글은 저장하지 않아요.</p>`;
   if(v.finished)return `<section class="lab-summary lab-panel kid-summary en-finish"><span class="lab-summary-icon" aria-hidden="true">🎉</span><h1>대화를 끝까지 했어요!</h1>${v.used.length?`<p>오늘 쓴 낱말</p><div class="en-chips">${v.used.map(word=>`<span lang="en">${e(word)}</span>`).join('')}</div>`:'<p>다음에는 낱말장의 낱말도 써 봐요.</p>'}${v.notes.map(line=>`<p class="kid-star">${e(line)}</p>`).join('')}<div class="lab-save-status" role="status">${v.saved?'':'<p>기록하고 있어요…</p>'}</div><div class="en-finish-actions">${v.saved?'':btn('다시 기록하기','retry-save','','primary')}<button type="button" class="lab-button lab-secondary" data-en-action="talk">한 번 더</button><button type="button" class="lab-button lab-secondary" data-nav="home">오늘은 여기까지</button></div></section>`;
   const scene=v.scene,sending=v.phase==='sending',answered=Math.min(v.turn,TALK_TURNS),rt=v.live?this.host.realtime?.view():undefined;
   const lines=v.lines.map(line=>`<article class="en-line en-${line.who}"><span class="en-face" aria-hidden="true">${line.who==='ai'?e(scene.whoIcon):'🙂'}</span><div class="en-bubble"><p lang="en">${e(line.text)}</p>${line.ko?`<small lang="ko">${e(line.ko)}</small>`:''}</div></article>`).join('');

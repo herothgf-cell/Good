@@ -31,7 +31,9 @@ test('the bank covers every course unit with real, distinct choices',()=>{
  }
  for(const word of PLACEMENT_WORDS)assert.equal(resolvePhonicsAudio('placement',word),word);
  assert.equal(resolvePhonicsAudio('placement','password'),null);
+ assert.equal(TALK_SCENES.length,10);assert.equal(new Set(TALK_SCENES.map(scene=>scene.id)).size,10);
  for(const scene of TALK_SCENES){
+  assert.match(scene.id,/^[a-z]{2,24}$/);for(const line of scene.script)assert.equal(new Set(line.choices).size,2);assert.equal(new Set(scene.script.flatMap(line=>line.choices)).size,scene.script.length*2,scene.id);
   assert.equal(scene.script.length,TALK_TURNS);
   // A seven-year-old's talk: short lines, short ready answers, Korean under every one.
   for(const line of scene.script){
