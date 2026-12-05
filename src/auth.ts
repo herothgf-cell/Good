@@ -39,6 +39,13 @@ export class AuthClient {
   }
   private headers(token?:string):Record<string,string>{return {'Content-Type':'application/json',apikey:this.config.supabaseAnonKey,...(token?{Authorization:`Bearer ${token}`}:{})};}
   async login(email:string,password:string):Promise<Session>{return this.save(await requestJson(`${this.config.supabaseUrl}/auth/v1/token?grant_type=password`,{method:'POST',headers:this.headers(),body:JSON.stringify({email:email.trim(),password})}));}
+  // Checks an adult account's password without replacing the stored session, so a
+  // child device can ask for a guardian before it is disconnected.
+  async verifyAdult(email:string,password:string):Promise<void>{
+    const data=await requestJson(`${this.config.supabaseUrl}/auth/v1/token?grant_type=password`,{method:'POST',headers:this.headers(),body:JSON.stringify({email:email.trim(),password})});
+    if(!data?.access_token||!data?.user?.id||data.user.is_anonymous)throw new ApiError('보호자 계정을 확인하지 못했어요.',401);
+    try{await requestJson(`${this.config.supabaseUrl}/auth/v1/logout?scope=local`,{method:'POST',headers:this.headers(data.access_token)});}catch{/* The check session was never stored on this device. */}
+  }
   async anonymous():Promise<Session>{return this.save(await requestJson(`${this.config.supabaseUrl}/auth/v1/signup`,{method:'POST',headers:this.headers(),body:JSON.stringify({data:{nickname:'아이 기기'}})}));}
   async validSession():Promise<Session> {
     const session=this.session(); if(!session)throw new ApiError('가족 계정으로 로그인해 주세요.',401,false,'AUTH_REQUIRED');

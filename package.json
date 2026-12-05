@@ -10,7 +10,7 @@
     "test": "npm run build && node --test tests/*.test.mjs",
     "dev": "npm run build && node scripts/serve.mjs",
     "preview": "node scripts/serve.mjs",
-    "test:browser": "python tests/experience_browser_test.py && python tests/time_coupons_browser_test.py && python tests/learning_browser_test.py && python tests/learning_lab_browser_test.py && python tests/learning_coach_browser_test.py && python tests/learning_realtime_browser_test.py && python tests/learning_integrated_browser_test.py && python tests/letters_rules_browser_test.py && python tests/mobile_learning_browser_test.py && python tests/game_sync_browser_test.py && python tests/unified_stars_browser_test.py && python tests/game_test_mode_browser_test.py",
+    "test:browser": "python tests/experience_browser_test.py && python tests/time_coupons_browser_test.py && python tests/learning_browser_test.py && python tests/learning_lab_browser_test.py && python tests/learning_coach_browser_test.py && python tests/learning_realtime_browser_test.py && python tests/learning_integrated_browser_test.py && python tests/letters_rules_browser_test.py && python tests/mobile_learning_browser_test.py && python tests/game_sync_browser_test.py && python tests/unified_stars_browser_test.py && python tests/game_test_mode_browser_test.py && python tests/child_logout_browser_test.py",
     "test:game": "node --test games/mazemath/core.test.cjs && node games/mazemath/quiz/build.cjs && node --test games/mazemath/quiz/*.test.cjs",
     "test:game:browser": "node games/mazemath/quiz/browser.cjs",
     "check:deploy": "node scripts/deployment.mjs",
