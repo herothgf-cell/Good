@@ -5,7 +5,7 @@
 <header class="doc"><div class="line"><span class="num">03</span><span>연준이의 칭찬 별나라 · 기획서</span><span class="tag v">v1</span><span class="tag">신규</span><span class="tag">초안 2026-12-04</span></div>
 <h1>수학</h1><p>두 자리 계산 사다리, 사고력(도형·규칙·순서), 유추·추론</p></header>
 
-<h2>구현 현황 (2026-12-04 기준)</h2>
+<h2>구현 현황 (2026-12-07 기준)</h2>
 <div class="tw"><table>
 <tr><th>장</th><th>내용</th><th>상태</th><th>비고</th></tr>
 <tr><td>3</td><td>계산 사다리</td><td><span class="st ok">구현됨</span></td><td>C1~C7과 단계 자동 조절. dev 미리보기에 있음. 틀린 종류는 그 자리에서 짚어 주지만 기록은 아직 안 함</td></tr>
@@ -14,7 +14,9 @@
 <tr><td>4</td><td>사고력: 순서</td><td><span class="st ok">구현됨</span></td><td>6단계 (일의 순서, 키 순서). 차례로 눌러 놓는 방식</td></tr>
 <tr><td>5</td><td>유추·추론</td><td><span class="st ok">구현됨</span></td><td>6유형 모두. 5.1의 진행 방식(풀이 예시, 단서 짚기, 3단계 힌트, 이유 고르기) 포함</td></tr>
 <tr><td>6</td><td>일주일 구성</td><td><span class="st ok">구현됨</span></td><td>아이 홈의 "오늘의 모험"이 요일에 맞춰 고름</td></tr>
+<tr><td>-</td><td>단계가 오를 때의 별</td><td><span class="st ok">구현됨</span></td><td>2026-12-06. 단계가 오르면 끝 화면에서 별 규칙표의 "단계 오름" 규칙을 한 번 묻는다. 별 하나는 바로, 나머지는 보호자 칭찬을 기다린다. 보호자가 규칙을 켜야 동작한다</td></tr>
 </table></div>
+<p class="note">서버: 2026-12-07 새벽(한국 시간) 서버 함수 세 개(<code>family-action</code>, <code>learning-coach</code>, <code>learning-realtime</code>)가 모두 다시 배포됐다. 새 수학 활동의 기록과 단계 저장이 운영 서버에서도 받아들여진다. 남은 것은 연준이 휴대폰에서 직접 써 보는 것과 main에 합치는 것이다.</p>
 
 <h2>1. 목적</h2>
 <ul>
