@@ -8,7 +8,8 @@ ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'artifacts';OUT.mkdir(exist_ok
 client=(ROOT/'dist/src/learning-realtime.js').read_text().replace('export class LearningRealtime','window.LearningRealtime = class LearningRealtime')
 visuals=(ROOT/'dist/src/learning-lab-visuals.js').read_text().replace('export ', '')
 ui=(ROOT/'dist/src/learning-realtime-ui.js').read_text()
-ui='const e=labEscape;\n'+'\n'.join(line for line in ui.splitlines() if not line.startswith('import '))
+bank=(ROOT/'dist/supabase/functions/_shared/english-bank.js').read_text().replace('export ','')
+ui='const e=labEscape;\n'+bank+'\n'+'\n'.join(line for line in ui.splitlines() if not line.startswith('import '))
 ui=ui.replace('export function renderRealtimeLog','function renderRealtimeLog').replace('export function renderRealtimePanel','window.renderRealtimePanel = function renderRealtimePanel').replace('export function updateRealtimePanel','window.updateRealtimePanel = function updateRealtimePanel')
 css=(ROOT/'dist/styles.css').read_text();checks=[];errors=[];requests=[]
 def passed(name):checks.append(name);print('PASS:',name,flush=True)
