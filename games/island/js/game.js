@@ -7,6 +7,7 @@ import {makeTiles,drawMomo,drawTori,drawKong} from './art.js';
 import {toast,sheet,askProblem,confirmBox,dialogOpen,esc} from './ui.js';
 import {openTyping,typingOpen} from './typing.js';
 import {flush} from './stars.js';
+import {GEAR,SLOTS,BAR,stats,equip,unequip,own,barAdd,barSet,barClean} from './gear.js';
 
 const TEST=new URLSearchParams(location.search).has('test'),KEY=TEST?TEST_KEY:SAVE_KEY;
 let S=load(localStorage,KEY);
@@ -20,7 +21,9 @@ const cam={x:player.x,y:player.y-2};
 const keys={left:false,right:false,jump:false};
 let ts=40,cw=0,ch=0,dpr=1,started=false,time=0,mine=null,goal=null,pointer=null,kong=null,hasKeyboard=matchMedia('(hover:hover) and (pointer:fine)').matches;
 const particles=[],floats=[];
-const BREATH=12;let breath=BREATH; // 물속에서 숨을 참을 수 있는 초
+const maxBreath=()=>stats(S.gear).breath; // 물속에서 숨을 참을 수 있는 초 (잠수 헬멧을 쓰면 늘어난다)
+let breath=12;
+const tool=()=>stats(S.gear).pick,digTime=t=>mineTime(t,tool())*stats(S.gear).mine;
 const plans={bridge:{cells:bridgePlan()},house:housePlan()};
 let lastToolToast=0,stuck=0,sessionNote=false;
 
@@ -39,7 +42,10 @@ const jingle=()=>[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.14,'tr
 // ---------- 세계 ----------
 const at=(x,y)=>x<0||x>=W||y<0||y>=H?T.BEDROCK:grid[y*W+x];
 const solid=(x,y)=>TILE[at(x,y)].solid;
-const give=(item,n=1)=>{S.inv[item]=(S.inv[item]??0)+n;};
+/** 새 블록은 빈 빠른 칸에 들어가고, 고른 것이 없으면 그것을 든다. */
+function stock(item){if(!ITEMS[item]?.place)return;barAdd(S.bar,item);if(!S.sel&&S.bar.includes(item))S.sel=item;}
+function tidy(){barClean(S.bar,S.inv);if(!S.sel||!S.bar.includes(S.sel))S.sel=S.bar.find(Boolean)??null;}
+const give=(item,n=1)=>{S.inv[item]=(S.inv[item]??0)+n;stock(item);};
 function persist(){
   S.px=player.x;S.py=player.y;S.diff=diff(base,grid);
   if(kong?.hidden)S.hidden=kong.hidden;else S.hidden=null;
@@ -78,16 +84,16 @@ function physics(dt){
     if(arrived){const done=goal;goal=null;if(done.kind!=='walk')act(done.tx,done.ty,false,done.ent);}
     else{dir=dx>0?1:-1;auto=true;goal.t=(goal.t??0)+dt;if(goal.t>6)goal=null;}
   }
-  const water=at(Math.floor(player.x),Math.floor(player.y-.6))===T.WATER;
+  const water=at(Math.floor(player.x),Math.floor(player.y-.6))===T.WATER,jumpV=stats(S.gear).jump;
   const speed=water?3:5.2;
   player.vx=dir*speed;if(dir)player.face=dir;
   player.vy+=(water?9:34)*dt;if(water)player.vy=Math.min(player.vy,2.2);else player.vy=Math.min(player.vy,22);
   // 물 위로 머리가 나왔을 때(발만 물속): 헤엄 대신 힘껏 뛰어 둑 위로 올라선다.
   const wading=!water&&at(Math.floor(player.x),Math.floor(player.y-.05))===T.WATER;
-  if(keys.jump&&(player.ground||water||wading)){player.vy=water?-4.2:-12.6;player.ground=false;}
+  if(keys.jump&&(player.ground||water||wading)){player.vy=water?-4.2:-jumpV;player.ground=false;}
   const blocked=moveX(player.vx*dt);
   // 벽에 막히면 알아서 폴짝 뛴다(작은 화면에서 계단 오르기를 쉽게).
-  if(blocked&&dir&&(player.ground||water||wading)){player.vy=water?-4.6:-12.6;player.ground=false;stuck+=dt;}else if(!blocked)stuck=0;
+  if(blocked&&dir&&(player.ground||water||wading)){player.vy=water?-4.6:-jumpV;player.ground=false;stuck+=dt;}else if(!blocked)stuck=0;
   if(auto&&stuck>1.6){goal=null;stuck=0;}
   moveY(player.vy*dt);
   if(dir&&player.ground)player.phase+=dt;else if(!dir)player.phase=0;
@@ -110,13 +116,14 @@ function nearestShore(){
   return {x:SPAWN.x,y:SPAWN.y};
 }
 function breathing(dt){
-  if(!headUnder()){breath=Math.min(BREATH,breath+dt*5);return;}
+  breath=Math.min(breath,maxBreath());
+  if(!headUnder()){breath=Math.min(maxBreath(),breath+dt*5);return;}
   const before=breath;breath-=dt;
   if(breath<=3&&Math.ceil(breath)!==Math.ceil(before))beep(880,.08,'triangle',.05);
   if(Math.floor(before*2)!==Math.floor(breath*2))particles.push({x:player.x,y:player.y-1.4,vx:(Math.random()-.5)*.6,vy:-1.5,life:.7,color:'rgba(255,255,255,.8)',float:true});
   if(breath>0)return;
   // 숨이 다하면 다치지 않고 가까운 뭍으로 올라온다(잃는 것 없음).
-  const s=nearestShore();player.x=s.x;player.y=s.y;player.vx=player.vy=0;goal=null;mine=null;breath=BREATH;
+  const s=nearestShore();player.x=s.x;player.y=s.y;player.vx=player.vy=0;goal=null;mine=null;breath=maxBreath();
   toast('🫧 숨이 차서 뭍으로 올라왔어. 숨을 쉬고 다시 들어가자!',3500);
 }
 
@@ -127,7 +134,6 @@ function gain(item,n,tx,ty){
   const first=!(S.mined[item]>0)&&!(S.inv[item]>0);
   give(item,n);floats.push({x:tx+.5,y:ty,text:`+${n} ${ITEMS[item].icon}`,life:1});
   if(first&&S.settings.english&&LABELS.some(l=>l.item===item&&!S.labels.includes(l.id)))setTimeout(()=>{toast(`🏷 ${ITEMS[item].name}에 이름표를 붙일 수 있어! (📖 도감)`);document.getElementById('dex').classList.add('pulse');},600);
-  if(ITEMS[item].place&&!S.sel)S.sel=item;
   hud();
 }
 function breakTile(tx,ty){
@@ -149,7 +155,7 @@ function place(tx,ty){
   const item=S.sel,t=ITEMS[item]?.place;
   if(!t||!(S.inv[item]>0)||!canPlace(grid,tx,ty)||overlapsPlayer(tx,ty))return false;
   grid[ty*W+tx]=t;S.inv[item]--;beep(420,.05,'triangle',.05);
-  if(!(S.inv[item]>0)){const next=Object.keys(ITEMS).find(k=>ITEMS[k].place&&S.inv[k]>0);S.sel=next??null;}
+  if(!(S.inv[item]>0))tidy();
   hud();return true;
 }
 const TORI={x:VILLAGER_X+.5,y:surface(VILLAGER_X)};
@@ -172,8 +178,8 @@ function act(tx,ty,drag,ent=null){
   if(t===T.DESK)return startTyping();
   if(t!==T.AIR&&t!==T.WATER){
     if(TILE[t].hard===undefined)return;
-    if(!canMine(t,S.pick)){
-      if(time-lastToolToast>2.5){lastToolToast=time;toast(TILE[t].tool===1?'⛏️ 나무 곡괭이가 있어야 캘 수 있어. 작업대에서 만들자!':'⚒️ 돌 곡괭이가 있어야 캘 수 있어.');}
+    if(!canMine(t,tool())){
+      if(time-lastToolToast>2.5){lastToolToast=time;toast(S.pick>=TILE[t].tool?'🎒 가방에서 곡괭이를 장착하면 캘 수 있어.':TILE[t].tool===1?'⛏️ 나무 곡괭이가 있어야 캘 수 있어. 작업대에서 만들자!':'⚒️ 돌 곡괭이가 있어야 캘 수 있어.');}
       return;
     }
     if(!mine||mine.tx!==tx||mine.ty!==ty)mine={tx,ty,p:0};
@@ -185,10 +191,10 @@ function act(tx,ty,drag,ent=null){
 function mining(dt){
   if(!mine)return;
   const t=at(mine.tx,mine.ty);
-  if(!inReach(mine.tx,mine.ty)||!canMine(t,S.pick)||t===T.AIR||t===T.WATER){mine=null;return;}
+  if(!inReach(mine.tx,mine.ty)||!canMine(t,tool())||t===T.AIR||t===T.WATER){mine=null;return;}
   mine.p+=dt;player.face=mine.tx+.5>=player.x?1:-1;
   if(Math.floor(mine.p*8)!==Math.floor((mine.p-dt)*8))beep(240,.03,'square',.02);
-  if(mine.p>=mineTime(t,S.pick)){breakTile(mine.tx,mine.ty);mine=null;if(pointer?.down)act(pointer.tx,pointer.ty,true);}
+  if(mine.p>=digTime(t)){breakTile(mine.tx,mine.ty);mine=null;if(pointer?.down)act(pointer.tx,pointer.ty,true);}
 }
 
 // ---------- 문제 ----------
@@ -216,24 +222,24 @@ function benchProblem(){
 // ---------- 작업대 ----------
 const costText=cost=>Object.entries(cost).map(([k,n])=>`<span class="${(S.inv[k]??0)>=n?'':'lack'}">${ITEMS[k].icon} ${S.inv[k]??0}/${n}</span>`).join(' ');
 function benchSheet(){
-  const rows=RECIPES.filter(r=>!(r.tool&&S.pick>=r.tool)).map(r=>{
-    const ok=canCraft(r,S.inv,S.pick),out=r.out?Object.entries(r.out).map(([k,n])=>`${ITEMS[k].icon}×${n}`).join(' '):'도구';
+  const rows=RECIPES.filter(r=>!(r.gear&&S.owned.includes(r.gear))).map(r=>{
+    const ok=canCraft(r,S.inv,S.pick,S.owned),out=r.out?Object.entries(r.out).map(([k,n])=>`${ITEMS[k].icon}×${n}`).join(' '):'장비';
     return `<button class="recipe" data-recipe="${r.id}" ${ok?'':'disabled'}><span class="r-icon">${r.icon}</span><span class="r-main"><b>${esc(r.name)}</b> <small>${out}</small><br><span class="cost">${costText(r.cost)}</span>${r.needs&&S.pick<r.needs?'<small> · 나무 곡괭이 먼저</small>':''}</span></button>`;
   }).join('');
   const view=sheet(`<header class="sheet-head"><h2>🔨 작업대</h2><button class="btn ghost" data-close>× 닫기</button></header><p class="sub">문제를 맞히면 더 많이 만들어져. 안 풀어도 만들 수 있어!</p><div class="recipes">${rows}</div>`,{label:'작업대',wide:true});
   view.el.addEventListener('click',async e=>{
     const b=e.target.closest('[data-recipe]');if(!b)return;
-    const r=RECIPES.find(x=>x.id===b.dataset.recipe);if(!r||!canCraft(r,S.inv,S.pick))return;
+    const r=RECIPES.find(x=>x.id===b.dataset.recipe);if(!r||!canCraft(r,S.inv,S.pick,S.owned))return;
     view.close();
     let bonus=false;
     if(problemsLeft()>0){const outcome=await ask(benchProblem(),'그냥 만들기');bonus=outcome==='solved'||outcome==='hinted';}
-    if(!canCraft(r,S.inv,S.pick))return;
-    const gained=craft(r,S.inv,bonus);if(r.tool)S.pick=r.tool;
-    for(const k of Object.keys(gained))if(ITEMS[k].place&&!S.sel)S.sel=k;
+    if(!canCraft(r,S.inv,S.pick,S.owned))return;
+    const gained=craft(r,S.inv,bonus);if(r.tool)S.pick=Math.max(S.pick,r.tool);if(r.gear)own(S,r.gear);
+    for(const k of Object.keys(gained))stock(k);
     const got=Object.entries(gained).map(([k,n])=>`${ITEMS[k].icon}×${n}`).join(' ');
-    toast(r.tool?`${r.icon} ${r.name} 완성!${bonus?` 재료도 아꼈어 ${got}`:''}`:`${got} 만들었어!${bonus?' (문제 보너스 포함)':''}`);
+    toast(r.gear?`${r.icon} ${r.name} 완성! ${S.gear[GEAR[r.gear].slot]===r.gear?'바로 장착했어.':'🎒 가방에 넣었어.'}${bonus&&got?` 재료도 아꼈어 ${got}`:''}`:`${got} 만들었어!${bonus?' (문제 보너스 포함)':''}`);
     beep(660,.12,'triangle',.06);hud();persist();checkQuests();
-    if(!dialogOpen()&&RECIPES.some(x=>canCraft(x,S.inv,S.pick)))benchSheet();
+    if(!dialogOpen()&&RECIPES.some(x=>canCraft(x,S.inv,S.pick,S.owned)))benchSheet();
   });
 }
 
@@ -315,6 +321,36 @@ function dexSheet(){
   });
 }
 
+// ---------- 가방과 장비 ----------
+function bagSheet(){
+  let picked=null,note='장비를 누르면 입거나 벗어. 블록을 누른 다음 빠른 칸을 누르면 그 칸에 들어가.';
+  const view=sheet('',{label:'가방과 장비',wide:true,onClose:()=>{hud();persist();}});
+  const draw=()=>{
+    tidy();
+    const st=stats(S.gear);
+    const gear=SLOTS.map(sl=>{const id=S.gear[sl.id],g=GEAR[id];return `<button class="gslot${g?' on':''}" data-slot="${sl.id}" aria-label="${sl.name} ${g?g.name+' 벗기':'비어 있음'}"><span class="g-icon">${g?g.icon:'·'}</span><small>${g?esc(g.name):sl.name}</small></button>`;}).join('');
+    const spare=S.owned.filter(id=>S.gear[GEAR[id].slot]!==id).map(id=>`<button class="cell gear" data-gear="${id}" aria-label="${GEAR[id].name} 장착"><span>${GEAR[id].icon}</span><small>장비</small></button>`);
+    const items=Object.keys(ITEMS).filter(k=>S.inv[k]>0).map(k=>`<button class="cell${picked===k?' picked':''}" data-item="${k}" aria-label="${ITEMS[k].name} ${S.inv[k]}개"><span>${ITEMS[k].icon}</span><b>${S.inv[k]}</b></button>`);
+    const cells=[...spare,...items];while(cells.length<15||cells.length%5)cells.push('<span class="cell empty"></span>');
+    const bar=S.bar.map((k,i)=>`<button class="cell bar${k&&S.sel===k?' on':''}" data-bar="${i}" aria-label="빠른 칸 ${i+1}${k?' '+ITEMS[k].name:''}"><span>${k?ITEMS[k].icon:''}</span>${k?`<b>${S.inv[k]}</b>`:`<small>${i+1}</small>`}</button>`).join('');
+    view.el.innerHTML=`<header class="sheet-head"><h2>🎒 가방</h2><button class="btn ghost" data-close>× 닫기</button></header><h3>장비</h3><div class="gear-row">${gear}</div><p class="sub stat">⛏️ 곡괭이 ${['없음','나무','돌'][st.pick]} · 🫧 숨 ${st.breath}초 · ⏱ 캐기 ${st.mine<1?'빠름':'보통'} · 🦘 뛰기 ${st.jump>12.6?'높이':'보통'}</p><h3>가방</h3><div class="bag-grid">${cells.join('')}</div><h3>빠른 칸</h3><div class="bag-grid bar-row">${bar}</div><p class="note bag-note">${esc(note)}</p>`;
+  };
+  view.el.addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b||b.dataset.close!==undefined)return;
+    if(b.dataset.slot){const id=S.gear[b.dataset.slot];if(id&&unequip(S,b.dataset.slot)){note=`${GEAR[id].name}을(를) 벗어서 가방에 넣었어.`;mine=null;}else note='비어 있는 자리야. 작업대에서 장비를 만들 수 있어.';}
+    else if(b.dataset.gear){const g=GEAR[b.dataset.gear];if(equip(S,b.dataset.gear)){note=`${g.icon} ${g.name} 장착! ${g.note}`;beep(660,.1,'triangle',.05);}}
+    else if(b.dataset.item){const k=b.dataset.item;if(ITEMS[k].place){picked=picked===k?null:k;note=picked?`${ITEMS[k].name}: 넣을 빠른 칸을 눌러 줘.`:'골랐던 것을 내려놓았어.';}else{picked=null;note=`${ITEMS[k].icon} ${ITEMS[k].name} ${S.inv[k]}개. 작업대에서 만드는 재료야.`;}}
+    else if(b.dataset.bar!==undefined){
+      const i=Number(b.dataset.bar);
+      if(picked){barSet(S.bar,i,picked);S.sel=picked;note=`${ITEMS[picked].name}을(를) 빠른 칸 ${i+1}에 넣었어.`;picked=null;}
+      else if(S.bar[i]){S.sel=S.bar[i];note=`${ITEMS[S.sel].name}을(를) 손에 들었어.`;}
+      else note='빈 칸이야. 가방에서 블록을 먼저 눌러 줘.';
+    }
+    draw();hud();
+  });
+  draw();
+}
+
 // ---------- 메뉴 ----------
 function startTyping(){
   if(!hasKeyboard)return toast('⌨️ 타자 공방은 키보드가 있는 컴퓨터에서 할 수 있어.');
@@ -341,7 +377,7 @@ function menuSheet(){
 /** 섬, 가방, 퀘스트를 처음으로. 설정, 타자 기록, 이름표, 이미 알린 별은 남긴다. */
 function resetIsland(){
   const keep={settings:S.settings,starSent:S.starSent,starQueue:S.starQueue,typing:S.typing,labels:S.labels};
-  S=Object.assign(fresh(),keep);grid=generate();kong=null;mine=null;goal=null;breath=BREATH;
+  S=Object.assign(fresh(),keep);grid=generate();kong=null;mine=null;goal=null;breath=maxBreath();
   player.x=SPAWN.x;player.y=SPAWN.y;player.vx=player.vy=0;hud();persist();
 }
 const RESET_ASK='섬을 처음부터 다시 할까? 지은 것과 가방, 부탁이 모두 처음으로 돌아가. (받은 별과 이름표는 그대로야)';
@@ -381,9 +417,9 @@ async function sendStars(){
 function hud(){
   const q=activeQuest(S.done),chip=document.getElementById('quest');
   if(q){const p=questProgress(q,questCtx());chip.innerHTML=`<b>📜 ${esc(q.title)}</b><span>${p.have}/${p.need}</span>`;}else chip.innerHTML='<b>🏝️ 자유롭게 짓기</b>';
-  document.getElementById('bag').innerHTML=(S.pick?`<span class="chip">${S.pick>1?'⚒️':'⛏️'}</span>`:'')+Object.keys(ITEMS).filter(k=>S.inv[k]>0&&!ITEMS[k].place).map(k=>`<span class="chip" title="${ITEMS[k].name}">${ITEMS[k].icon} ${S.inv[k]}</span>`).join('');
-  const bar=Object.keys(ITEMS).filter(k=>ITEMS[k].place&&S.inv[k]>0);
-  document.getElementById('hotbar').innerHTML=bar.map(k=>`<button class="slot${S.sel===k?' on':''}" data-item="${k}" aria-label="${ITEMS[k].name} ${S.inv[k]}개" aria-pressed="${S.sel===k}"><canvas width="16" height="16" data-tile="${ITEMS[k].place}"></canvas><b>${S.inv[k]}</b></button>`).join('')||'<span class="hint-slot">캔 블록이 여기에 모여요</span>';
+  tidy();
+  document.getElementById('bag').innerHTML=Object.keys(ITEMS).filter(k=>S.inv[k]>0&&!ITEMS[k].place).map(k=>`<span class="chip" title="${ITEMS[k].name}">${ITEMS[k].icon} ${S.inv[k]}</span>`).join('');
+  document.getElementById('hotbar').innerHTML=S.bar.map((k,i)=>k?`<button class="slot${S.sel===k?' on':''}" data-item="${k}" aria-label="${ITEMS[k].name} ${S.inv[k]}개" aria-pressed="${S.sel===k}"><canvas width="16" height="16" data-tile="${ITEMS[k].place}"></canvas><b>${S.inv[k]}</b></button>`:`<span class="slot empty" aria-label="빈 빠른 칸 ${i+1}"></span>`).join('');
   for(const c of document.querySelectorAll('#hotbar canvas'))c.getContext('2d').drawImage(tiles[c.dataset.tile],0,0);
 }
 
@@ -426,11 +462,11 @@ function render(){
   if(activeQuest(S.done)){g.font=`${Math.round(ts*.5)}px system-ui`;g.textAlign='center';g.fillText('📜',p.x,p.y-ts*1.75+Math.sin(time*3)*3);}
   if(kong){p=toScreen(kong.x,kong.y);drawKong(g,p.x,p.y,u,time,kong.friend);if(kong.hidden){g.font=`${Math.round(ts*.5)}px system-ui`;g.textAlign='center';g.fillText(ITEMS[kong.hidden.item].icon,p.x,p.y-ts*1.3);}}
   p=toScreen(player.x,player.y);drawMomo(g,p.x,p.y,u,player.face,player.phase,mine?time+1:0);
-  if(breath<BREATH-.05){ // 숨 방울: 남은 숨만큼 채워진다
-    const n=6,full=breath/BREATH*n,r=ts*.13,warn=breath<=3&&Math.floor(time*4)%2===0;
+  if(breath<maxBreath()-.05){ // 숨 방울: 남은 숨만큼 채워진다
+    const n=6,full=breath/maxBreath()*n,r=ts*.13,warn=breath<=3&&Math.floor(time*4)%2===0;
     for(let i=0;i<n;i++){const bx=p.x+(i-(n-1)/2)*r*2.6,by=p.y-ts*2.05;g.beginPath();g.arc(bx,by,r,0,7);g.fillStyle=i<full?(warn?'#ffb3a6':'#bfeaff'):'rgba(255,255,255,.18)';g.fill();g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=1.5;g.stroke();}
   }
-  if(mine){const m=toScreen(mine.tx,mine.ty),k=Math.min(1,mine.p/mineTime(at(mine.tx,mine.ty),S.pick));g.strokeStyle='#fff';g.lineWidth=2;g.strokeRect(m.x+1,m.y+1,ts-2,ts-2);g.fillStyle='rgba(0,0,0,.35)';g.fillRect(m.x,m.y+ts*(1-k),ts,ts*k);}
+  if(mine){const m=toScreen(mine.tx,mine.ty),k=Math.min(1,mine.p/digTime(at(mine.tx,mine.ty)));g.strokeStyle='#fff';g.lineWidth=2;g.strokeRect(m.x+1,m.y+1,ts-2,ts-2);g.fillStyle='rgba(0,0,0,.35)';g.fillRect(m.x,m.y+ts*(1-k),ts,ts*k);}
   if(pointer&&!mine&&hasKeyboard&&pointer.hover){const m=toScreen(pointer.tx,pointer.ty);g.strokeStyle=inReach(pointer.tx,pointer.ty)?'rgba(255,255,255,.8)':'rgba(255,255,255,.3)';g.lineWidth=2;g.strokeRect(m.x+1,m.y+1,ts-2,ts-2);}
   for(const q2 of particles){const s=toScreen(q2.x,q2.y);g.fillStyle=q2.color;g.fillRect(s.x,s.y,ts*.14,ts*.14);}
   if(n>0){g.fillStyle=`rgba(10,16,48,${.38*n})`;g.fillRect(0,0,cw,ch);}
@@ -481,7 +517,8 @@ window.addEventListener('keydown',e=>{
   if(dialogOpen()||typingOpen()||!started)return;
   const k=KEYMAP[e.code];if(k){keys[k]=true;e.preventDefault();return;}
   if(e.code==='Escape')menuSheet();
-  else if(/^Digit[1-9]$/.test(e.code)){const bar=Object.keys(ITEMS).filter(x=>ITEMS[x].place&&S.inv[x]>0),it=bar[Number(e.code.slice(5))-1];if(it){S.sel=it;hud();}}
+  else if(e.code==='KeyE')bagSheet();
+  else if(/^Digit[1-9]$/.test(e.code)){const it=S.bar[Number(e.code.slice(5))-1];if(it){S.sel=it;hud();}}
 });
 window.addEventListener('keyup',e=>{const k=KEYMAP[e.code];if(k)keys[k]=false;});
 window.addEventListener('blur',()=>{keys.left=keys.right=keys.jump=false;});
@@ -493,6 +530,7 @@ document.getElementById('hotbar').addEventListener('click',e=>{const b=e.target.
 document.getElementById('quest').addEventListener('click',()=>questSheet());
 document.getElementById('menu').addEventListener('click',menuSheet);
 document.getElementById('dex').addEventListener('click',dexSheet);
+document.getElementById('bagbtn').addEventListener('click',bagSheet);
 window.addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){keys.left=keys.right=keys.jump=false;persist();}});
 window.addEventListener('pagehide',persist);
