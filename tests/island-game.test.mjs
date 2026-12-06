@@ -192,3 +192,48 @@ test('a broken or foreign save becomes a new island, and a good one survives a r
   assert.equal(store(storage,back),true);assert.deepEqual(load(storage),back);
   assert.deepEqual(load({getItem(){throw new Error('blocked');}}),fresh());
 });
+
+import {GEAR,SLOTS,BASE,BAR,stats,equip,unequip,own,barAdd,barSet,barClean,emptyGear} from '../games/island/js/gear.js';
+test('gear is worn in its own slot, changes abilities, and taking it off undoes that',()=>{
+  const s={owned:[],gear:emptyGear()};
+  assert.deepEqual(stats(s.gear),BASE);
+  assert.equal(equip(s,'helmet'),false,'not owned yet');
+  own(s,'pick1');assert.equal(s.gear.tool,'pick1');assert.equal(stats(s.gear).pick,1);
+  own(s,'pick2');assert.equal(s.gear.tool,'pick2','a better pickaxe is put on at once');
+  own(s,'pick1');assert.equal(s.gear.tool,'pick2');assert.deepEqual(s.owned,['pick1','pick2']);
+  own(s,'helmet');own(s,'apron');own(s,'boots');
+  const all=stats(s.gear);
+  assert.ok(all.breath>BASE.breath&&all.mine<1&&all.jump>BASE.jump&&all.pick===2);
+  assert.equal(unequip(s,'head'),true);assert.equal(stats(s.gear).breath,BASE.breath);assert.equal(unequip(s,'head'),false);
+  assert.equal(equip(s,'pick1'),true);assert.equal(stats(s.gear).pick,1);
+  assert.equal(unequip(s,'tool'),true);assert.equal(stats(s.gear).pick,0);
+  assert.equal(own(s,'sword'),false);assert.equal(unequip(s,'hands'),false);
+  for(const g of Object.values(GEAR))assert.ok(SLOTS.some(sl=>sl.id===g.slot));
+  assert.deepEqual(stats({tool:'helmet',head:'pick2'}),BASE,'gear in the wrong slot does nothing');
+});
+test('every piece of gear has one recipe, and it is made only once',()=>{
+  for(const id of Object.keys(GEAR))assert.equal(RECIPES.filter(r=>r.gear===id).length,1,id);
+  const helmet=RECIPES.find(r=>r.gear==='helmet');
+  assert.equal(canCraft(helmet,{glass:3,copper:2},0,[]),true);assert.equal(canCraft(helmet,{glass:3,copper:2},0,['helmet']),false);
+  for(const r of RECIPES)for(const k of [...Object.keys(r.cost),...Object.keys(r.out??{}),...Object.keys(r.refund??{})])assert.ok(ITEMS[k],k);
+});
+test('quick slots take placeable blocks only, swap on move, and refill from the bag',()=>{
+  const bar=Array(BAR).fill(null);
+  assert.equal(barAdd(bar,'wood'),-1,'wood is a material');
+  assert.equal(barAdd(bar,'plank'),0);assert.equal(barAdd(bar,'plank'),0);assert.equal(barAdd(bar,'brick'),1);
+  assert.equal(barSet(bar,0,'brick'),true);assert.deepEqual(bar.slice(0,2),['brick','plank']);
+  assert.equal(barSet(bar,4,'plank'),true);assert.deepEqual(bar,['brick',null,null,null,'plank']);
+  assert.equal(barSet(bar,9,'plank'),false);assert.equal(barSet(bar,1,'copper'),false);
+  barClean(bar,{plank:2,sand:1,wood:9});assert.deepEqual(bar,['sand',null,null,null,'plank'],'used-up brick leaves, sand moves in');
+  const full=['dirt','sand','plank','brick','glass'];assert.equal(barAdd(full,'lamp'),-1);
+});
+test('an old save with only a pickaxe level becomes owned, equipped pickaxes',()=>{
+  const old=fresh();delete old.gear;delete old.owned;delete old.bar;old.pick=2;old.inv={plank:3,wood:1};old.sel='plank';
+  const s=parse(JSON.stringify(old));
+  assert.deepEqual(s.owned,['pick1','pick2']);assert.equal(s.gear.tool,'pick2');assert.equal(s.bar[0],'plank');assert.equal(s.sel,'plank');
+  s.gear.tool=null;s.owned.push('helmet','nope');s.gear.head='helmet';s.gear.feet='helmet';s.bar=['wood','plank','plank',null,null];
+  const back=parse(JSON.stringify(s));
+  assert.equal(back.gear.tool,null,'a pickaxe taken off stays off');assert.equal(back.gear.head,'helmet');assert.equal(back.gear.feet,null);
+  assert.deepEqual(back.owned,['pick1','pick2','helmet']);assert.deepEqual(back.bar,[null,'plank',null,null,null]);
+  assert.deepEqual(parse(JSON.stringify(back)),back);
+});

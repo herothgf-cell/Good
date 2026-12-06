@@ -12,16 +12,20 @@ export const QUESTS=[
 export function activeQuest(done){return QUESTS.find(q=>!done.includes(q.id))??null;}
 export function questProgress(quest,ctx){const have=Math.min(quest.need,quest.have(ctx));return {have,need:quest.need,done:have>=quest.need};}
 
-/** 작업대 제작법. out이 여러 개인 것은 문제를 맞히면 1.5배, 도구는 재료 일부를 돌려받는다. */
+/** 작업대 제작법. out이 여러 개인 것은 문제를 맞히면 1.5배, 도구와 장비는 재료 일부를 돌려받는다. */
 export const RECIPES=[
   {id:'plank',name:'나무판',icon:'🟧',cost:{wood:2},out:{plank:4}},
-  {id:'pick1',name:'나무 곡괭이',icon:'⛏️',cost:{wood:3,plank:2},tool:1,refund:{wood:2}},
+  {id:'pick1',name:'나무 곡괭이',icon:'⛏️',cost:{wood:3,plank:2},tool:1,gear:'pick1',refund:{wood:2}},
   {id:'brick',name:'돌벽돌',icon:'🧱',cost:{stone:4},out:{brick:4}},
-  {id:'pick2',name:'돌 곡괭이',icon:'⚒️',cost:{stone:6,wood:2},tool:2,needs:1,refund:{stone:3}},
+  {id:'pick2',name:'돌 곡괭이',icon:'⚒️',cost:{stone:6,wood:2},tool:2,gear:'pick2',needs:1,refund:{stone:3}},
   {id:'glass',name:'유리',icon:'🔷',cost:{sand:4},out:{glass:2}},
   {id:'lamp',name:'등불',icon:'🏮',cost:{copper:2,crystal:1},out:{lamp:1}},
+  {id:'apron',name:'공방 앞치마',icon:'🦺',cost:{plank:4,copper:1},gear:'apron',refund:{plank:2}},
+  {id:'boots',name:'스프링 장화',icon:'🥾',cost:{copper:3,plank:2},gear:'boots',refund:{copper:1}},
+  {id:'helmet',name:'잠수 헬멧',icon:'🤿',cost:{glass:3,copper:2},gear:'helmet',refund:{glass:1}},
 ];
-export function canCraft(recipe,inv,pick){
+export function canCraft(recipe,inv,pick,owned=[]){
+  if(recipe.gear&&owned.includes(recipe.gear))return false;
   if(recipe.tool&&pick>=recipe.tool)return false;
   if(recipe.needs&&pick<recipe.needs)return false;
   return Object.entries(recipe.cost).every(([k,n])=>(inv[k]??0)>=n);
