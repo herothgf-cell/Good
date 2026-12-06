@@ -51,6 +51,7 @@ def main():
         browser=p.chromium.launch(**({'executable_path':executable} if executable else {}),headless=True,args=['--no-sandbox'])
         def page(width=390):
             tab=browser.new_page(viewport={'width':width,'height':1000 if width>760 else 844},locale='ko-KR',timezone_id='Asia/Seoul',reduced_motion='reduce')
+            tab.evaluate('window.PRAISE_SHOW_ALL_PARTS=true')  # these scenarios walk the whole page; the guardian sub-menu has its own test
             tab.on('pageerror',lambda e:ERRORS.append(str(e)))
             tab.route('**/*',lambda route:route.abort())
             tab.evaluate("""()=>{const memory=new Map([['praise-star.demo-actor','dad']]);window.__store=memory;
@@ -72,7 +73,7 @@ def main():
             expect(tab.locator('#main-content')).to_be_visible();nav(tab,'learning');return tab
         tab=page()
         expect(tab.locator('.lab-heading')).to_contain_text('보호자 전용 · 아이 미공개')
-        expect(action(tab,'start')).to_have_count(8)
+        expect(action(tab,'start')).to_have_count(19)
         expect(tab.locator('[data-lab-form="settings"]')).to_be_visible()
         before=tab.evaluate("JSON.parse(localStorage.getItem('praise-star.demo.v1')).state.balance")
         tab.locator('[name="phonicsUnit"]').select_option('08');tab.locator('.lab-heading h1').click();poll(tab)
@@ -130,11 +131,13 @@ def main():
         poll(tab,'settings');expect(tab.locator('.lab-paused')).to_contain_text('설정이 바뀌었어요');expect(action(tab,'restart')).to_be_visible()
         action(tab,'restart').click();expect(tab.locator('[data-lab-form="answer"]')).to_be_visible()
         action(tab,'back').click();tab.locator('[data-lab-action="start"][data-lesson-id="english-conversation"]').click()
+        expect(action(tab,'realtime-start')).to_be_visible();expect(tab.locator('.voice-log')).to_be_visible();expect(tab.locator('#lab-coach-message')).to_have_count(0)
+        action(tab,'legacy-coach-toggle').click()
         expect(tab.locator('.lab-coach')).to_contain_text('같은 대화에서 글도 보고, 목소리도 들어요.')
         expect(action(tab,'realtime-start')).to_have_count(0)
         expect(action(tab,'coach-record')).to_be_disabled();tab.locator('#lab-coach-message').fill('Adult test message');action(tab,'coach-check').click();expect(tab.locator('#lab-coach-message')).to_have_value('Adult test message');expect(tab.locator('.lab-coach-status')).to_contain_text(re.compile('체험|설정|연결'))
         assert tab.evaluate('window.__microphoneRequests')==0
-        passed('clocks and stale session recovery remain intact; chat and audio share one screen with no separate realtime panel')
+        passed('clocks and stale session recovery remain intact; conversation opens on the hands-free voice panel and the typed chat stays one tap away')
         action(tab,'back').click();role(tab,'child');expect(tab.locator('.lab-page')).to_have_count(0);expect(tab.locator('[data-nav="learning"]')).to_have_count(0)
         role(tab,'grandma');expect(tab.locator('.lab-page')).to_have_count(0)
         passed('child and giver have no lab UI or navigation')

@@ -13,7 +13,7 @@ export class LearningReader implements ReaderPort {
  leave():void{this.stop();this.cache.clear();this.key='';}
  async replay():Promise<void>{if(this.key!==this.currentKey()){this.leave();this.host.render();return;}await this.player.replay();}
  async read(unitId:string,itemId:string):Promise<void>{
-  const identity=this.host.identity();if(!identity||identity.mode!=='cloud'||identity.role!=='admin'){this.leave();this.state={phase:'error',canReplay:false,message:'가족 공유 보호자 계정에서 AI 읽어주기를 사용할 수 있어요. 체험판은 외부 AI에 연결하지 않아요.'};this.host.render();return;}
+  const identity=this.host.identity();if(!identity||identity.mode!=='cloud'||!['admin','child'].includes(identity.role)){this.leave();this.state={phase:'error',canReplay:false,message:identity?.role==='child'?'체험판에서는 소리가 나오지 않아요. 글자를 보고 천천히 읽어 봐요.':'가족 공유 보호자 계정에서 AI 읽어주기를 사용할 수 있어요. 체험판은 외부 AI에 연결하지 않아요.'};this.host.render();return;}
   if(this.key!==this.currentKey())this.leave();this.key=this.currentKey();this.stop();const generation=this.generation,key=this.key,cacheKey=`${unitId}/${itemId}`;
   const cached=this.cache.get(cacheKey);if(cached){await this.player.play(cached);return;}
   this.operation=new AbortController();this.state={phase:'loading',canReplay:false,message:'AI 읽어주기 음성을 준비하고 있어요.'};this.host.render();

@@ -20,7 +20,8 @@ async function member(familyId:string,userId:string){
 }
 const store:CommandStore={
   async load(familyId,userId):Promise<Loaded>{
-    const actor=await member(familyId,userId);if(!actor||actor.role!=='admin')throw new DomainError('FORBIDDEN','보호자만 AI 연결을 테스트할 수 있어요.');
+    const actor=await member(familyId,userId);// Children reach this store only for the phonics audio reservation; the domain action checks the rest.
+    if(!actor||!['admin','child'].includes(actor.role))throw new DomainError('FORBIDDEN','보호자만 AI 연결을 테스트할 수 있어요.');
     const rows=await rest(`families?id=eq.${familyId}&select=state,revision`);if(!rows[0])throw new DomainError('FORBIDDEN','가족 연결을 확인해 주세요.');
     return {state:rows[0].state,revision:Number(rows[0].revision),actor:{id:userId,name:actor.display_name,role:actor.role}};
   },

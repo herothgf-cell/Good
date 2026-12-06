@@ -4,7 +4,7 @@ import {renderExperience} from './experience.ts';
 import {poolFor,drawsToday,dayKey,type Reward,type Coupon,type Actor} from '../supabase/functions/_shared/domain.ts';
 import type {Snapshot} from './backend.ts';
 export type Screen='home'|'praise'|'shop'|'gacha'|'inventory'|'manage'|'family'|'history'|'earn'|'rules'|'letters'|'letter-archive'|'box'|'learning';
-export interface View {snapshot:Snapshot;screen:Screen;mode:'demo'|'cloud';busy:boolean;pending:boolean;syncError:string;lastSync:string;inventoryFilter:string;rewardQuery?:string;rewardStatus?:string;learningHtml?:string}
+export interface View {snapshot:Snapshot;screen:Screen;mode:'demo'|'cloud';busy:boolean;pending:boolean;syncError:string;lastSync:string;inventoryFilter:string;rewardQuery?:string;rewardStatus?:string;learningHtml?:string;focus?:boolean}
 export const h=(value:unknown):string=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 export const roleName=(role:Actor['role'])=>({admin:'보호자',giver:'칭찬 가족',child:'아이'}[role]);
 export function dateLabel(date:string){return new Intl.DateTimeFormat('ko-KR',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Seoul'}).format(new Date(date));}

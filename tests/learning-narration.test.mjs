@@ -18,12 +18,15 @@ test('coach preserves text when voice fails and includes AI audio when generatio
  const r=await createOpenAICoach({apiKey:'test'},fetcher,async text=>({mime:'audio/wav',base64:wav(),transcript:text}))(body,signal);assert.ok(r.audio);assert.equal(r.audio.transcript,r.speech);
  const f=await createOpenAICoach({apiKey:'test'},fetcher,async()=>{throw Error('secret');})(body,signal);assert.equal(f.reply,'Do you like soccer?');assert.equal(f.audio,undefined);assert.equal(f.audioError,'AUDIO_UNAVAILABLE');assert.ok(!JSON.stringify(f).includes('secret'));
 });
-test('curriculum read requires guardian, approved item and fresh paid reservation',async()=>{
+test('curriculum read requires guardian or child device, approved item and fresh paid reservation',async()=>{
  await api();const {createCoachHandler}=await import('../supabase/functions/_server/coach.js');const ids=Array.from({length:3},(_,i)=>`00000000-0000-4000-8000-00000000000${i}`);let reserves=0,reads=0,role='admin';
  const handler=createCoachHandler({origin:'https://test.invalid',configured:true,verify:async()=>ids[0],member:async()=>({role}),readingText:(u,i)=>u==='01'&&i==='word-0'?'fat':null,reserve:async()=>{reserves++;return true;},respond:async()=>({}),narrate:async text=>{reads++;return {mime:'audio/wav',base64:wav(),transcript:text};}});
  const body={operation:'read',familyId:ids[0],sessionId:ids[1],turnId:ids[2],adultTest:true,unitId:'01',itemId:'word-0'};
  const req=b=>handler(new Request('https://test.invalid',{method:'POST',headers:{authorization:'Bearer valid'},body:JSON.stringify(b)}));
  assert.equal((await req(body)).status,200);assert.equal(reads,1);assert.equal(reserves,1);
  assert.equal((await req({...body,itemId:'arbitrary text'})).status,400);assert.equal(reserves,1);
- role='child';assert.equal((await req(body)).status,403);assert.equal(reads,1);
+ // A child device may ask for the fixed course audio (the family rules decide inside reserve); every other role and operation stays closed.
+ role='child';assert.equal((await req(body)).status,200);assert.equal(reads,2);assert.equal(reserves,2);
+ assert.equal((await req({operation:'status',familyId:ids[0]})).status,403);
+ role='giver';assert.equal((await req(body)).status,403);assert.equal(reads,2);
 });

@@ -16,7 +16,8 @@ const complete = lesson => lesson.steps.map(step => step.kind === 'practice'
 // Removing bounded generation, strict validation or outcome separation must fail these behavioural assertions.
 test('catalog preserves legacy content and adds the integrated source course', () => {
   assert.equal(content.LAB_CONTENT_VERSION, '2026-11-02.2');
-  assert.deepEqual(content.LAB_CATALOG.map(item => item.id), ['english-conversation','english-phonics',...ids.slice(1)]);
+  // The plan-03 sets are appended; nothing older moved.
+  assert.deepEqual(content.LAB_CATALOG.map(item => item.id), [...['english-conversation','english-phonics',...ids.slice(1),'korean-dictation'],'math-ladder','math-shapes','math-rules','math-order','think-analogy','think-odd','think-matrix','think-symbol','think-clue','think-why']);
   assert.deepEqual(settings(), {topic:'play',phonicsUnit:'01',phonics:'ai-ay',conversationSupport:'guided',addition:'mixed',subtraction:'mixed',moneyUnit:1000,clockLevel:1,calendarLevel:1,groupSize:2,patternLevel:1});
   const clean = content.validateLabSettings(settings());
   assert.deepEqual(clean, settings());
