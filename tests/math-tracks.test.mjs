@@ -257,3 +257,19 @@ test('screen: a wrong sum gets a pointed nudge, never a penalty, and the guardia
  assert.deepEqual(g.actions.at(-1),{type:'learning-lab/set-level',lessonId:'math-ladder',level:6});assert.equal(lab.labTrackFor(g.snapshot.state,'math-ladder').level,6);
  const k=fixture('child',['math-ladder']);assert.doesNotMatch(k.html(),/set-level|data-preview-level/);await k.c.handleClick({dataset:{labAction:'set-level',trackId:'math-ladder'},closest:()=>({querySelector:()=>({value:'1'})})});assert.equal(k.actions.length,0);
 });
+test('moving up a level asks the star rules once for that level; staying, going down or a missing claim port asks nothing',async()=>{
+ const calls=[],renders=[];
+ const host={snapshot:()=>null,render(){renders.push(1);},toast(){},coach:{},perform:async()=>true,claim:async(...a)=>{calls.push(a);return {status:'paid',stars:1,later:2};}};
+ const c=new LearningLabController(host),session=id=>({child:true,lesson:{id,title:'계산 사다리'}});
+ const up=session('math-ladder');c.session=up;
+ c.claimLevelUp(up,{level:3,levelAfter:4});await new Promise(r=>setTimeout(r,0));
+ assert.equal(calls.length,1);assert.equal(calls[0][0],'level-up');assert.equal(calls[0][1],'math-ladder-L4');assert.ok(calls[0][2].endsWith('4단계'));
+ assert.equal(up.bonus.length,2);assert.ok(up.bonus[0].includes('별 1개'));assert.ok(up.bonus[1].includes('칭찬과 함께'));assert.equal(renders.length,1);
+ c.claimLevelUp(session('math-ladder'),{level:3,levelAfter:3});c.claimLevelUp(session('math-ladder'),{level:3,levelAfter:2});
+ c.claimLevelUp(session('math-calculation'),{level:1,levelAfter:2});c.claimLevelUp({...session('math-ladder'),child:false},{level:1,levelAfter:2});
+ assert.equal(calls.length,1);
+ // A rule that is off answers with no stars: nothing is shown.
+ host.claim=async()=>({status:'none',stars:0});const quiet=session('math-ladder');c.claimLevelUp(quiet,{level:1,levelAfter:2});await new Promise(r=>setTimeout(r,0));
+ assert.equal(quiet.bonus,undefined);
+ const plain=new LearningLabController({...host,claim:undefined});plain.claimLevelUp(session('math-ladder'),{level:1,levelAfter:2});
+});

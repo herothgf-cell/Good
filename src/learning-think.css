@@ -37,3 +37,4 @@
 @media(max-width:600px){.lab-level-row{grid-template-columns:1fr auto}.lab-level-row select{grid-column:1}.think-question h1{font-size:21px}.think-cols-3{grid-template-columns:repeat(3,minmax(0,88px))}}
 @media(prefers-reduced-motion:no-preference){.think-option.lead{animation:think-lead 1.6s ease-in-out 2}}
 @keyframes think-lead{50%{box-shadow:0 0 0 8px #ffe9a8}}
+.kid-level-stars{margin:6px 0;padding:10px 14px;border-radius:14px;background:#fff7df;color:#6b4a00;font-size:17px;font-weight:700}.kid-level-stars p{margin:2px 0}

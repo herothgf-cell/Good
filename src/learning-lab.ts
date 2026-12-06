@@ -11,6 +11,8 @@ import {learningLabFor,labChildFor,labChildLessons,labChildRunsOn,labTrackFor,ty
 import {LAB_CATALOG,LAB_CONTENT_VERSION,buildLabLesson,validateLabSettings,normalizeLabAnswer,normalizeSpelling,evaluateLabAnswers,type LabLesson,type LabLessonId,type LabSettings,type LabStep,type LabAnswer,type LabHelp} from '../supabase/functions/_shared/learning-lab-content.ts';
 import {labEscape as e,renderLabVisual} from './learning-lab-visuals.ts';
 import {TRACKS,TRACK_IDS,isTrack,type TrackId} from '../supabase/functions/_shared/math-tracks.ts';
+import {earnNoticeLines} from './earn-notice.ts';
+import type {EarnOutcome,EarnRuleId} from '../supabase/functions/_shared/domain.ts';
 import {renderThinkStep,renderThinkVisual,isThinkVisual,freshThinkUi,thinkUnlocked,calcSlip,HINT_HELP,type ThinkUi} from './learning-think.ts';
 import {renderKidStep,renderKidSummary} from './learning-lab-kid.ts';
 import {englishToday,englishFor} from '../supabase/functions/_shared/english.ts';
@@ -22,8 +24,10 @@ export const LAB_SUBJECTS=['english','math','korean'] as const;
 export const LAB_SUBJECT_NAMES:Record<typeof LAB_SUBJECTS[number],string>={english:'영어',math:'수학',korean:'국어'};
 /** Activities that read the first step aloud as soon as they open. */
 const AUTO_SPEAK:readonly string[]=['english-phonics','korean-dictation'];
-export interface LearningLabHost {snapshot:()=>Snapshot|null;perform:(action:LearningLabAction)=>Promise<boolean>;render:()=>void;toast:(message:string)=>void;coach:CoachPort;realtime?:RealtimePort;reader?:ReaderPort;speaker?:SpeakerPort;}
-interface Session {level?:number;light:boolean;demoFirst:boolean;think:ThinkUi;child:boolean;childVersion:number;ink:InkStrokes;identity:string;lesson:LabLesson;settings:LabSettings;version:number;seed:number;runId:string;index:number;answers:LabAnswer[];attempts:number;help:LabHelp;input:string;feedback:string;revealed:boolean;hint:boolean;plays:number;pending:LabAnswer|null;paused:boolean;finished:boolean;saving:boolean;saved:boolean;stale:boolean;}
+export interface LearningLabHost {snapshot:()=>Snapshot|null;perform:(action:LearningLabAction)=>Promise<boolean>;render:()=>void;toast:(message:string)=>void;coach:CoachPort;realtime?:RealtimePort;reader?:ReaderPort;speaker?:SpeakerPort;
+ /** Asks the star rules for a milestone. Any failure means "no stars" and never blocks the finish screen. */
+ claim?:(ruleId:EarnRuleId,key:string,label?:string)=>Promise<EarnOutcome|null>;}
+interface Session {bonus?:string[];level?:number;light:boolean;demoFirst:boolean;think:ThinkUi;child:boolean;childVersion:number;ink:InkStrokes;identity:string;lesson:LabLesson;settings:LabSettings;version:number;seed:number;runId:string;index:number;answers:LabAnswer[];attempts:number;help:LabHelp;input:string;feedback:string;revealed:boolean;hint:boolean;plays:number;pending:LabAnswer|null;paused:boolean;finished:boolean;saving:boolean;saved:boolean;stale:boolean;}
 const identity=(s:Snapshot)=>JSON.stringify([s.familyId,s.me.id,s.me.role]);
 const ranks:Record<LabHelp,number>={none:0,replay:1,hint:2,model:3};
 const btn=(label:string,action:string,extra='',tone='secondary',disabled=false)=>`<button type="button" class="lab-button lab-${tone}" data-lab-action="${e(action)}" ${extra}${disabled?' disabled':''}>${e(label)}</button>`;
@@ -104,7 +108,7 @@ export class LearningLabController {
   const s=this.session;
   if(s){
    const run=(s.child?lab.runs??[]:lab.previews).find(r=>r.id===s.runId&&r.actorId===snapshot.me.id&&r.lessonId===s.lesson.id&&r.contentVersion===LAB_CONTENT_VERSION&&r.settingsVersion===s.version&&r.seed===s.seed);
-   if(run&&!s.saved){s.saved=true;changed=true;}
+   if(run&&!s.saved){s.saved=true;changed=true;this.claimLevelUp(s,run);}
    const closed=s.child&&(labChildFor(snapshot.state).version!==s.childVersion||!labChildLessons(snapshot.state).includes(s.lesson.id)||(isTrack(s.lesson.id)&&labTrackFor(snapshot.state,s.lesson.id).level!==s.level));
    if((s.version!==lab.settingsVersion||closed)&&!s.saved&&!s.stale){s.stale=true;this.stopAll();changed=true;}
   }
@@ -379,6 +383,14 @@ export class LearningLabController {
   const messages=c.messages.map(m=>`<article class="lab-chat-${m.role==='assistant'?'assistant':'user'}" data-message-role="${m.role}" data-message-status="${m.status??'complete'}"><strong class="chat-author">${m.role==='assistant'?'AI 선생님':'나'}</strong>${m.modelPhrase?`<p class="chat-model" lang="en">${e(m.modelPhrase)}</p>`:''}<p class="chat-text" ${m.role==='assistant'?'lang="en"':''}>${e(m.text)}</p>${m.hint?`<small class="chat-hint">${e(m.hint)}</small>`:''}${m.status==='sending'?'<small class="chat-delivery">보내는 중…</small>':m.status==='failed'?'<small class="chat-delivery">전송 실패 · 자동으로 다시 보내지 않았어요</small>':''}${m.role==='assistant'&&m.hasAudio&&m.id?btn(c.phase==='audio-blocked'?'▶ 소리 재생':'🔊 이 답변 다시 듣기','coach-replay',`data-message-id="${e(m.id)}"`,'secondary',['checking','recording','sending'].includes(c.phase)):''}</article>`).join('');
   return `<section class="lab-coach conversation-screen" aria-labelledby="lab-coach-title"><header class="chat-header"><div><h1 id="lab-coach-title">AI 영어 회화</h1><p>같은 대화에서 글도 보고, 목소리도 들어요.</p></div><span class="lab-badge">보호자 테스트</span></header><div class="chat-toolbar">${btn('AI 연결 상태 확인','coach-check','','secondary',busy)}${btn('음성만 멈추기','coach-audio-stop','','quiet')}${btn('새 대화','coach-leave','','quiet')}</div><div class="lab-coach-status" role="status"><strong>${e(phase)}</strong><small>${e(c.message)}</small></div><div class="lab-chat" role="log" aria-live="polite" aria-relevant="additions text" aria-label="글과 음성이 함께 있는 AI 대화">${messages||'<div class="chat-welcome"><span aria-hidden="true">💬</span><p>하고 싶은 말을 글이나 목소리로 전해 보세요.</p><small>AI는 왼쪽, 내 말은 오른쪽에 쌓여요.</small></div>'}${c.phase==='sending'?'<div class="chat-thinking" role="status">AI 선생님이 답하고 있어요 <span aria-hidden="true">···</span></div>':''}</div><form data-lab-form="coach" class="lab-coach-form chat-composer" aria-label="말하거나 글 보내기"><label for="lab-coach-message">글로 말하기</label><textarea id="lab-coach-message" name="message" maxlength="500" rows="1" placeholder="I want to play soccer." ${busy?'disabled':''}>${e(this.coachText)}</textarea><div class="chat-compose-actions">${btn(recording?'녹음 마치고 보내기':'🎙 마이크로 말하기',recording?'coach-stop':'coach-record','','secondary',recording?false:c.available!==true||busy)}<button type="submit" class="lab-button lab-primary" ${busy||c.available!==true?'disabled':''}>보내기 ↑</button></div></form><small class="chat-privacy">AI가 생성한 목소리예요. 대화와 음성은 이 화면의 메모리에만 남고, 다시 듣기는 같은 음성을 재생해요.</small></section>`;
  }
+ /** Plan 05: moving up a level is a milestone of its own, judged once per level by the server's `level-up` rule. */
+ private claimLevelUp(s:Session,run:{level?:number;levelAfter?:number}):void{
+  if(!s.child||!this.host.claim||!isTrack(s.lesson.id)||run.level===undefined||run.levelAfter===undefined||run.levelAfter<=run.level)return;
+  void this.host.claim('level-up',`${s.lesson.id}-L${run.levelAfter}`,`${CHILD_TITLES[s.lesson.id]??s.lesson.title} ${run.levelAfter}단계`).then(earn=>{
+   const lines=earnNoticeLines(earn);if(!lines.length)return;
+   s.bonus=lines;if(this.session===s)this.host.render();
+  }).catch(()=>{/* no stars is fine */});
+ }
  private renderSummary(s:Session):string{
   const result=evaluateLabAnswers(s.lesson,s.answers);
   const unit=s.lesson.id==='english-phonics'?getPhonicsUnit(s.settings.phonicsUnit??'01'):undefined;
@@ -386,7 +398,7 @@ export class LearningLabController {
   if(s.child){
    const snapshot=this.host.snapshot(),run=snapshot?(learningLabFor(snapshot.state).runs??[]).find(r=>r.id===s.runId):undefined;
    const moved=run?.level!==undefined&&run.levelAfter!==undefined&&isTrack(s.lesson.id)?run.levelAfter>run.level?`<p class="kid-level kid-level-up">🪜 한 칸 올라갔어요! 이제 ${run.levelAfter}단계예요.</p>`:run.levelAfter<run.level?'<p class="kid-level">다음에는 한 칸 쉬운 문제로 다시 다져요. 그것도 멋진 연습이에요.</p>':'':'';
-   return renderKidSummary({title:CHILD_TITLES[s.lesson.id]??s.lesson.title,saved:s.saved,saving:s.saving,stale:s.stale,balance:snapshot?.state.balance??0,star:run?{state:run.star,stars:run.stars}:undefined,jobs:snapshot?labToday(snapshot):[],lessonId:s.lesson.id,detail:moved+renderDictationResult(s.lesson,s.answers)});
+   return renderKidSummary({title:CHILD_TITLES[s.lesson.id]??s.lesson.title,saved:s.saved,saving:s.saving,stale:s.stale,balance:snapshot?.state.balance??0,star:run?{state:run.star,stars:run.stars}:undefined,jobs:snapshot?labToday(snapshot):[],lessonId:s.lesson.id,detail:moved+(s.bonus?.length?`<div class="kid-level-stars" role="status">${s.bonus.map(line=>`<p>${e(line)}</p>`).join('')}</div>`:'')+renderDictationResult(s.lesson,s.answers)});
   }
   return `<section class="lab-summary lab-panel"><span class="lab-summary-icon" aria-hidden="true">🌱</span><span class="lab-eyebrow">LEARNING IS A PROCESS</span><h1>한 걸음씩 끝까지 해 봤어요</h1><p>${e(s.lesson.title)} · ${result.total}단계</p>${renderDictationResult(s.lesson,s.answers)}<div class="lab-summary-counts"><div><strong>${result.practiced??0}</strong><span>연습한 단계</span></div><div><strong>${result.correct}</strong><span>답 확인</span></div><div><strong>${result.review}</strong><span>다시 연습</span></div></div><p class="lab-note">말하기·읽기는 연습 완료만 기록해요. 철자·수학 문제는 답을 확인해요.<br>보호자 테스트 · 별 0개</p><div class="lab-save-status" role="status">${s.saved?'<p>테스트 기록을 저장했어요.</p>':s.stale?'<p>설정이 바뀌었어요. 최신 설정으로 다시 테스트해 주세요.</p>':s.saving?'<p>기록을 저장하고 있어요…</p>':'<p>테스트 기록을 아직 저장하지 못했어요. 입력한 결과는 이 화면에 보관했어요.</p>'}</div><div class="lab-actions">${!s.saved&&!s.saving&&!s.stale?btn('같은 기록 다시 저장','retry-save','','primary'):''}${s.stale?btn('새 설정으로 다시 시작','restart','','primary'):''}${continuation}${btn('테스트 목록으로','back','','secondary',s.saving)}</div></section>`;
  }
