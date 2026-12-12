@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>기획서 v1 | 연준이의 칭찬 별나라</title><link rel="stylesheet" href="plan.css"></head>
 <body><div class="wrap">
-<header class="doc"><div class="line"><span>연준이의 칭찬 별나라 (Good)</span><span class="tag v">v1</span><span class="tag">초안 2026-12-04</span><span class="tag">갱신 2026-12-07</span></div>
+<header class="doc"><div class="line"><span>연준이의 칭찬 별나라 (Good)</span><span class="tag v">v1</span><span class="tag">초안 2026-12-04</span><span class="tag">갱신 2026-12-12</span></div>
 <h1>기획서 v1</h1><p>지금까지 만든 것을 한 번 정리하고, 영어·수학·게임의 다음 목표를 칭찬 별 경제와 묶어 계획합니다. 2026-12-05부터 구현을 시작했고, 끝난 작업은 해당 장에 "dev 구현됨"으로 표시합니다. 수치는 모두 조정 전 가정값입니다.</p>
 <p style="margin-top:8px">함께 보는 문서: <a href="../../docs/CURRENT_STATUS.md">CURRENT_STATUS.md</a> (릴리스별 개발 상태) · <a href="../../docs/technical/ARCHITECTURE.md">ARCHITECTURE.md</a> (구조와 보안 경계) · <a href="../../README.md">README.md</a></p></header>
 
@@ -28,13 +28,13 @@
 </table></div>
 <p class="note">구현 여부는 2026-12-04에 저장소의 코드와 문서(<code>src/</code>, <code>supabase/functions/_shared/</code>, <code>games/mazemath/</code>, <code>docs/</code>)를 읽어 적었습니다. 실제 운영 서버에 무엇이 올라가 있는지는 이번에 확인하지 않았습니다.</p>
 
-<h2>지금 상태 (2026-12-07)</h2>
+<h2>지금 상태 (2026-12-12)</h2>
 <div class="tw"><table>
 <tr><th>어디</th><th>무엇이 있나</th></tr>
 <tr><td>운영 앱 <code>/Good/</code> (main)</td><td>2026-12-07 새벽(한국 시간) dev 내용이 main에 합쳐졌다(버전 0.11.0). 아래 dev 앱의 기능 중 블록 섬 가방·장비만 빼고 모두 운영에 있다</td></tr>
-<tr><td>dev 앱 <code>/Good/dev/</code> (dev)</td><td>아이 화면 공개와 새 아이 홈, 영어 적응(진단·자동 진도·복습·낱말장), 아이용 AI 톡(말풍선 채팅, 문장마다 한글, 4번 주고받기, 주제 10개), 수학 10개 활동과 단계 자동 조절, 받아쓰기, 모모의 블록 섬, 별 규칙표, 보호자 하위 메뉴, 아이 기기 로그아웃 보호. dev에만 있는 것: 블록 섬 가방 화면과 장비(2026-12-07)</td></tr>
+<tr><td>dev 앱 <code>/Good/dev/</code> (dev)</td><td>아이 화면 공개와 새 아이 홈, 영어 적응(진단·자동 진도·복습·낱말장), 아이용 AI 톡(말풍선 채팅, 문장마다 한글, 4번 주고받기, 주제 10개), 수학 10개 활동과 단계 자동 조절, 받아쓰기, 모모의 블록 섬, 별 규칙표, 보호자 하위 메뉴, 아이 기기 로그아웃 보호. dev에만 있는 것: 블록 섬 가방과 장비, 집 키우기와 밤 지키기(미션 7~12), 수학 묶음 놀이와 구구단(2026-12-07~12)</td></tr>
 <tr><td>서버 (Supabase good-praise)</td><td>2026-12-07 새벽(한국 시간) <code>family-action</code>, <code>learning-coach</code>, <code>learning-realtime</code> 세 함수를 모두 최신 코드로 다시 배포했다. 운영 점검이 모두 통과했다. 새 별 규칙과 새 학습 공개는 보호자가 켜기 전에는 아무것도 바꾸지 않는다</td></tr>
-<tr><td>남은 큰 일</td><td>연준이 휴대폰에서 운영 앱으로 며칠 써 보기, 하루 학습량과 별 수치 정하기, 블록 섬의 기기 간 저장과 나머지 섬</td></tr>
+<tr><td>남은 큰 일</td><td><code>family-action</code> 다시 배포(묶음 놀이·구구단 기록과 미션 7~12 별), dev의 새 작업을 main에 합치기, 연준이 휴대폰에서 써 보기, 하루 학습량과 별 수치 정하기, 블록 섬의 기기 간 저장과 나머지 섬</td></tr>
 </table></div>
 
 <h2>한눈에 보는 전체 그림</h2>
@@ -51,10 +51,10 @@
 <tr><th>영역</th><th>목표</th><th>지금 있는 것</th><th>남은 핵심</th><th>상태</th></tr>
 <tr><td>영어 · 파닉스</td><td>22개 단원 완주. 연준이에게 맞는 단원을 자동으로 찾는다</td><td>22개 단원 내용, 2단어 회차, AI 음성 듣기, 철자 채점. dev: 자리 찾기 진단("낱말 탐험"), 숙달 판정과 자동 진급, 낱말별 복습, 보호자 "영어 진도"</td><td>실제 기기에서 써 보기, main에 합치기</td><td><span class="st ok">dev 구현됨</span></td></tr>
 <tr><td>영어 · 단어와 회화</td><td>AI 톡으로 단어와 짧은 회화를 늘린다</td><td>글·녹음·실시간 음성 AI 대화 (보호자 테스트 전용). dev: 내 낱말장, 아이용 AI 톡(말풍선 채팅과 문장마다 한글 해석, 4번 주고받기, 주제 10개와 "아무거나", 보호자가 주제 고르기, 첫 단계는 느린 음성. 연결이 안 되면 준비된 대화), 보호자용 버튼 없는 실시간 음성 대화</td><td>연준이 휴대폰에서 실제 음성 대화 확인, 하루 횟수</td><td><span class="st part">일부 구현</span></td></tr>
-<tr><td>수학 · 계산</td><td>두 자리 ± 두 자리를 탄탄하게</td><td>두 자리 덧셈·뺄셈, 받아올림·받아내림 설정. dev: 계산 사다리 C1~C7, 단계 자동 조절, 단계가 오르면 "단계 오름" 별</td><td>틀린 종류 기록, 실제 기기에서 써 보기</td><td><span class="st ok">dev 구현됨</span></td></tr>
+<tr><td>수학 · 계산</td><td>두 자리 ± 두 자리를 탄탄하게</td><td>두 자리 덧셈·뺄셈, 받아올림·받아내림 설정. dev: 계산 사다리 C1~C7, 단계 자동 조절, 단계가 오르면 "단계 오름" 별. 2026-12-12: 손으로 묶고 푸는 묶음 놀이 6단계, 2단부터 구구단 11단계</td><td>틀린 종류 기록, 실제 기기에서 써 보기</td><td><span class="st ok">dev 구현됨</span></td></tr>
 <tr><td>수학 · 사고력</td><td>도형, 규칙, 순서</td><td>규칙과 빈칸(학습), 카드 위치 바꾸기·수 규칙(게임). dev: 도형 7단계, 규칙 6단계, 순서 6단계</td><td>조각을 끌어 놓는 방식(지금은 고르기)</td><td><span class="st ok">dev 구현됨</span></td></tr>
 <tr><td>수학 · 유추와 추론</td><td>약한 추론을 작은 단계로 연습한다</td><td>같은 모양의 값 찾기(게임). dev: 여섯 유형 모두, 풀이 예시와 3단계 힌트, 이유 고르기</td><td>연준이 반응 보고 단계 기준 조정</td><td><span class="st ok">dev 구현됨</span></td></tr>
-<tr><td>게임</td><td>블록 세계형 게임에 학습을 녹인다</td><td>모모의 공방 모험 15.2 (15개 장), 서버 저장, 장 클리어 별. dev: 모모의 블록 섬 첫 섬(퀘스트 6개, 제작 문제, 거울 대칭 집짓기, 영어 이름표), 한글 타자 공방(컴퓨터용)</td><td>연준이 반응 확인, 기기 간 저장, 학습 프로필 연결, 나머지 섬. 2026-12-05: "처음부터" 버튼, 물속 숨 게이지, 물가로 올라오기 추가</td><td><span class="st part">일부 구현</span></td></tr>
+<tr><td>게임</td><td>블록 세계형 게임에 학습을 녹인다</td><td>모모의 공방 모험 15.2 (15개 장), 서버 저장, 장 클리어 별. dev: 모모의 블록 섬 첫 섬(퀘스트 6개, 제작 문제, 거울 대칭 집짓기, 영어 이름표), 한글 타자 공방(컴퓨터용)</td><td>연준이 반응 확인, 기기 간 저장, 학습 프로필 연결, 나머지 섬. 2026-12-05~12: "처음부터" 버튼, 숨 게이지, 가방과 장비, 길 안내 화살표, 집 키우기와 밤 지키기(미션 7~12, 밤 친구 5종, 방어 물건). <a href="../game/v1/index.html">게임 시스템 기획서</a></td><td><span class="st part">일부 구현</span></td></tr>
 <tr><td>국어 · 받아쓰기</td><td>듣고 한글로 받아쓴다</td><td>다섯 단계 136개, 기기의 한국어 음성, 위치 힌트 (<a href="08_dictation_v1.html">08</a>)</td><td>시작 단계 정하기, 단계 조절. 별은 보호자가 "별 규칙"을 저장하면 받아쓰기 세트 규칙을 따른다</td><td><span class="st ok">dev 구현됨</span></td></tr>
 <tr><td>별 경제</td><td>모든 활동이 별로 이어진다</td><td>한 잔액, 게임·학습 별 설정, 하루 한도, 확인할 별</td><td>새 별 규칙 9개는 dev와 서버에 구현(모두 꺼진 채 시작). 학습 별의 기준도 규칙표 하나로 합쳤다. 수학 단계 오름 별도 연결했고, 2026-12-07 서버 재배포로 모두 운영 서버에 들어갔다. 남은 것: 별 수치 정하기, 별과 게임 시간의 순환</td><td><span class="st part">일부 구현</span></td></tr>
 </table></div>
@@ -70,7 +70,7 @@
 <tr><td>5. 게임 <span class="st part">일부 구현</span></td><td>시안 먼저, 확인 뒤 개발 (<a href="04_game_v1.html">04</a>). 2026-12-05: 첫 섬이 dev에 나왔다</td><td>시안 승인 → 첫 플레이 가능한 섬 하나</td></tr>
 <tr><td>6. 별 경제 확장 <span class="st part">일부 구현</span></td><td>단계마다 필요한 별 규칙을 함께 넣는다 (<a href="05_star_economy_v1.html">05</a>). 2026-12-05: 규칙표와 보호자 설정, 주 3일 목표가 dev와 서버에 들어갔다. 학습 별의 기준을 규칙표 하나로 합쳤다</td><td>각 단계 완료 시 해당 별 규칙이 켜진다</td></tr>
 </table></div>
-<p class="note">0~3단계는 끝났고 4~6단계는 일부 들어갔습니다. 2026-12-07 새벽 서버 함수 세 개가 다시 배포되고 dev 내용이 main에 합쳐져, 표에서 "dev 구현됨"인 기능은 운영 앱(<code>/Good/</code>)에도 있습니다. 예외는 그 뒤에 들어온 블록 섬 가방·장비로, 아직 dev에만 있습니다. 다음은 연준이 휴대폰에서 실제로 써 보는 것입니다.</p>
+<p class="note">0~3단계는 끝났고 4~6단계는 일부 들어갔습니다. 2026-12-07 새벽 서버 함수 세 개가 다시 배포되고 dev 내용이 main에 합쳐져, 표에서 "dev 구현됨"인 기능은 운영 앱(<code>/Good/</code>)에도 있습니다. 예외는 그 뒤에 들어온 블록 섬 가방·장비, 집 키우기와 밤 지키기, 수학 묶음 놀이와 구구단으로, 아직 dev에만 있고 서버(<code>family-action</code>) 재배포가 필요합니다. 다음은 연준이 휴대폰에서 실제로 써 보는 것입니다.</p>
 
 <h2>결정이 필요한 것</h2>
 <div class="ask"><ol>
