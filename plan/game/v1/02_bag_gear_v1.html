@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>02 가방과 장비 | 모모의 블록 섬 게임 기획서</title><link rel="stylesheet" href="../../v1/plan.css"><link rel="stylesheet" href="game.css"></head>
+<body><div class="wrap">
+<header class="doc"><div class="line"><span class="num">02</span><span>모모의 블록 섬 · 게임 시스템 기획서</span><span class="tag v">v1</span><span class="tag">구현됨</span><span class="tag">2026-12-12</span></div>
+<h1>가방과 장비</h1><p>가방 화면, 직접 장착, 든 도구 표시</p></header>
+
+<h2>■ 화면</h2>
+<div class="tw"><table class="imgs">
+<tr><td><span class="k in">인게임</span><a href="img/in_newgear.jpg"><img src="img/in_newgear.jpg" alt="새 도구를 만든 직후" loading="lazy"></a><b>새 도구를 만든 직후</b><span>가방이 열리고 새 칸이 깜빡인다</span></td><td><span class="k in">인게임</span><a href="img/in_bag.jpg"><img src="img/in_bag.jpg" alt="가방" loading="lazy"></a><b>가방</b><span>위는 장비 칸 4개, 아래는 가진 물건</span></td><td><span class="k in">인게임</span><a href="img/in_hud_tool.jpg"><img src="img/in_hud_tool.jpg" alt="가방 버튼" loading="lazy"></a><b>가방 버튼</b><span>지금 든 도구가 버튼에 작게 보인다</span></td><td><span class="k in">인게임</span><a href="img/in_gear_worn.jpg"><img src="img/in_gear_worn.jpg" alt="장착한 모습" loading="lazy"></a><b>장착한 모습</b><span>곡괭이, 헬멧, 앞치마, 장화가 모모에게 그려진다</span></td></tr>
+</table></div>
+<h2>■ 왜 바꿨나</h2>
+<ul class="m">
+<li>문제: 곡괭이를 만들면 저절로 장착되어, 아이가 얻은 줄 몰랐다.</li>
+<li>해결: 만든 장비는 가방으로 들어가고, <b>아이가 직접 눌러 장착</b>한다.</li>
+</ul>
+
+<h2>■ 흐름 <span class="st ok">구현됨</span></h2>
+<div class="flow"><div><b>① 만든다</b>작업대에서 도구나 장비 제작</div><div><b>② 가방이 열린다</b>새 물건 칸이 깜빡이고 "장착해 봐" 안내</div><div><b>③ 누른다</b>물건을 누르고 "장착"</div><div class="s"><b>④ 보인다</b>모모 손과 몸, 가방 버튼에 표시</div></div>
+<ul class="m">
+<li>장착하지 않은 장비가 있으면 가방 버튼에 ❗ 가 뜨고 깜빡인다.</li>
+<li>곡괭이 미션은 만들 때가 아니라 <b>장착했을 때</b> 끝난다.</li>
+<li>옮기기는 "누르고, 놓을 칸 누르기". 끌어 놓기는 휴대폰에서 어려워 쓰지 않는다.</li>
+</ul>
+
+<h2>■ 장비 목록 <span class="st ok">구현됨</span></h2>
+<div class="tw"><table>
+<tr><th>칸</th><th>장비</th><th>효과</th><th>모모에게 보이는 모습</th></tr>
+<tr><td>도구</td><td>⛏️ 나무 곡괭이</td><td>돌을 캔다</td><td>갈색 곡괭이를 든다</td></tr>
+<tr><td>도구</td><td>⚒️ 돌 곡괭이</td><td>수정을 캔다. 더 빨리 캔다</td><td>회색 곡괭이를 든다</td></tr>
+<tr><td>머리</td><td>🤿 잠수 헬멧</td><td>물속 숨 12초 → 30초</td><td>헬멧</td></tr>
+<tr><td>몸</td><td>🦺 공방 앞치마</td><td>캐는 시간 25% 줄어듦</td><td>앞치마</td></tr>
+<tr><td>발</td><td>🥾 스프링 장화</td><td>더 높이 뛴다</td><td>장화</td></tr>
+</table></div>
+
+<h2>■ 다음에 할 것 <span class="st new">기획</span></h2>
+<ul class="m">
+<li>집 지키기용 물건(등불, 울타리, 종)을 가방에 더한다. <a href="06_house_defense_v1.html">06</a> 참고.</li>
+<li>장비 단계 늘리기(구리 곡괭이 등)는 다음 섬과 함께.</li>
+</ul>
+<nav class="foot"><span><a href="01_core_v1.html">◀ 01 놀이 뼈대</a></span><a href="index.html">▣ 목차</a><span><a href="03_quest_guide_v1.html">03 미션과 길 안내 ▶</a></span></nav>
+</div></body></html>

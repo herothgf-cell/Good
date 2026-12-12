@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>01 놀이 뼈대 | 모모의 블록 섬 게임 기획서</title><link rel="stylesheet" href="../../v1/plan.css"><link rel="stylesheet" href="game.css"></head>
+<body><div class="wrap">
+<header class="doc"><div class="line"><span class="num">01</span><span>모모의 블록 섬 · 게임 시스템 기획서</span><span class="tag v">v1</span><span class="tag">구현됨</span><span class="tag">2026-12-12</span></div>
+<h1>놀이 뼈대</h1><p>돌아다니기, 캐기, 만들기, 짓기, 낮과 밤, 물</p></header>
+
+<h2>■ 화면</h2>
+<div class="tw"><table class="imgs">
+<tr><td><span class="k in">인게임</span><a href="img/in_title.jpg"><img src="img/in_title.jpg" alt="시작 화면" loading="lazy"></a><b>시작 화면</b><span>이어 하기, 처음부터 하기</span></td><td><span class="k in">인게임</span><a href="img/in_world.jpg"><img src="img/in_world.jpg" alt="섬" loading="lazy"></a><b>섬</b><span>옆에서 보는 2D. 아래에 조작 버튼</span></td><td><span class="k in">인게임</span><a href="img/in_mine.jpg"><img src="img/in_mine.jpg" alt="캐기" loading="lazy"></a><b>캐기</b><span>블록을 꾹 누르면 금이 가며 캐진다</span></td><td><span class="k in">인게임</span><a href="img/in_bench.jpg"><img src="img/in_bench.jpg" alt="작업대" loading="lazy"></a><b>작업대</b><span>재료를 모아 물건을 만든다</span></td></tr>
+<tr><td><span class="k in">인게임</span><a href="img/in_bridge.jpg"><img src="img/in_bridge.jpg" alt="놓기" loading="lazy"></a><b>놓기</b><span>점선 칸에 블록을 놓아 다리를 만든다</span></td><td><span class="k in">인게임</span><a href="img/in_breath.jpg"><img src="img/in_breath.jpg" alt="물속" loading="lazy"></a><b>물속</b><span>숨 방울이 줄어든다</span></td><td><span class="k in">인게임</span><a href="img/in_night.jpg"><img src="img/in_night.jpg" alt="밤" loading="lazy"></a><b>밤</b><span>어두워지고 등불이 빛난다</span></td><td><span class="k in">인게임</span><a href="img/in_kong.jpg"><img src="img/in_kong.jpg" alt="밤 친구 콩콩이" loading="lazy"></a><b>밤 친구 콩콩이</b><span>재료를 숨기고, 문제를 풀면 돌려준다</span></td></tr>
+</table></div>
+<h2>■ 한 줄 요약</h2>
+<div class="flow"><div><b>① 돌아다닌다</b>숲, 돌 언덕, 물길, 집터</div><div><b>② 캔다</b>나무, 돌, 모래, 구리, 수정</div><div><b>③ 만든다</b>작업대에서 문제를 풀고 제작</div><div class="s"><b>④ 짓는다</b>다리, 집. 설계도 따라 놓기</div></div>
+
+<h2>■ 조작 <span class="st ok">구현됨</span></h2>
+<ul class="m">
+<li>이동: 화면 아래 ◀ ▶ 버튼, 뛰기 버튼. 컴퓨터는 방향키와 스페이스.</li>
+<li>캐기: 블록을 꾹 누른다. 손이 닿는 거리만 된다.</li>
+<li>놓기: 빠른 칸에서 블록을 고르고 빈칸을 누른다.</li>
+<li>물: 물가에서 뛰면 올라온다. 숨이 다하면 물가로 구조된다(실패 화면 없음).</li>
+</ul>
+
+<h2>■ 재료와 제작 <span class="st ok">구현됨</span></h2>
+<div class="tw"><table>
+<tr><th>만드는 것</th><th>재료</th><th>쓰임</th></tr>
+<tr><td>🟧 나무판 4개</td><td>나무 2</td><td>다리, 지붕</td></tr>
+<tr><td>⛏️ 나무 곡괭이</td><td>나무 3, 나무판 2</td><td>돌을 캔다</td></tr>
+<tr><td>🧱 돌벽돌 4개</td><td>돌 4</td><td>집 벽</td></tr>
+<tr><td>⚒️ 돌 곡괭이</td><td>돌 6, 나무 2</td><td>수정을 캔다. 더 빨리 캔다</td></tr>
+<tr><td>🔷 유리 2개</td><td>모래 4</td><td>창문</td></tr>
+<tr><td>🏮 등불</td><td>구리 2, 수정 1</td><td>밤을 밝힌다</td></tr>
+<tr><td>🦺 🥾 🤿 장비</td><td><a href="02_bag_gear_v1.html">02</a> 참고</td><td>능력을 올린다</td></tr>
+</table></div>
+<ul class="m">
+<li>제작할 때 문제 1개를 푼다. 맞히면 재료가 1.5배(도구는 재료 일부를 돌려받음).</li>
+<li><b>바뀐 점(2026-12-12)</b>: "그대로 제작하기"를 없앴다. 하루 문제 수를 다 쓴 뒤에는 문제 없이 만든다.</li>
+<li>"× 다음에 만들기"로 닫을 수 있다. 이때는 만들어지지 않는다.</li>
+</ul>
+
+<h2>■ 낮과 밤 <span class="st ok">구현됨</span></h2>
+<ul class="m">
+<li>밤에는 콩콩이가 나타나 재료를 조금 숨긴다. 복습 문제를 풀어 달래면 돌려준다.</li>
+<li>싸움, 체력, 죽음이 없다.</li>
+<li><b>바뀐 점(2026-12-12)</b>: 콩콩이가 작업대 앞에 서 있어도 작업대가 먼저 열린다. 콩콩이는 작업대 근처에 생기지 않는다.</li>
+</ul>
+
+<h2>■ 쉬기와 저장 <span class="st part">일부 구현</span></h2>
+<ul class="m">
+<li>문제는 하루 15개가 처음 값. 보호자 설정에서 0~30개.</li>
+<li>15분쯤 놀면 쉬자고 알린다.</li>
+<li>저장은 이 기기에만 남는다. <span class="x">※ 다른 기기에서 이어 하기는 아직 없다.</span></li>
+</ul>
+<nav class="foot"><span></span><a href="index.html">▣ 목차</a><span><a href="02_bag_gear_v1.html">02 가방과 장비 ▶</a></span></nav>
+</div></body></html>

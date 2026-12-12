@@ -1,0 +1,16 @@
+/* 게임 기획서: 이미지 표와 말머리 기호 */
+table.imgs{table-layout:fixed}
+table.imgs td{text-align:center;vertical-align:top;padding:10px 8px;font-size:13px;line-height:1.45;color:var(--sub)}
+table.imgs td.e{background:none;border:none}
+table.imgs img{display:block;width:100%;max-width:230px;margin:6px auto;border:1px solid var(--line);border-radius:10px;background:#fff}
+table.imgs.wide img{max-width:420px}
+table.imgs b{display:block;color:var(--ink);font-size:14px}
+table.imgs span{display:block}
+.k{display:inline-block!important;border-radius:999px;padding:0 10px;font-size:12px;font-weight:700;color:#fff}
+.k.in{background:var(--g)}.k.mock{background:var(--p)}
+ul.m{list-style:none;padding-left:4px}
+ul.m li{padding-left:18px;position:relative}
+ul.m li::before{content:"●";position:absolute;left:0;top:.35em;font-size:9px;color:var(--g)}
+h3{color:var(--g)}
+.x{color:var(--p)}
+@media (max-width:640px){table.imgs{min-width:560px}table.imgs.wide{min-width:0}}

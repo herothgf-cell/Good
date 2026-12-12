@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>03 미션과 길 안내 | 모모의 블록 섬 게임 기획서</title><link rel="stylesheet" href="../../v1/plan.css"><link rel="stylesheet" href="game.css"></head>
+<body><div class="wrap">
+<header class="doc"><div class="line"><span class="num">03</span><span>모모의 블록 섬 · 게임 시스템 기획서</span><span class="tag v">v1</span><span class="tag">구현됨</span><span class="tag">2026-12-12</span></div>
+<h1>미션과 길 안내</h1><p>미션 6개, 가는 방향 화살표, 설계도</p></header>
+
+<h2>■ 화면</h2>
+<div class="tw"><table class="imgs">
+<tr><td><span class="k in">인게임</span><a href="img/in_quest_sheet.jpg"><img src="img/in_quest_sheet.jpg" alt="미션 안내" loading="lazy"></a><b>미션 안내</b><span>무엇을 할지 짧게 알려 준다</span></td><td><span class="k in">인게임</span><a href="img/in_arrow_edge.jpg"><img src="img/in_arrow_edge.jpg" alt="방향 화살표" loading="lazy"></a><b>방향 화살표</b><span>화면 가장자리에 "어디, 몇 칸"</span></td><td><span class="k in">인게임</span><a href="img/in_house_plan.jpg"><img src="img/in_house_plan.jpg" alt="설계도" loading="lazy"></a><b>설계도</b><span>놓을 칸이 점선으로 보인다</span></td><td><span class="k in">인게임</span><a href="img/in_quest_done.jpg"><img src="img/in_quest_done.jpg" alt="미션 완료" loading="lazy"></a><b>미션 완료</b><span>선물과 다음 미션</span></td></tr>
+</table></div>
+<h2>■ 왜 바꿨나</h2>
+<ul class="m">
+<li>문제: 미션을 받아도 어디로 가야 하는지 몰랐다(예: 다리 놓는 곳).</li>
+<li>해결: 가야 할 쪽을 <b>화살표와 이름, 남은 칸 수</b>로 항상 보여 준다.</li>
+</ul>
+
+<h2>■ 화살표 규칙 <span class="st ok">구현됨</span></h2>
+<ul class="m">
+<li>목표가 화면 밖: 가장자리에 ◀ 또는 ▶, "다리 놓을 곳 20칸"처럼 표시.</li>
+<li>목표가 화면 안: 목표 위에 ▼ 가 통통 뛴다.</li>
+<li>놓을 블록이 없으면 화살표가 작업대를 가리킨다(먼저 만들라는 뜻).</li>
+<li>곡괭이를 만들고 장착만 남았으면 화살표 대신 가방 버튼이 깜빡인다.</li>
+</ul>
+
+<h2>■ 미션 6개 <span class="st ok">구현됨</span></h2>
+<div class="tw"><table>
+<tr><th>#</th><th>미션</th><th>가는 곳</th><th>끝나는 조건</th><th>선물</th></tr>
+<tr><td>1</td><td>나무를 캐자</td><td>가까운 나무</td><td>나무 5개</td><td>나무 2</td></tr>
+<tr><td>2</td><td>나무 곡괭이 만들기</td><td>작업대</td><td>만들고 장착</td><td>나무판 4</td></tr>
+<tr><td>3</td><td>돌을 캐자</td><td>돌 언덕</td><td>돌 8개</td><td>돌 4</td></tr>
+<tr><td>4</td><td>다리를 놓자</td><td>다리 놓을 곳</td><td>점선 칸 채우기</td><td>모래 8</td></tr>
+<tr><td>5</td><td>돌 곡괭이 만들기</td><td>작업대</td><td>만들고 장착</td><td>돌벽돌 4</td></tr>
+<tr><td>6</td><td>모모의 집 짓기</td><td>집터</td><td>거울 설계도 완성</td><td>등불 2</td></tr>
+</table></div>
+<ul class="m">
+<li>별: 미션마다 처음 한 번. 바로 받는 별은 하루 3개까지, 넘으면 "확인할 별"로.</li>
+<li>집 설계도는 왼쪽 반만 보인다. 오른쪽은 거울처럼 맞춰 놓는다(도형 감각).</li>
+</ul>
+
+<h2>■ 다음에 할 것 <span class="st new">기획</span></h2>
+<ul class="m">
+<li>미션 7부터는 집 키우기로 이어진다. <a href="06_house_defense_v1.html">06</a> 참고.</li>
+<li>미션 글을 소리로 읽어 주기(글 읽기가 느릴 때).</li>
+</ul>
+<nav class="foot"><span><a href="02_bag_gear_v1.html">◀ 02 가방과 장비</a></span><a href="index.html">▣ 목차</a><span><a href="04_problems_v1.html">04 게임 속 문제 ▶</a></span></nav>
+</div></body></html>
