@@ -1,12 +1,12 @@
 // 시작 섬의 부탁(퀘스트). id는 서버의 별 기록과 같아야 한다(supabase/functions/_shared/domain.ts ISLAND_QUESTS).
 import {bridgePlan,housePlan,planCount} from './world.js';
 export const QUESTS=[
-  {id:'island-q01',title:'나무를 캐자',text:'나무를 꾹 눌러서 캐 봐. 나무 5개가 필요해!',need:5,have:c=>c.mined.wood??0,gift:{wood:2}},
-  {id:'island-q02',title:'나무 곡괭이 만들기',text:'작업대 🔨 를 눌러서 나무 곡괭이를 만들자. 곡괭이가 있어야 돌을 캘 수 있어.',need:1,have:c=>c.pick>=1?1:0,gift:{plank:4}},
-  {id:'island-q03',title:'돌을 캐자',text:'오른쪽 돌 언덕에서 돌 8개를 캐 줘.',need:8,have:c=>c.mined.stone??0,gift:{stone:4}},
-  {id:'island-q04',title:'다리를 놓자',text:'물길 위 점선 칸에 나무판을 놓아 다리를 만들자. 나무판은 작업대에서 만들어.',need:bridgePlan().length,have:c=>planCount(c.grid,bridgePlan()),gift:{sand:8},plan:'bridge'},
-  {id:'island-q05',title:'돌 곡괭이 만들기',text:'작업대에서 돌 곡괭이를 만들자. 수정도 캘 수 있게 돼.',need:1,have:c=>c.pick>=2?1:0,gift:{brick:4}},
-  {id:'island-q06',title:'모모의 집 짓기',text:'다리 건너 집터에 집을 짓자. 설계도는 왼쪽 반만 있어. 오른쪽은 거울처럼 똑같이 놓아 봐!',need:housePlan().cells.length,have:c=>planCount(c.grid,housePlan().cells),gift:{lamp:2},plan:'house'},
+  {id:'island-q01',title:'나무를 캐자',text:'나무를 꾹 눌러서 캐 봐. 나무 5개가 필요해!',where:{kind:'tree',label:'나무'},need:5,have:c=>c.mined.wood??0,gift:{wood:2}},
+  {id:'island-q02',title:'나무 곡괭이 만들기',text:'작업대 🔨 에서 나무 곡괭이를 만들고, 🎒 가방에서 장착하자. 곡괭이를 들어야 돌을 캘 수 있어.',where:{x:30,label:'작업대'},need:1,have:c=>c.pick>=1?1:0,gift:{plank:4}},
+  {id:'island-q03',title:'돌을 캐자',text:'오른쪽 돌 언덕에서 돌 8개를 캐 줘.',where:{x:51,label:'돌 언덕'},need:8,have:c=>c.mined.stone??0,gift:{stone:4}},
+  {id:'island-q04',title:'다리를 놓자',text:'물길 위 점선 칸에 나무판을 놓아 다리를 만들자. 나무판은 작업대에서 만들어.',where:{x:67,label:'다리 놓을 곳'},need:bridgePlan().length,have:c=>planCount(c.grid,bridgePlan()),gift:{sand:8},plan:'bridge'},
+  {id:'island-q05',title:'돌 곡괭이 만들기',text:'작업대에서 돌 곡괭이를 만들고, 🎒 가방에서 장착하자. 수정도 캘 수 있게 돼.',where:{x:30,label:'작업대'},need:1,have:c=>c.pick>=2?1:0,gift:{brick:4}},
+  {id:'island-q06',title:'모모의 집 짓기',text:'다리 건너 집터에 집을 짓자. 설계도는 왼쪽 반만 있어. 오른쪽은 거울처럼 똑같이 놓아 봐!',where:{x:84,label:'집터'},need:housePlan().cells.length,have:c=>planCount(c.grid,housePlan().cells),gift:{lamp:2},plan:'house'},
 ];
 /** 지금 할 퀘스트(다 했으면 null). */
 export function activeQuest(done){return QUESTS.find(q=>!done.includes(q.id))??null;}

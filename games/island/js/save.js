@@ -6,7 +6,7 @@ export const SAVE_KEY='island.save.v1',TEST_KEY='island.guardian-test.save.v1';
 export function fresh(){
   return {v:1,inv:{},pick:0,gear:emptyGear(),owned:[],bar:Array(BAR).fill(null),px:SPAWN.x,py:SPAWN.y,diff:{},done:[],mined:{},labels:[],friends:0,clock:40,played:0,
     log:{day:'',count:0,recent:[]},missed:[],results:[],hidden:null,sel:null,typing:{},starQueue:[],starSent:[],
-    settings:{calc:'C3',limit:DAILY_LIMIT,english:true,sound:true,hint:false}};
+    settings:{calc:'C3',pattern:2,limit:DAILY_LIMIT,english:true,sound:true,hint:false}};
 }
 const count=(v,max=99999)=>Number.isFinite(v)?Math.max(0,Math.min(max,Math.floor(v))):0;
 const ids=(v,re)=>Array.isArray(v)?[...new Set(v.filter(x=>typeof x==='string'&&re.test(x)))]:[];
@@ -37,7 +37,7 @@ export function parse(text){
   if(typeof raw.sel==='string'&&s.bar.includes(raw.sel))s.sel=raw.sel;else s.sel=s.bar.find(Boolean)??null;
   if(raw.typing&&typeof raw.typing==='object')for(const [k,v] of Object.entries(raw.typing))if(/^t\d{2}$/.test(k)&&v)s.typing[k]={speed:count(v.speed,2000),accuracy:count(v.accuracy,100),clear:v.clear===true};
   const st=raw.settings??{};
-  s.settings={calc:CALC_LEVELS.includes(st.calc)?st.calc:'C3',limit:Number.isFinite(st.limit)?Math.max(0,Math.min(30,Math.floor(st.limit))):DAILY_LIMIT,english:st.english!==false,sound:st.sound!==false,hint:st.hint===true};
+  s.settings={calc:CALC_LEVELS.includes(st.calc)?st.calc:'C3',pattern:[1,2,3].includes(st.pattern)?st.pattern:2,limit:Number.isFinite(st.limit)?Math.max(0,Math.min(30,Math.floor(st.limit))):DAILY_LIMIT,english:st.english!==false,sound:st.sound!==false,hint:st.hint===true};
   return s;
 }
 export function load(storage,key=SAVE_KEY){try{return parse(storage.getItem(key));}catch{return fresh();}}

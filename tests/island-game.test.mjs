@@ -186,7 +186,7 @@ test('a broken or foreign save becomes a new island, and a good one survives a r
   const back=parse(JSON.stringify(s));
   assert.deepEqual(back.inv,{wood:6},'hidden blocks come back with the save');assert.equal(back.pick,2);
   assert.deepEqual(back.done,['island-q01']);assert.deepEqual(back.starQueue,['island-q01','island-t01']);
-  assert.deepEqual(back.settings,{calc:'C3',limit:30,english:false,sound:false,hint:false});
+  assert.deepEqual(back.settings,{calc:'C3',pattern:2,limit:30,english:false,sound:false,hint:false});
   assert.deepEqual(back.typing,{t01:{speed:120,accuracy:95,clear:true}});assert.equal(back.hidden,null);
   const box=new Map(),storage={getItem:k=>box.get(k)??null,setItem:(k,v)=>box.set(k,v)};
   assert.equal(store(storage,back),true);assert.deepEqual(load(storage),back);

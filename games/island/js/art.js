@@ -24,17 +24,22 @@ export function makeTiles(){
   return a;
 }
 /** 모모: 공방의 작은 로봇. u는 점 하나의 크기(화면 픽셀), (x,y)는 발 가운데. */
-export function drawMomo(g,x,y,u,face,phase,mining){
+export function drawMomo(g,x,y,u,face,phase,mining,gear={}){
   const R=(px,py,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x+(face<0?-(px+w):px)*u),Math.round(y+py*u),Math.ceil(w*u),Math.ceil(h*u));};
-  const step=Math.sin(phase*10),leg=Math.round(step*1.5);
+  const step=Math.sin(phase*10),leg=Math.round(step*1.5),shoe=gear.feet?'#e0523f':'#4d5a78';
   R(-4,-4+Math.min(0,leg),3,4-Math.min(0,leg),'#4d5a78');R(1,-4+Math.min(0,-leg),3,4-Math.min(0,-leg),'#4d5a78');   // 다리
+  if(gear.feet){R(-5,-2,4,2,shoe);R(1,-2,4,2,shoe);}                                                              // 스프링 장화
   R(-5,-14,10,10,'#f2b84b');R(-5,-14,10,1,'#ffd98a');R(-5,-5,10,1,'#c98f2c');                                     // 몸
   R(-2,-11,4,4,'#fff3d0');R(-1,-10,2,2,'#ff7f6b');                                                                // 가슴 불빛
+  if(gear.body){R(-4,-12,8,8,'#3f8f5a');R(-4,-12,8,1,'#6bc487');R(-2,-8,4,3,'#2f6f45');R(-3,-14,1,2,'#3f8f5a');R(2,-14,1,2,'#3f8f5a');} // 공방 앞치마
   R(-6,-23,12,9,'#f6c768');R(-6,-23,12,1,'#ffe3a6');                                                              // 머리
   R(-4,-21,9,5,'#2b3350');R(-1,-20,2,3,'#7df0ff');R(3,-20,2,3,'#7df0ff');                                         // 눈가리개와 눈
   R(-1,-26,2,3,'#8d939e');R(-2,-28,4,3,'#ff7f6b');                                                                // 더듬이
+  if(gear.head){R(-7,-25,14,12,'rgba(120,200,255,.35)');R(-7,-25,14,1,'#e9fbff');R(-7,-14,14,1,'#4f8fc0');R(-7,-25,1,12,'#e9fbff');R(6,-25,1,12,'#4f8fc0');} // 잠수 헬멧
   const arm=mining?Math.round(Math.sin(mining*30)*2):0;
-  R(4,-13+arm,3,6,'#d99a35');if(mining){R(6,-16+arm,2,6,'#7b4f2c');R(4,-18+arm,7,2,'#b4bac4');}                    // 팔과 곡괭이
+  R(4,-13+arm,3,6,'#d99a35');                                                                                     // 팔
+  if(gear.tool){const head=gear.tool==='pick2'?'#b4bac4':'#c98f4a',edge=gear.tool==='pick2'?'#e3e7ee':'#e9b371';   // 든 곡괭이: 나무는 갈색, 돌은 회색
+    R(8,-16+arm,2,9,'#7b4f2c');R(5,-18+arm,8,2,head);R(5,-18+arm,8,1,edge);R(4,-17+arm,1,2,head);R(13,-17+arm,1,2,head);}
   R(-7,-13,2,6,'#d99a35');
 }
 /** 주민 토리: 초록 두건을 쓴 섬 아이. */

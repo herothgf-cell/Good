@@ -20,10 +20,12 @@ export function stats(gear){
 }
 export function equip(state,id){const g=GEAR[id];if(!g||!state.owned.includes(id))return false;state.gear[g.slot]=id;return true;}
 export function unequip(state,slot){if(!(slot in state.gear)||!state.gear[slot])return false;state.gear[slot]=null;return true;}
-/** 새 장비를 얻는다. 그 자리가 비었거나 더 좋은 곡괭이면 바로 입는다. */
-export function own(state,id){
+/** 새 장비를 얻는다. wear가 참이면 그 자리가 비었거나 더 좋은 곡괭이일 때 바로 입는다(예전 저장을 옮길 때).
+ *  게임에서는 wear 없이 가방에 넣고, 아이가 직접 장착한다. */
+export function own(state,id,wear=true){
   const g=GEAR[id];if(!g)return false;
   if(!state.owned.includes(id))state.owned.push(id);
+  if(!wear)return true;
   const now=GEAR[state.gear[g.slot]];
   if(!now||(g.pick??0)>(now.pick??0))state.gear[g.slot]=id;
   return true;

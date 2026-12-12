@@ -64,24 +64,49 @@ export function calcProblem(level,rng=Math.random){
     text:op==='+'?`${josa(name,['을','를'])} ${a}개 캤고, ${b}개를 더 캤어. 모두 몇 개일까?`:`${josa(name,['이','가'])} ${a}개 있었는데 ${b}개를 썼어. 몇 개 남았을까?`,
     hint:calcHint(a,b,op)};
 }
-/** 묶어 세기: 10개 묶음과 낱개. */
+/** 묶어 세기: 10개 묶음과 낱개. 그림(pic)으로 함께 보여 준다. */
 export function bundleProblem(rng=Math.random){
-  const tens=int(rng,2,8),ones=int(rng,1,9),n=tens*10+ones,[name,icon]=pick(rng,THINGS.slice(0,2));
-  if(rng()<.5)return {kind:'bundle',icon,tens,ones,answer:n,equation:`10개 묶음 ${tens}개 + 낱개 ${ones}개 = □`,
-    text:`상자에 ${name} 10개 묶음이 ${tens}개, 낱개가 ${ones}개 있어. 모두 몇 개일까?`,
-    hint:[`10개 묶음 ${tens}개는 ${tens*10}개`,`${tens*10} + ${ones} = ${n}`]};
-  return {kind:'bundle',icon,tens,ones,answer:tens,equation:`${n}개 → 10개 묶음 □개, 낱개 ${ones}개`,
-    text:`${josa(name,['을','를'])} ${n}개 모았어. 10개씩 묶으면 묶음은 몇 개가 될까?`,
-    hint:[`${n}의 십의 자리 숫자를 봐`,`${n} = ${tens*10} + ${ones}, 그래서 묶음은 ${tens}개`]};
+  const tens=int(rng,2,6),ones=int(rng,1,9),n=tens*10+ones,[name,icon]=pick(rng,THINGS.slice(0,2));
+  const count=Array.from({length:tens},(_,i)=>(i+1)*10).join(', ');
+  if(rng()<.6)return {kind:'bundle',icon,tens,ones,answer:n,pic:{tens,ones,tied:true},equation:`10개 묶음 ${tens}개 + 낱개 ${ones}개 = □`,
+    text:`${name} 묶음 하나에는 10개가 들어 있어. 그림의 ${josa(name,['은','는'])} 모두 몇 개일까?`,
+    hint:[`묶음을 10씩 세어 봐: ${count}`,`낱개를 더해: ${tens*10} + ${ones} = ${n}`]};
+  return {kind:'bundle',icon,tens,ones,answer:tens,pic:{tens,ones,tied:false},equation:`${n}개 → 10개 묶음 □개, 낱개 ${ones}개`,
+    text:`${josa(name,['을','를'])} ${n}개 모았어. 한 줄에 10개씩 놓았어. 10개가 꽉 찬 줄(묶음)은 몇 개일까?`,
+    hint:[`10개가 꽉 찬 줄만 세어 봐`,`${count} 까지 꽉 찼어. 그래서 묶음은 ${tens}개`]};
 }
 const RULES=[[0,1],[0,0,1],[0,1,1],[0,1,2]];
+const RULES4=[[0,0,1,1],[0,1,0,2],[0,1,2,1],[0,0,1,2],[0,1,2,2]];
 const BLOCKS=['🟧','🧱','🟫','🟨','🔷','🟩'];
-/** 벽 무늬 규칙: 빈칸 하나에 들어갈 블록 고르기. level 1은 끝, 2는 가운데가 빈다. */
+/** 수 규칙: 같은 만큼 커지거나 작아진다. 3단계는 두 가지 걸음이 번갈아 나온다. */
+function numberPattern(level,rng){
+  const len=6,down=rng()<.3;let seq,unit;
+  if(level>=3){
+    const a=int(rng,1,4),b=a+int(rng,1,4),start=int(rng,1,15);seq=[start];
+    for(let i=1;i<len;i++)seq.push(seq[i-1]+(i%2?a:b));
+    unit=`${a}만큼, ${b}만큼이 번갈아 커져`;
+  }else{
+    const step=pick(rng,[2,3,4,5,10]),start=down?step*len+int(rng,1,9):int(rng,1,20);
+    seq=Array.from({length:len},(_,i)=>start+(down?-1:1)*step*i);
+    unit=`${step}씩 ${down?'작아져':'커져'}`;
+  }
+  const hole=level>=3?int(rng,2,len-2):len-1,answer=seq[hole];
+  const wrong=shuffle(rng,[answer+1,answer-1,answer+2,answer-2,answer+10,answer-10].filter(v=>v>0&&!seq.includes(v)));
+  const count=level>=3?4:3;
+  return {kind:'pattern',numbers:true,seq:seq.map((v,i)=>i===hole?null:String(v)),choices:shuffle(rng,[answer,...wrong.slice(0,count-1)]).map(String),answer:String(answer),
+    text:'수가 규칙대로 놓여 있어. 빈칸에 들어갈 수는?',hint:['옆의 수와 얼마나 차이 나는지 봐',`${unit}`]};
+}
+/**
+ * 무늬 규칙: 빈칸 하나에 들어갈 것 고르기.
+ * 1단계: 짧은 무늬, 끝이 빈다. 2단계: 가운데가 비고, 네 칸짜리 무늬와 수 규칙이 섞인다.
+ * 3단계: 네 칸짜리 무늬와 번갈아 커지는 수 규칙, 보기 4개.
+ */
 export function patternProblem(level=1,rng=Math.random){
-  const rule=pick(rng,level>1?RULES:RULES.slice(0,3)),kinds=shuffle(rng,BLOCKS).slice(0,3);
-  const len=rule.length*2+(rule.length===2?3:2),seq=Array.from({length:len},(_,i)=>kinds[rule[i%rule.length]]);
+  if(level>=2&&rng()<(level>=3?.5:.3))return numberPattern(level,rng);
+  const rule=pick(rng,level>=3?RULES4:level===2?[...RULES,RULES4[0]]:RULES.slice(0,3)),count=level>=3?4:3,kinds=shuffle(rng,BLOCKS).slice(0,count);
+  const len=rule.length*2+(rule.length===2?3:rule.length===3?2:1),seq=Array.from({length:len},(_,i)=>kinds[rule[i%rule.length]]);
   const hole=level>1?int(rng,2,len-2):len-1,answer=seq[hole],used=[...new Set(seq)];
-  const choices=shuffle(rng,[...used,...kinds.filter(k=>!used.includes(k))].slice(0,3));
+  const choices=shuffle(rng,[...used,...kinds.filter(k=>!used.includes(k))].slice(0,count));
   const shown=seq.map((v,i)=>i===hole?null:v),unit=rule.map(i=>kinds[i]).join('');
   return {kind:'pattern',seq:shown,choices,answer,text:'벽 무늬가 차례대로 되풀이돼. 빈칸에 들어갈 블록은?',
     hint:[`되풀이되는 한 묶음을 찾아봐`,`한 묶음은 ${unit} 이야`]};

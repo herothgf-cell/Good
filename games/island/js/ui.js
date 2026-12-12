@@ -29,22 +29,27 @@ const MOMO='<span class="momo-face" aria-hidden="true">🤖</span>';
  * 문제 하나를 낸다. 틀려도 잃는 것이 없고, 힌트를 본 뒤 다시 풀거나 지나갈 수 있다.
  * 결과: 'solved'(스스로) | 'hinted'(힌트 받음) | 'shown'(답을 같이 봄) | 'skipped'
  */
-export function askProblem(p,{skip='그냥 지나가기',left=null}={}){
+/** 묶음 그림: 묶인 10개(또는 한 줄에 10개)와 낱개. */
+function bundlePic(p){
+  const dot=`<i>${p.icon}</i>`,row=`<span class="ten${p.pic.tied?' tied':''}">${dot.repeat(10)}</span>`;
+  return `<div class="bundle-pic" aria-hidden="true">${row.repeat(p.pic.tens)}<span class="ones">${dot.repeat(p.pic.ones)}</span></div>`;
+}
+export function askProblem(p,{skip='그냥 지나가기',close=null,left=null}={}){
   return new Promise(resolve=>{
     let misses=0,input='',stage=p.kind==='label'?'choose':'',spelled='',done=false,note='';
     const view=sheet('',{label:'문제',onClose:()=>{window.removeEventListener('keydown',onKey);if(!done)resolve('skipped');}});
     const finish=result=>{done=true;view.close();resolve(result);};
     const hints=()=>p.hint.slice(0,misses).map((h,i)=>`<p class="hint">💡 ${i+1}단계: ${esc(h)}</p>`).join('');
     const body=()=>{
-      if(p.kind==='pattern')return `<div class="pattern">${p.seq.map(v=>`<span class="cell${v===null?' hole':''}">${v??'?'}</span>`).join('')}</div><div class="choices">${p.choices.map(c=>`<button class="choice big" data-answer="${esc(c)}">${c}</button>`).join('')}</div>`;
+      if(p.kind==='pattern')return `<div class="pattern${p.numbers?' nums':''}">${p.seq.map(v=>`<span class="cell${v===null?' hole':''}">${v??'?'}</span>`).join('')}</div><div class="choices">${p.choices.map(c=>`<button class="choice big" data-answer="${esc(c)}">${c}</button>`).join('')}</div>`;
       if(p.kind==='label'){
         if(stage==='choose')return `<div class="label-top"><span class="label-icon">${p.icon}</span><button class="btn sound" data-speak aria-label="소리 듣기">🔊 듣기</button></div><div class="choices">${p.choices.map(c=>`<button class="choice word" data-answer="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
         return `<div class="label-top"><span class="label-icon">${p.icon}</span><button class="btn sound" data-speak aria-label="소리 듣기">🔊 듣기</button></div><p class="ask">글자 블록으로 이름표를 써 봐.</p><div class="slots">${p.word.split('').map((c,i)=>`<span class="slot">${spelled[i]??''}</span>`).join('')}</div><div class="choices letters">${p.letters.map((c,i)=>`<button class="choice letter" data-letter="${esc(c)}" data-i="${i}">${esc(c)}</button>`).join('')}</div>`;
       }
-      return `<p class="equation${p.equation.length>14?' long':''}">${esc(p.equation).replace('□',`<b class="blank">${input||'?'}</b>`)}</p><div class="keypad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button class="key" data-digit="${n}">${n}</button>`).join('')}<button class="key" data-back aria-label="지우기">⌫</button><button class="key" data-digit="0">0</button><button class="key ok" data-ok>확인</button></div>`;
+      return `${p.pic?bundlePic(p):''}<p class="equation${p.equation.length>14?' long':''}">${esc(p.equation).replace('□',`<b class="blank">${input||'?'}</b>`)}</p><div class="keypad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button class="key" data-digit="${n}">${n}</button>`).join('')}<button class="key" data-back aria-label="지우기">⌫</button><button class="key" data-digit="0">0</button><button class="key ok" data-ok>확인</button></div>`;
     };
     const draw=()=>{
-      view.el.innerHTML=`<div class="say">${MOMO}<p>${esc(p.text)}</p></div>${body()}${note?`<p class="note">${esc(note)}</p>`:''}${hints()}<div class="row"><button class="btn ghost" data-skip>${esc(skip)}</button>${left!==null?`<span class="left">오늘 남은 문제 ${left}개</span>`:''}</div>`;
+      view.el.innerHTML=`<div class="say">${MOMO}<p>${esc(p.text)}</p></div>${body()}${note?`<p class="note">${esc(note)}</p>`:''}${hints()}<div class="row">${skip?`<button class="btn ghost" data-skip>${esc(skip)}</button>`:close?`<button class="btn ghost" data-skip>${esc(close)}</button>`:'<span></span>'}${left!==null?`<span class="left">오늘 남은 문제 ${left}개</span>`:''}</div>`;
     };
     const right=()=>{
       if(p.kind==='label'&&stage==='choose'){stage='spell';note='맞았어! 이제 글자로 써 보자.';draw();return;}

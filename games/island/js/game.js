@@ -1,5 +1,5 @@
 // 모모의 블록 섬: 옆에서 보는 2D 블록 세계. 걷고, 캐고, 만들고, 짓는다. 문제는 도구이지 문이 아니다.
-import {W,H,T,TILE,ITEMS,SEA,SPAWN,BENCH_X,VILLAGER_X,generate,surface,bridgePlan,housePlan,canMine,mineTime,canPlace,afterMine,diff,applyDiff,planNeeds} from './world.js';
+import {W,H,T,TILE,ITEMS,SEA,SPAWN,BENCH_X,DESK_X,VILLAGER_X,generate,surface,bridgePlan,housePlan,canMine,mineTime,canPlace,afterMine,diff,applyDiff,planNeeds} from './world.js';
 import {calcProblem,bundleProblem,patternProblem,labelProblem,reviewProblem,nextKind,remainingToday,countProblem,LABELS,CALC_LEVELS,LEVEL_NOTE} from './problems.js';
 import {QUESTS,RECIPES,activeQuest,questProgress,canCraft,craft} from './quests.js';
 import {load,store,fresh,SAVE_KEY,TEST_KEY} from './save.js';
@@ -160,6 +160,7 @@ function place(tx,ty){
 }
 const TORI={x:VILLAGER_X+.5,y:surface(VILLAGER_X)};
 function entityAt(wx,wy){
+  const under=at(Math.floor(wx),Math.floor(wy));if(under===T.BENCH||under===T.DESK)return null; // 작업대와 책상이 먼저
   if(Math.abs(wx-TORI.x)<.7&&wy>TORI.y-1.7&&wy<TORI.y+.1)return 'tori';
   if(kong&&Math.abs(wx-kong.x)<.8&&wy>kong.y-1.3&&wy<kong.y+.2)return 'kong';
   return null;
@@ -172,10 +173,10 @@ function act(tx,ty,drag,ent=null){
     if(!drag)goal={tx,ty,ent,t:0,kind:special?'near':(t!==T.AIR&&t!==T.WATER)||S.sel?'act':'walk'};
     return;
   }
-  if(ent==='tori')return questSheet(true);
-  if(ent==='kong')return kongSheet();
   if(t===T.BENCH)return benchSheet();
   if(t===T.DESK)return startTyping();
+  if(ent==='tori')return questSheet(true);
+  if(ent==='kong')return kongSheet();
   if(t!==T.AIR&&t!==T.WATER){
     if(TILE[t].hard===undefined)return;
     if(!canMine(t,tool())){
@@ -208,15 +209,15 @@ function record(p,outcome){
     else if(!p.review&&(outcome==='hinted'||outcome==='shown')&&!S.missed.some(m=>m.equation===p.equation))S.missed=[...S.missed,{equation:p.equation,answer:p.answer,hint:p.hint,icon:p.icon}].slice(-5);
   }
 }
-async function ask(p,skip){
-  const outcome=await askProblem(p,{skip,left:problemsLeft()});
+async function ask(p,skip,close=null){
+  const outcome=await askProblem(p,{skip,close,left:problemsLeft()});
   if(outcome!=='skipped')record(p,outcome);
   if(outcome==='solved'||outcome==='hinted')jingle();
   return outcome;
 }
 function benchProblem(){
   const kind=nextKind(['calc','pattern','bundle'],S.log.recent);
-  return kind==='calc'?calcProblem(S.settings.calc):kind==='pattern'?patternProblem(CALC_LEVELS.indexOf(S.settings.calc)>=3?2:1):bundleProblem();
+  return kind==='calc'?calcProblem(S.settings.calc):kind==='pattern'?patternProblem(S.settings.pattern):bundleProblem();
 }
 
 // ---------- 작업대 ----------
@@ -226,25 +227,30 @@ function benchSheet(){
     const ok=canCraft(r,S.inv,S.pick,S.owned),out=r.out?Object.entries(r.out).map(([k,n])=>`${ITEMS[k].icon}×${n}`).join(' '):'장비';
     return `<button class="recipe" data-recipe="${r.id}" ${ok?'':'disabled'}><span class="r-icon">${r.icon}</span><span class="r-main"><b>${esc(r.name)}</b> <small>${out}</small><br><span class="cost">${costText(r.cost)}</span>${r.needs&&S.pick<r.needs?'<small> · 나무 곡괭이 먼저</small>':''}</span></button>`;
   }).join('');
-  const view=sheet(`<header class="sheet-head"><h2>🔨 작업대</h2><button class="btn ghost" data-close>× 닫기</button></header><p class="sub">문제를 맞히면 더 많이 만들어져. 안 풀어도 만들 수 있어!</p><div class="recipes">${rows}</div>`,{label:'작업대',wide:true});
+  const view=sheet(`<header class="sheet-head"><h2>🔨 작업대</h2><button class="btn ghost" data-close>× 닫기</button></header><p class="sub">만들 때 문제를 하나 풀어. 스스로 맞히면 더 많이 만들어져!</p><div class="recipes">${rows}</div>`,{label:'작업대',wide:true});
   view.el.addEventListener('click',async e=>{
     const b=e.target.closest('[data-recipe]');if(!b)return;
     const r=RECIPES.find(x=>x.id===b.dataset.recipe);if(!r||!canCraft(r,S.inv,S.pick,S.owned))return;
     view.close();
     let bonus=false;
-    if(problemsLeft()>0){const outcome=await ask(benchProblem(),'그냥 만들기');bonus=outcome==='solved'||outcome==='hinted';}
+    if(problemsLeft()>0){
+      const outcome=await ask(benchProblem(),null,'× 다음에 만들기');
+      if(outcome==='skipped')return benchSheet(); // 풀지 않으면 만들지 않는다
+      bonus=outcome==='solved'||outcome==='hinted';
+    }
     if(!canCraft(r,S.inv,S.pick,S.owned))return;
-    const gained=craft(r,S.inv,bonus);if(r.tool)S.pick=Math.max(S.pick,r.tool);if(r.gear)own(S,r.gear);
+    const gained=craft(r,S.inv,bonus);if(r.tool)S.pick=Math.max(S.pick,r.tool);if(r.gear)own(S,r.gear,false);
     for(const k of Object.keys(gained))stock(k);
     const got=Object.entries(gained).map(([k,n])=>`${ITEMS[k].icon}×${n}`).join(' ');
-    toast(r.gear?`${r.icon} ${r.name} 완성! ${S.gear[GEAR[r.gear].slot]===r.gear?'바로 장착했어.':'🎒 가방에 넣었어.'}${bonus&&got?` 재료도 아꼈어 ${got}`:''}`:`${got} 만들었어!${bonus?' (문제 보너스 포함)':''}`);
+    toast(r.gear?`${r.icon} ${r.name} 완성! 🎒 가방에 들어갔어.${bonus&&got?` 재료도 아꼈어 ${got}`:''}`:`${got} 만들었어!${bonus?' (문제 보너스 포함)':''}`);
     beep(660,.12,'triangle',.06);hud();persist();checkQuests();
+    if(r.gear){jingle();return bagSheet(r.gear);} // 새 장비는 가방을 열어 직접 장착하게 한다
     if(!dialogOpen()&&RECIPES.some(x=>canCraft(x,S.inv,S.pick,S.owned)))benchSheet();
   });
 }
 
 // ---------- 퀘스트 ----------
-const questCtx=()=>({mined:S.mined,pick:S.pick,grid});
+const questCtx=()=>({mined:S.mined,pick:tool(),grid}); // 곡괭이 퀘스트는 장착까지 해야 끝난다
 function checkQuests(){
   const q=activeQuest(S.done);if(!q||dialogOpen())return;
   if(!questProgress(q,questCtx()).done)return;
@@ -267,7 +273,8 @@ const nightAmount=()=>{const c=S.clock;return c<NIGHT_FROM-15?0:c<NIGHT_FROM?(c-
 function dayNight(dt){
   const before=S.clock;S.clock=(S.clock+dt)%DAY;S.played+=dt;
   if(before<NIGHT_FROM&&S.clock>=NIGHT_FROM&&!kong){
-    const x=Math.max(14,Math.min(W-14,Math.round(player.x+(player.face>0?5:-5))));
+    let x=Math.max(14,Math.min(W-14,Math.round(player.x+(player.face>0?5:-5))));
+    while(x>=DESK_X-2&&x<=VILLAGER_X+2)x+=player.x>BENCH_X?1:-1; // 작업대, 책상, 토리 앞은 비워 둔다
     let y=0;while(y<H-1&&!solid(x,y))y++;
     if(y<=SEA){
       const top=Object.entries(S.inv).filter(([,n])=>n>=4).sort((a,b)=>b[1]-a[1])[0];
@@ -322,14 +329,15 @@ function dexSheet(){
 }
 
 // ---------- 가방과 장비 ----------
-function bagSheet(){
-  let picked=null,note='장비를 누르면 입거나 벗어. 블록을 누른 다음 빠른 칸을 누르면 그 칸에 들어가.';
-  const view=sheet('',{label:'가방과 장비',wide:true,onClose:()=>{hud();persist();}});
+function bagSheet(fresh=null){
+  let picked=null,note=fresh?`새 장비 ${GEAR[fresh].icon} ${GEAR[fresh].name}! 반짝이는 칸을 눌러서 장착해 봐.`:'장비를 누르면 입거나 벗어. 블록을 누른 다음 빠른 칸을 누르면 그 칸에 들어가.';
+  let checkLater=false;
+  const view=sheet('',{label:'가방과 장비',wide:true,onClose:()=>{hud();persist();if(checkLater)setTimeout(checkQuests,200);}});
   const draw=()=>{
     tidy();
     const st=stats(S.gear);
     const gear=SLOTS.map(sl=>{const id=S.gear[sl.id],g=GEAR[id];return `<button class="gslot${g?' on':''}" data-slot="${sl.id}" aria-label="${sl.name} ${g?g.name+' 벗기':'비어 있음'}"><span class="g-icon">${g?g.icon:'·'}</span><small>${g?esc(g.name):sl.name}</small></button>`;}).join('');
-    const spare=S.owned.filter(id=>S.gear[GEAR[id].slot]!==id).map(id=>`<button class="cell gear" data-gear="${id}" aria-label="${GEAR[id].name} 장착"><span>${GEAR[id].icon}</span><small>장비</small></button>`);
+    const spare=S.owned.filter(id=>S.gear[GEAR[id].slot]!==id).map(id=>`<button class="cell gear${fresh===id?' new':''}" data-gear="${id}" aria-label="${GEAR[id].name} 장착"><span>${GEAR[id].icon}</span><small>장비</small></button>`);
     const items=Object.keys(ITEMS).filter(k=>S.inv[k]>0).map(k=>`<button class="cell${picked===k?' picked':''}" data-item="${k}" aria-label="${ITEMS[k].name} ${S.inv[k]}개"><span>${ITEMS[k].icon}</span><b>${S.inv[k]}</b></button>`);
     const cells=[...spare,...items];while(cells.length<15||cells.length%5)cells.push('<span class="cell empty"></span>');
     const bar=S.bar.map((k,i)=>`<button class="cell bar${k&&S.sel===k?' on':''}" data-bar="${i}" aria-label="빠른 칸 ${i+1}${k?' '+ITEMS[k].name:''}"><span>${k?ITEMS[k].icon:''}</span>${k?`<b>${S.inv[k]}</b>`:`<small>${i+1}</small>`}</button>`).join('');
@@ -338,7 +346,7 @@ function bagSheet(){
   view.el.addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b||b.dataset.close!==undefined)return;
     if(b.dataset.slot){const id=S.gear[b.dataset.slot];if(id&&unequip(S,b.dataset.slot)){note=`${GEAR[id].name}을(를) 벗어서 가방에 넣었어.`;mine=null;}else note='비어 있는 자리야. 작업대에서 장비를 만들 수 있어.';}
-    else if(b.dataset.gear){const g=GEAR[b.dataset.gear];if(equip(S,b.dataset.gear)){note=`${g.icon} ${g.name} 장착! ${g.note}`;beep(660,.1,'triangle',.05);}}
+    else if(b.dataset.gear){const g=GEAR[b.dataset.gear];if(equip(S,b.dataset.gear)){if(fresh===b.dataset.gear)fresh=null;checkLater=true;note=`${g.icon} ${g.name} 장착! ${g.note}`;beep(660,.1,'triangle',.05);}}
     else if(b.dataset.item){const k=b.dataset.item;if(ITEMS[k].place){picked=picked===k?null:k;note=picked?`${ITEMS[k].name}: 넣을 빠른 칸을 눌러 줘.`:'골랐던 것을 내려놓았어.';}else{picked=null;note=`${ITEMS[k].icon} ${ITEMS[k].name} ${S.inv[k]}개. 작업대에서 만드는 재료야.`;}}
     else if(b.dataset.bar!==undefined){
       const i=Number(b.dataset.bar);
@@ -388,8 +396,8 @@ function guardianGate(){
 }
 function guardianSheet(){
   const recent=S.results.slice(-20),self=recent.filter(r=>r.outcome==='solved').length;
-  const view=sheet(`<header class="sheet-head"><h2>보호자 설정</h2><button class="btn ghost" data-close>× 닫기</button></header><form id="guardian"><label>계산 단계<select name="calc">${CALC_LEVELS.map(l=>`<option value="${l}" ${S.settings.calc===l?'selected':''}>${l} · ${LEVEL_NOTE[l]}</option>`).join('')}</select></label><label>하루 문제 수 (0이면 문제 없이 놀기)<input class="field" name="limit" type="number" min="0" max="30" value="${S.settings.limit}"></label><label class="check"><input type="checkbox" name="english" ${S.settings.english?'checked':''}> 영어 이름표 문제 내기</label><p class="sub">오늘 푼 문제 ${S.settings.limit-problemsLeft()}개 · 최근 ${recent.length}문제 중 스스로 ${self}개 · 퀘스트 ${S.done.length}/${QUESTS.length}</p><div class="row"><button type="button" class="btn ghost" data-reset>섬 처음부터</button><button class="btn primary">저장</button></div></form>`,{label:'보호자 설정'});
-  view.el.querySelector('form').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);S.settings.calc=String(f.get('calc'));S.settings.limit=Math.max(0,Math.min(30,Math.floor(Number(f.get('limit'))||0)));S.settings.english=f.has('english');persist();view.close();toast('설정을 저장했어요.');});
+  const view=sheet(`<header class="sheet-head"><h2>보호자 설정</h2><button class="btn ghost" data-close>× 닫기</button></header><form id="guardian"><label>계산 단계<select name="calc">${CALC_LEVELS.map(l=>`<option value="${l}" ${S.settings.calc===l?'selected':''}>${l} · ${LEVEL_NOTE[l]}</option>`).join('')}</select></label><label>무늬·수 규칙 단계<select name="pattern">${[[1,'1 · 짧은 무늬, 끝 칸'],[2,'2 · 가운데 칸, 수 규칙 섞임'],[3,'3 · 긴 무늬, 번갈아 커지는 수']].map(([v,t])=>`<option value="${v}" ${S.settings.pattern===v?'selected':''}>${t}</option>`).join('')}</select></label><label>하루 문제 수 (0이면 문제 없이 놀기)<input class="field" name="limit" type="number" min="0" max="30" value="${S.settings.limit}"></label><label class="check"><input type="checkbox" name="english" ${S.settings.english?'checked':''}> 영어 이름표 문제 내기</label><p class="sub">오늘 푼 문제 ${S.settings.limit-problemsLeft()}개 · 최근 ${recent.length}문제 중 스스로 ${self}개 · 퀘스트 ${S.done.length}/${QUESTS.length}</p><div class="row"><button type="button" class="btn ghost" data-reset>섬 처음부터</button><button class="btn primary">저장</button></div></form>`,{label:'보호자 설정'});
+  view.el.querySelector('form').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);S.settings.calc=String(f.get('calc'));S.settings.pattern=Number(f.get('pattern'))||2;S.settings.limit=Math.max(0,Math.min(30,Math.floor(Number(f.get('limit'))||0)));S.settings.english=f.has('english');persist();view.close();toast('설정을 저장했어요.');});
   view.el.querySelector('[data-reset]').addEventListener('click',async()=>{
     view.close();
     if(!await confirmBox(RESET_ASK,'처음부터','그만두기'))return;
@@ -418,9 +426,49 @@ function hud(){
   const q=activeQuest(S.done),chip=document.getElementById('quest');
   if(q){const p=questProgress(q,questCtx());chip.innerHTML=`<b>📜 ${esc(q.title)}</b><span>${p.have}/${p.need}</span>`;}else chip.innerHTML='<b>🏝️ 자유롭게 짓기</b>';
   tidy();
+  const held=GEAR[S.gear.tool],spare=S.owned.some(id=>!S.gear[GEAR[id].slot]),bagBtn=document.getElementById('bagbtn');
+  bagBtn.innerHTML=`🎒${held?`<b class="badge">${held.icon}</b>`:spare?'<b class="badge">❗</b>':''}`;bagBtn.classList.toggle('pulse',spare);
+  bagBtn.setAttribute('aria-label',`가방과 장비${held?` (${held.name} 장착 중)`:spare?' (장착할 장비가 있어요)':''}`);
   document.getElementById('bag').innerHTML=Object.keys(ITEMS).filter(k=>S.inv[k]>0&&!ITEMS[k].place).map(k=>`<span class="chip" title="${ITEMS[k].name}">${ITEMS[k].icon} ${S.inv[k]}</span>`).join('');
   document.getElementById('hotbar').innerHTML=S.bar.map((k,i)=>k?`<button class="slot${S.sel===k?' on':''}" data-item="${k}" aria-label="${ITEMS[k].name} ${S.inv[k]}개" aria-pressed="${S.sel===k}"><canvas width="16" height="16" data-tile="${ITEMS[k].place}"></canvas><b>${S.inv[k]}</b></button>`:`<span class="slot empty" aria-label="빈 빠른 칸 ${i+1}"></span>`).join('');
   for(const c of document.querySelectorAll('#hotbar canvas'))c.getContext('2d').drawImage(tiles[c.dataset.tile],0,0);
+}
+
+// ---------- 길 안내 ----------
+let treeAt=null,treeScan=-9;
+/** 지금 부탁을 하려면 가야 할 곳. 가방에서 장착만 하면 되는 때는 안내하지 않는다(가방 버튼이 반짝인다). */
+function questTarget(){
+  const q=activeQuest(S.done);if(!q?.where)return null;
+  const bench={x:BENCH_X+.5,label:'작업대'};
+  if(q.where.kind==='tree'){
+    if(time-treeScan>1){treeScan=time;treeAt=null;let best=1e9;for(let i=0;i<grid.length;i++)if(grid[i]===T.TRUNK){const d=Math.abs(i%W+.5-player.x);if(d<best){best=d;treeAt=i%W+.5;}}}
+    return treeAt===null?null:{x:treeAt,label:q.where.label};
+  }
+  if(/pick/.test(q.id==='island-q02'?'pick1':q.id==='island-q05'?'pick2':'')&&S.owned.includes(q.id==='island-q02'?'pick1':'pick2'))return null;
+  if(q.plan){ // 놓을 블록이 하나도 없으면 먼저 작업대로
+    const missing=plans[q.plan].cells.filter(c=>grid[c.y*W+c.x]!==c.t);
+    if(missing.length&&!missing.some(c=>S.inv[TILE[c.t].drop]>0))return {...bench,label:'작업대에서 블록 만들기'};
+  }
+  return {x:q.where.x+.5,label:q.where.label};
+}
+function guide(){
+  const t=questTarget();if(!t||dialogOpen())return;
+  const dx=t.x-player.x,bob=Math.sin(time*5)*4,size=Math.max(14,ts*.36);
+  g.font=`800 ${Math.round(ts*.34)}px system-ui`;g.lineWidth=4;g.strokeStyle='rgba(29,36,51,.85)';g.fillStyle='#ffe27a';
+  const sx=toScreen(t.x,0).x;
+  if(sx>size*2&&sx<cw-size*2){ // 화면 안: 그 자리 위에서 아래를 가리킨다
+    if(Math.abs(dx)<1.5)return;
+    let y=0;const tx=Math.floor(t.x);while(y<H-1&&at(tx,y)===T.AIR)y++;
+    const py=toScreen(0,y).y-ts*1.1+bob;
+    g.beginPath();g.moveTo(sx,py);g.lineTo(sx-size*.8,py-size);g.lineTo(sx+size*.8,py-size);g.closePath();g.stroke();g.fill();
+    g.textAlign='center';g.strokeText(t.label,sx,py-size-8);g.fillStyle='#fff';g.fillText(t.label,sx,py-size-8);
+    return;
+  }
+  const right=dx>0,ex=right?cw-size-10+bob:size+10-bob,ey=ch*.36,d=right?1:-1; // 화면 밖: 가장자리에서 방향을 가리킨다
+  g.beginPath();g.moveTo(ex+d*size,ey);g.lineTo(ex-d*size*.6,ey-size);g.lineTo(ex-d*size*.6,ey+size);g.closePath();g.stroke();g.fill();
+  const text=`${t.label} ${Math.round(Math.abs(dx))}칸`;
+  g.textAlign=right?'right':'left';const lx=right?cw-10:10;
+  g.strokeText(text,lx,ey+size+ts*.42);g.fillStyle='#fff';g.fillText(text,lx,ey+size+ts*.42);
 }
 
 // ---------- 그리기 ----------
@@ -461,7 +509,8 @@ function render(){
   let p=toScreen(TORI.x,TORI.y);drawTori(g,p.x,p.y,u,time);
   if(activeQuest(S.done)){g.font=`${Math.round(ts*.5)}px system-ui`;g.textAlign='center';g.fillText('📜',p.x,p.y-ts*1.75+Math.sin(time*3)*3);}
   if(kong){p=toScreen(kong.x,kong.y);drawKong(g,p.x,p.y,u,time,kong.friend);if(kong.hidden){g.font=`${Math.round(ts*.5)}px system-ui`;g.textAlign='center';g.fillText(ITEMS[kong.hidden.item].icon,p.x,p.y-ts*1.3);}}
-  p=toScreen(player.x,player.y);drawMomo(g,p.x,p.y,u,player.face,player.phase,mine?time+1:0);
+  p=toScreen(player.x,player.y);drawMomo(g,p.x,p.y,u,player.face,player.phase,mine?time+1:0,S.gear);
+  guide();
   if(breath<maxBreath()-.05){ // 숨 방울: 남은 숨만큼 채워진다
     const n=6,full=breath/maxBreath()*n,r=ts*.13,warn=breath<=3&&Math.floor(time*4)%2===0;
     for(let i=0;i<n;i++){const bx=p.x+(i-(n-1)/2)*r*2.6,by=p.y-ts*2.05;g.beginPath();g.arc(bx,by,r,0,7);g.fillStyle=i<full?(warn?'#ffb3a6':'#bfeaff'):'rgba(255,255,255,.18)';g.fill();g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=1.5;g.stroke();}

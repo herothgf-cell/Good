@@ -141,3 +141,17 @@ body.test #hotbar{bottom:max(26px,calc(env(safe-area-inset-bottom) + 26px))}
 .bag-grid .cell.bar small{color:#c9cfdd}
 .stat{margin:6px 0 0;font-size:13px}
 .bag-note{min-height:2.6em;margin-top:10px}
+.pattern.nums .cell{width:46px;font-size:20px;font-weight:800}
+.bundle-pic{display:grid;gap:3px;justify-content:center;margin:10px 0 2px}
+.bundle-pic .ten,.bundle-pic .ones{display:flex;gap:1px;padding:2px 4px;border-radius:8px;min-height:24px}
+.bundle-pic .ten.tied{background:#fff3c4;border:2px solid #d99a2b}
+.bundle-pic .ten{border:2px dashed #d9cfb8}
+.bundle-pic .ones{border:2px solid transparent}
+.bundle-pic i{font-style:normal;font-size:15px;line-height:1.2;width:19px;text-align:center}
+.bundle-pic .ten i:nth-child(5){margin-right:6px}
+.chip.tool{border:0;min-height:44px;font-size:20px;padding:4px 10px;flex:none}
+.chip.tool small{font-size:11px;font-weight:700}
+.chip.tool.bare{background:#ffe27a;animation:pulse 1s infinite}
+.bag-grid .cell.new{border-color:#d99a2b;background:#fff3c4;animation:pulse 1s infinite}
+.round{position:relative}
+.round .badge{position:absolute;right:-4px;bottom:-4px;min-width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:#fff3c4;border:2px solid #d99a2b;font-size:12px;line-height:1}
