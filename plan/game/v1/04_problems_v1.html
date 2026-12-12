@@ -3,12 +3,13 @@
 <title>04 게임 속 문제 | 모모의 블록 섬 게임 기획서</title><link rel="stylesheet" href="../../v1/plan.css"><link rel="stylesheet" href="game.css"></head>
 <body><div class="wrap">
 <header class="doc"><div class="line"><span class="num">04</span><span>모모의 블록 섬 · 게임 시스템 기획서</span><span class="tag v">v1</span><span class="tag">구현됨</span><span class="tag">2026-12-12</span></div>
-<h1>게임 속 문제</h1><p>계산, 묶음(그림), 규칙, 영어 이름표</p></header>
+<h1>게임 속 문제</h1><p>계산, 묶음(직접 묶기), 구구단, 규칙, 영어 이름표</p></header>
 
 <h2>■ 화면</h2>
 <div class="tw"><table class="imgs">
-<tr><td><span class="k in">인게임</span><a href="img/in_p_calc.jpg"><img src="img/in_p_calc.jpg" alt="계산" loading="lazy"></a><b>계산</b><span>두 자리 덧셈, 뺄셈</span></td><td><span class="k in">인게임</span><a href="img/in_p_hint.jpg"><img src="img/in_p_hint.jpg" alt="힌트" loading="lazy"></a><b>힌트</b><span>틀리면 힌트가 열린다. 벌점 없음</span></td><td><span class="k in">인게임</span><a href="img/in_p_bundle.jpg"><img src="img/in_p_bundle.jpg" alt="묶음 (그림)" loading="lazy"></a><b>묶음 (그림)</b><span>10개 묶음과 낱개를 그림으로</span></td><td><span class="k in">인게임</span><a href="img/in_p_bundle2.jpg"><img src="img/in_p_bundle2.jpg" alt="묶음 (그림)" loading="lazy"></a><b>묶음 (그림)</b><span>묶음 수를 묻는 꼴</span></td></tr>
-<tr><td><span class="k in">인게임</span><a href="img/in_p_pattern.jpg"><img src="img/in_p_pattern.jpg" alt="규칙 (무늬)" loading="lazy"></a><b>규칙 (무늬)</b><span>네 칸짜리 규칙</span></td><td><span class="k in">인게임</span><a href="img/in_p_number.jpg"><img src="img/in_p_number.jpg" alt="규칙 (수)" loading="lazy"></a><b>규칙 (수)</b><span>뛰어 세기</span></td><td><span class="k in">인게임</span><a href="img/in_p_label.jpg"><img src="img/in_p_label.jpg" alt="영어 이름표" loading="lazy"></a><b>영어 이름표</b><span>재료에 영어 이름 붙이기</span></td><td><span class="k in">인게임</span><a href="img/in_dex.jpg"><img src="img/in_dex.jpg" alt="도감" loading="lazy"></a><b>도감</b><span>붙인 이름이 모인다</span></td></tr>
+<tr><td><span class="k in">인게임</span><a href="img/in_p_calc.jpg"><img src="img/in_p_calc.jpg" alt="계산" loading="lazy"></a><b>계산</b><span>두 자리 덧셈, 뺄셈</span></td><td><span class="k in">인게임</span><a href="img/in_p_hint.jpg"><img src="img/in_p_hint.jpg" alt="힌트" loading="lazy"></a><b>힌트</b><span>틀리면 힌트가 열린다. 벌점 없음</span></td><td><span class="k in">인게임</span><a href="img/in_p_tie.jpg"><img src="img/in_p_tie.jpg" alt="묶음: 직접 묶기" loading="lazy"></a><b>묶음: 직접 묶기</b><span>"10개 묶기"를 눌러 묶는다. 묶음을 누르면 풀린다</span></td><td><span class="k in">인게임</span><a href="img/in_p_build.jpg"><img src="img/in_p_build.jpg" alt="묶음: 담기" loading="lazy"></a><b>묶음: 담기</b><span>묶음과 낱개를 담아 수를 만든다</span></td></tr>
+<tr><td><span class="k in">인게임</span><a href="img/in_p_times.jpg"><img src="img/in_p_times.jpg" alt="구구단: 뜻" loading="lazy"></a><b>구구단: 뜻</b><span>같은 수 묶음을 거듭 더하기</span></td><td><span class="k in">인게임</span><a href="img/in_p_make.jpg"><img src="img/in_p_make.jpg" alt="구구단: 접시 놓기" loading="lazy"></a><b>구구단: 접시 놓기</b><span>접시를 놓을 때마다 늘어나는 것을 본다</span></td><td><span class="k in">인게임</span><a href="img/in_p_pattern.jpg"><img src="img/in_p_pattern.jpg" alt="규칙 (무늬)" loading="lazy"></a><b>규칙 (무늬)</b><span>네 칸짜리 규칙</span></td><td><span class="k in">인게임</span><a href="img/in_p_number.jpg"><img src="img/in_p_number.jpg" alt="규칙 (수)" loading="lazy"></a><b>규칙 (수)</b><span>뛰어 세기</span></td></tr>
+<tr><td><span class="k in">인게임</span><a href="img/in_p_label.jpg"><img src="img/in_p_label.jpg" alt="영어 이름표" loading="lazy"></a><b>영어 이름표</b><span>재료에 영어 이름 붙이기</span></td><td><span class="k in">인게임</span><a href="img/in_dex.jpg"><img src="img/in_dex.jpg" alt="도감" loading="lazy"></a><b>도감</b><span>붙인 이름이 모인다</span></td><td class="e"></td><td class="e"></td></tr>
 </table></div>
 <h2>■ 원칙</h2>
 <ul class="m">
@@ -21,11 +22,27 @@
 <div class="tw"><table>
 <tr><th>종류</th><th>언제 나오나</th><th>내용</th><th>2026-12-12 바뀐 점</th></tr>
 <tr><td>계산</td><td>제작</td><td>보호자가 고른 단계(C1~C7, 처음 값 C3)</td><td>변화 없음</td></tr>
-<tr><td>묶음</td><td>제작</td><td>10개 묶음 몇 개와 낱개 몇 개</td><td><b>그림으로 낸다.</b> 묶음은 끈으로 묶인 10칸, 낱개는 따로</td></tr>
+<tr><td>묶음</td><td>제작, 반짝이</td><td>10개 묶음 몇 개와 낱개 몇 개</td><td><b>아이가 직접 만진다.</b> 흩어진 것을 묶기, 묶음과 낱개를 담아 수 만들기, 그림 보고 세기</td></tr>
+<tr><td>구구단</td><td>제작, 뚱이, 대장</td><td>2단부터. 한 단에서 12번 맞히면 다음 단</td><td><b>새로 넣었다.</b> 아래 표</td></tr>
 <tr><td>규칙</td><td>제작, 콩콩이</td><td>무늬 또는 수의 규칙 다음 칸</td><td><b>어려워졌다.</b> 3단계 중 처음 값 2단계</td></tr>
 <tr><td>영어 이름표</td><td>새 재료</td><td>재료의 영어 이름 고르기</td><td>변화 없음</td></tr>
 </table></div>
 
+<h3>▶ 묶음 문제 세 가지</h3>
+<ul class="m">
+<li>묶기: "돌이 43개 흩어져 있어." 10개 묶기를 눌러 묶을 수 있는 만큼 묶는다. 답은 묶음 수.</li>
+<li>담기: "나무가 27개 필요해." ＋묶음, ＋낱개로 27을 만든다. 낱개가 10개가 되면 저절로 묶음이 된다.</li>
+<li>세기: 묶인 그림을 보고 모두 몇 개인지 쓴다.</li>
+</ul>
+<h3>▶ 구구단: 뜻부터 식까지</h3>
+<div class="tw"><table>
+<tr><th>그 단에서 맞힌 횟수</th><th>문제</th><th>예</th></tr>
+<tr><td>0~2번</td><td>같은 수 묶음 그림, 거듭 더하기</td><td>2개씩 4묶음 → 2 + 2 + 2 + 2 = □</td></tr>
+<tr><td>3~5번</td><td>접시 직접 놓기, 뛰어 세기</td><td>한 접시에 2개씩, 12개가 되게 / 2, 4, 6, □</td></tr>
+<tr><td>6번부터</td><td>곱셈식 (작은 수는 그림과 함께)</td><td>2 × 7 = □</td></tr>
+<tr><td>12번</td><td>다음 단이 열린다</td><td>앞 단은 4번에 1번꼴로 다시 나온다</td></tr>
+</table></div>
+<p class="note">※ 보호자 설정에서 구구단을 끄거나 단을 바꿀 수 있다. 처음 값은 켜짐, 2단.</p>
 <h3>▶ 규칙 문제 단계</h3>
 <div class="tw"><table>
 <tr><th>단계</th><th>무늬</th><th>수</th><th>빈칸</th><th>보기</th></tr>
@@ -38,7 +55,9 @@
 <h2>■ 다음에 할 것 <span class="st new">기획</span></h2>
 <ul class="m">
 <li>학습 프로필(수학 단계)을 읽어 난이도를 자동으로 맞춘다.</li>
-<li>집 지키기 준비물 제작에 추론 문제(순서, 조건)를 넣는다.</li>
+<li>추론 문제(순서, 조건)를 대장 콩콩이에게 넣는다.</li>
+<li>구구단 판(지금까지 익힌 단을 한눈에 보는 표).</li>
+<li>같은 묶음 조작과 구구단을 학습 화면에도 넣는다(다른 스레드에서 진행).</li>
 <li>게임에서 푼 문제를 학습 기록에 더한다.</li>
 </ul>
 <nav class="foot"><span><a href="03_quest_guide_v1.html">◀ 03 미션과 길 안내</a></span><a href="index.html">▣ 목차</a><span><a href="05_typing_v1.html">05 한글 타자 공방 ▶</a></span></nav>
