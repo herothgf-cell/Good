@@ -21,6 +21,10 @@ export function makeTiles(){
   a[T.BENCH]=tex(g=>{g.fillStyle='#b97c3d';g.fillRect(0,4,16,4);g.fillStyle='#e9b371';g.fillRect(0,4,16,1);g.fillStyle='#7b4f2c';g.fillRect(1,8,3,8);g.fillRect(12,8,3,8);g.fillRect(4,10,8,2);g.fillStyle='#8d939e';g.fillRect(3,1,6,2);g.fillStyle='#7b4f2c';g.fillRect(8,2,5,1);g.fillStyle='#f2b84b';g.fillRect(11,0,3,3);});
   a[T.DESK]=tex(g=>{g.fillStyle='#5b6b8c';g.fillRect(0,7,16,3);g.fillStyle='#3f4a66';g.fillRect(1,10,2,6);g.fillRect(13,10,2,6);g.fillStyle='#2b2f3a';g.fillRect(3,0,10,6);g.fillStyle='#8ee0ff';g.fillRect(4,1,8,4);g.fillStyle='#fff';g.fillRect(5,2,3,1);g.fillRect(5,4,5,1);g.fillStyle='#d8dde8';g.fillRect(3,6,10,1);});
   a[T.LAMP]=tex(g=>{g.fillStyle='#63401f';g.fillRect(7,8,2,8);g.fillRect(5,15,6,1);g.fillStyle='#f2b84b';g.fillRect(5,2,6,6);g.fillStyle='#fff3b0';g.fillRect(6,3,4,4);g.fillStyle='#63401f';g.fillRect(4,1,8,1);g.fillRect(4,8,8,1);});
+  a[T.LADDER]=tex(g=>{g.fillStyle='#8a5a30';g.fillRect(2,0,2,16);g.fillRect(12,0,2,16);g.fillStyle='#c98f4a';for(const y of [2,6,10,14])g.fillRect(2,y,12,2);g.fillStyle='#e9b371';for(const y of [2,6,10,14])g.fillRect(4,y,8,1);});
+  a[T.FENCE]=tex(g=>{g.fillStyle='#b97c3d';for(const x of [1,6,11])g.fillRect(x,3,4,13);g.fillStyle='#e9b371';for(const x of [1,6,11]){g.fillRect(x,3,1,13);g.fillRect(x+1,1,2,2);}g.fillStyle='#7b4f2c';g.fillRect(0,6,16,2);g.fillRect(0,12,16,2);});
+  a[T.SNOOZE]=tex(g=>{g.fillStyle='#4a4f6c';g.fillRect(7,9,2,7);g.fillRect(5,15,6,1);g.fillStyle='#7d6ad8';g.fillRect(4,2,8,7);g.fillStyle='#d9d0ff';g.fillRect(5,3,6,5);g.fillStyle='#4a4f6c';g.fillRect(3,1,10,1);g.fillRect(3,9,10,1);g.fillStyle='#7d6ad8';g.fillRect(6,4,3,1);g.fillRect(8,5,1,1);g.fillRect(7,6,1,1);g.fillRect(6,7,3,1);});
+  a[T.BELL]=tex(g=>{g.fillStyle='#63401f';g.fillRect(2,2,2,14);g.fillRect(2,2,11,2);g.fillStyle='#f2b84b';g.fillRect(8,5,5,5);g.fillRect(7,9,7,2);g.fillStyle='#fff3b0';g.fillRect(9,6,1,3);g.fillStyle='#c98f2c';g.fillRect(10,11,1,2);g.fillStyle='#63401f';g.fillRect(10,4,1,1);});
   return a;
 }
 /** 모모: 공방의 작은 로봇. u는 점 하나의 크기(화면 픽셀), (x,y)는 발 가운데. */
@@ -38,7 +42,7 @@ export function drawMomo(g,x,y,u,face,phase,mining,gear={}){
   if(gear.head){R(-7,-25,14,12,'rgba(120,200,255,.35)');R(-7,-25,14,1,'#e9fbff');R(-7,-14,14,1,'#4f8fc0');R(-7,-25,1,12,'#e9fbff');R(6,-25,1,12,'#4f8fc0');} // 잠수 헬멧
   const arm=mining?Math.round(Math.sin(mining*30)*2):0;
   R(4,-13+arm,3,6,'#d99a35');                                                                                     // 팔
-  if(gear.tool){const head=gear.tool==='pick2'?'#b4bac4':'#c98f4a',edge=gear.tool==='pick2'?'#e3e7ee':'#e9b371';   // 든 곡괭이: 나무는 갈색, 돌은 회색
+  if(gear.tool){const head=gear.tool==='pick3'?'#d9803a':gear.tool==='pick2'?'#b4bac4':'#c98f4a',edge=gear.tool==='pick3'?'#f4a860':gear.tool==='pick2'?'#e3e7ee':'#e9b371';   // 든 곡괭이: 나무는 갈색, 돌은 회색
     R(8,-16+arm,2,9,'#7b4f2c');R(5,-18+arm,8,2,head);R(5,-18+arm,8,1,edge);R(4,-17+arm,1,2,head);R(13,-17+arm,1,2,head);}
   R(-7,-13,2,6,'#d99a35');
 }
@@ -54,4 +58,21 @@ export function drawKong(g,x,y,u,t,friend){
   R(-6,-10,12,10,'#8f6ad8');R(-5,-12,10,2,'#8f6ad8');R(-6,-10,12,1,'#b494f0');R(-5,-15,2,3,'#ffd76a');R(3,-15,2,3,'#ffd76a');
   R(-4,-8,3,3,'#fff');R(1,-8,3,3,'#fff');R(-3,-7,1,2,'#2b2040');R(2,-7,1,2,'#2b2040');
   if(friend){R(-2,-3,4,1,'#2b2040');R(-3,-4,1,1,'#2b2040');R(2,-4,1,1,'#2b2040');}else R(-1,-3,2,2,'#2b2040');
+}
+/**
+ * 밤 지키기에 오는 친구들. def는 defense.js의 MOBS 한 줄. mood: 'walk' | 'sleep' | 'home'(달래져서 돌아감) | 'stop'.
+ * 모두 같은 둥근 몸에 색과 장식만 다르다(깡충이는 귀, 반짝이는 더듬이 불빛, 뚱이는 넓은 몸, 대장은 크고 왕관).
+ */
+export function drawMob(g,x,y,u,t,kind,def,mood,face=1){
+  if(def.big)u*=1.5;
+  const hop=mood==='sleep'?0:Math.round(Math.abs(Math.sin(t*(def.hops?7:4)))*(def.hops?-5:-3)),wide=kind==='tum'?2:0;
+  const R=(px,py,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x+(face<0?-(px+w):px)*u),Math.round(y+(py+hop)*u),Math.ceil(w*u),Math.ceil(h*u));};
+  R(-6-wide,-10,12+wide*2,10,def.color);R(-5-wide,-12,10+wide*2,2,def.color);R(-6-wide,-10,12+wide*2,1,def.light);
+  if(kind==='hop'){R(-5,-18,2,6,def.color);R(3,-18,2,6,def.color);R(-5,-18,2,1,def.light);R(3,-18,2,1,def.light);}
+  else if(kind==='glow'){R(-1,-16,2,4,def.color);R(-2,-19,4,3,'#fff7a8');}
+  else if(kind==='boss'){R(-5,-15,10,3,'#ffd76a');R(-5,-17,2,2,'#ffd76a');R(-1,-17,2,2,'#ffd76a');R(3,-17,2,2,'#ffd76a');}
+  else{R(-5,-15,2,3,'#ffd76a');R(3,-15,2,3,'#ffd76a');}
+  if(mood==='sleep'){R(-4,-7,3,1,'#2b2040');R(1,-7,3,1,'#2b2040');}
+  else{R(-4,-8,3,3,'#fff');R(1,-8,3,3,'#fff');R(-3,-7,1,2,'#2b2040');R(2,-7,1,2,'#2b2040');}
+  if(mood==='home'){R(-2,-3,4,1,'#2b2040');R(-3,-4,1,1,'#2b2040');R(2,-4,1,1,'#2b2040');}else R(-1,-3,2,2,'#2b2040');
 }

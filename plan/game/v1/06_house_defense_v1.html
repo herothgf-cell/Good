@@ -2,93 +2,87 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>06 집 키우기와 밤 지키기 | 모모의 블록 섬 게임 기획서</title><link rel="stylesheet" href="../../v1/plan.css"><link rel="stylesheet" href="game.css"></head>
 <body><div class="wrap">
-<header class="doc"><div class="line"><span class="num">06</span><span>모모의 블록 섬 · 게임 시스템 기획서</span><span class="tag v">v1</span><span class="tag">기획</span><span class="tag">2026-12-12</span></div>
+<header class="doc"><div class="line"><span class="num">06</span><span>모모의 블록 섬 · 게임 시스템 기획서</span><span class="tag v">v1</span><span class="tag">일부 구현</span><span class="tag">2026-12-12</span></div>
 <h1>집 키우기와 밤 지키기</h1><p>집 4단계 업그레이드, 밤에 집을 지키는 놀이</p></header>
 
 <h2>■ 화면</h2>
-<div class="tw"><table class="imgs wide">
-<tr><td><span class="k mock">시안</span><a href="img/mock_levels.jpg"><img src="img/mock_levels.jpg" alt="집 4단계" loading="lazy"></a><b>집 4단계</b><span>오두막에서 공방 탑까지</span></td><td><span class="k mock">시안</span><a href="img/mock_upgrade.jpg"><img src="img/mock_upgrade.jpg" alt="집 키우기 창" loading="lazy"></a><b>집 키우기 창</b><span>재료를 모으면 새 설계도가 열린다</span></td></tr>
-</table></div>
 <div class="tw"><table class="imgs">
-<tr><td><span class="k mock">시안</span><a href="img/mock_prep.jpg"><img src="img/mock_prep.jpg" alt="밤 준비" loading="lazy"></a><b>밤 준비</b><span>방어 칸에 무엇을 둘지 고른다</span></td><td><span class="k mock">시안</span><a href="img/mock_defense.jpg"><img src="img/mock_defense.jpg" alt="밤 지키기" loading="lazy"></a><b>밤 지키기</b><span>콩콩이가 오고, 등불과 친구가 막는다</span></td><td><span class="k in">인게임</span><a href="img/in_house_plan.jpg"><img src="img/in_house_plan.jpg" alt="지금: 집 짓기" loading="lazy"></a><b>지금: 집 짓기</b><span>미션 6. 여기서 이어진다</span></td><td><span class="k in">인게임</span><a href="img/in_night.jpg"><img src="img/in_night.jpg" alt="지금: 밤" loading="lazy"></a><b>지금: 밤</b><span>콩콩이가 재료를 숨기는 정도</span></td></tr>
+<tr><td><span class="k in">인게임</span><a href="img/in_night_ask.jpg"><img src="img/in_night_ask.jpg" alt="밤이 되면" loading="lazy"></a><b>밤이 되면</b><span>지킬지, 그냥 잘지 고른다</span></td><td><span class="k in">인게임</span><a href="img/in_defense.jpg"><img src="img/in_defense.jpg" alt="밤 지키기" loading="lazy"></a><b>밤 지키기</b><span>위에 물결과 집의 온기. 화면 밖 친구는 옆에 표시</span></td><td><span class="k in">인게임</span><a href="img/in_soothe.jpg"><img src="img/in_soothe.jpg" alt="달래기" loading="lazy"></a><b>달래기</b><span>친구를 누르면 문제가 나온다. 그동안 밤은 멈춘다</span></td><td><span class="k in">인게임</span><a href="img/in_morning.jpg"><img src="img/in_morning.jpg" alt="아침" loading="lazy"></a><b>아침</b><span>결과와 선물. 못 막아도 집은 그대로</span></td></tr>
+</table></div>
+<div class="tw"><table class="imgs wide">
+<tr><td><span class="k mock">시안</span><a href="img/mock_levels.jpg"><img src="img/mock_levels.jpg" alt="집 4단계 (시안)" loading="lazy"></a><b>집 4단계 (시안)</b><span>실제로는 곁방, 2층, 공방 탑 순서로 덧붙인다</span></td><td><span class="k mock">시안</span><a href="img/mock_prep.jpg"><img src="img/mock_prep.jpg" alt="밤 준비 창 (시안)" loading="lazy"></a><b>밤 준비 창 (시안)</b><span>만들지 않았다. 물건을 땅에 직접 놓는 방식으로 바꿨다</span></td></tr>
 </table></div>
 <h2>■ 왜 하나</h2>
 <ul class="m">
 <li>아이의 바람: 집을 짓고, <b>디펜스 게임처럼 집을 지키고</b> 싶다.</li>
-<li>지금은 집을 완성하면 할 일이 끝난다. 그 뒤에 이어질 놀이가 필요하다.</li>
-<li>방향: <b>집을 한 단계씩 키우고, 밤마다 지킨다.</b> 키울수록 지키는 방법이 늘어난다.</li>
+<li>방향: <b>집을 한 단계씩 키우고, 밤마다 지킨다.</b> 방어 물건은 직접 만들어 직접 놓는다.</li>
+<li>2026-12-12 결정: 싸움 없는 "달래기와 재우기", 못 막아도 잃는 것 없음.</li>
 </ul>
 
-<h2>■ 놀이 고리</h2>
-<div class="flow"><div><b>① 낮: 모은다</b>재료를 캐고 준비물을 만든다(문제)</div><div><b>② 저녁: 준비한다</b>방어 칸에 등불, 울타리, 종을 둔다</div><div><b>③ 밤: 지킨다</b>콩콩이 물결 3번. 2~3분</div><div class="s"><b>④ 아침: 받는다</b>집 온기가 남은 만큼 재료 선물</div></div>
+<h2>■ 놀이 고리 <span class="st ok">구현됨</span></h2>
+<div class="flow"><div><b>① 낮: 만든다</b>울타리, 졸음 등불, 종을 작업대에서 제작(문제)</div><div><b>② 놓는다</b>집 양옆 땅에 직접 설치</div><div><b>③ 밤: 지킨다</b>물결 3번. 친구를 눌러 달랜다</div><div class="s"><b>④ 아침: 받는다</b>온기가 남은 만큼 선물</div></div>
 
-<h2>■ 집 키우기 <span class="st new">기획</span></h2>
+<h2>■ 집 키우기 <span class="st ok">구현됨</span></h2>
 <div class="tw"><table>
-<tr><th>단계</th><th>이름</th><th>필요한 것</th><th>열리는 것</th><th>도형 과제</th></tr>
-<tr><td>1</td><td>오두막</td><td>지금의 미션 6</td><td>밤 지키기 맛보기(물결 1번)</td><td>좌우 거울</td></tr>
-<tr><td>2</td><td>벽돌집</td><td>돌벽돌 12, 나무판 10, 유리 2</td><td>방어 칸 2개</td><td>좌우 거울, 칸 수 늘어남</td></tr>
-<tr><td>3</td><td>2층집</td><td>돌벽돌 20, 유리 4, 등불 1</td><td>방어 칸 4개, 등불 탑</td><td>위아래 거울</td></tr>
-<tr><td>4</td><td>공방 탑</td><td>돌벽돌 30, 유리 6, 수정 3</td><td>방어 칸 6개, 친구 초소</td><td>반 바퀴 돌리기</td></tr>
+<tr><th>단계</th><th>이름</th><th>놓는 칸</th><th>재료</th><th>온기</th></tr>
+<tr><td>1</td><td>오두막 (미션 6)</td><td>18칸</td><td>돌벽돌, 나무판, 유리</td><td>6</td></tr>
+<tr><td>2</td><td>곁방 (미션 9)</td><td>10칸</td><td>돌벽돌 4, 유리 2, 나무판 4</td><td>8</td></tr>
+<tr><td>3</td><td>2층 (미션 10)</td><td>16칸</td><td>돌벽돌 4, 유리 2, 나무판 10</td><td>10</td></tr>
+<tr><td>4</td><td>공방 탑 (미션 11)</td><td>10칸</td><td>돌벽돌 4, 유리 2, 나무판 3, 등불 1</td><td>12</td></tr>
 </table></div>
 <ul class="m">
-<li>키우는 방법은 지금과 같다. 설계도의 반만 보이고, 나머지를 맞춰 놓는다.</li>
-<li>단계가 오를 때마다 집 모양이 바뀌어 눈에 보인다.</li>
-<li>수치는 모두 가정값. 한 단계에 하루이틀 걸리도록 맞춘다.</li>
+<li>설계도는 왼쪽 반만 보이고, 오른쪽은 거울처럼 맞춰 놓는다.</li>
+<li>2층부터는 손이 닿지 않는다. <b>사다리</b>를 벽에 붙여 올라간다.</li>
+<li>집이 클수록 온기가 넉넉하고, 오는 친구도 조금 늘어난다.</li>
 </ul>
 
-<h2>■ 밤 지키기 <span class="st new">기획</span></h2>
+<h2>■ 밤 지키기 <span class="st ok">구현됨</span></h2>
 <h3>▶ 규칙</h3>
 <ul class="m">
-<li>콩콩이가 양쪽에서 <b>장난치러</b> 걸어온다. 집에 닿으면 집의 "온기"가 조금 줄어든다.</li>
-<li>물결 3번을 넘기면 끝. 온기가 0이 되어도 <b>집은 부서지지 않는다.</b> 아침 선물만 줄어든다.</li>
-<li>모모가 다가가 누르면 달래기 문제 1개. 맞히면 콩콩이가 친구가 되어 돌아간다.</li>
-<li>문제가 떠 있는 동안 밤은 멈춘다. 시간 압박 없음.</li>
-<li>"그냥 자기"로 밤을 건너뛸 수 있다. 하고 싶을 때만 한다.</li>
+<li>밤이 되면 "밤 지키기"와 "그냥 자기" 중에 고른다. 메뉴에서 언제든 시작할 수도 있다.</li>
+<li>친구들이 양쪽에서 걸어온다. 집에 닿으면 장난을 치고 온기가 줄어든다.</li>
+<li>모모가 친구를 누르면 문제 1개. 맞히면 친구가 되어 돌아간다. 문제 중에는 밤이 멈춘다.</li>
+<li>물결 3번. 한 번에 화면에 3마리까지. 온기가 0이 되어도 <b>집은 그대로</b>, 선물만 줄어든다.</li>
+<li>하루 문제 수를 다 쓴 뒤에는 누르기만 해도 달래진다.</li>
 </ul>
-<h3>▶ 방어 칸에 두는 것</h3>
+<h3>▶ 만들어서 놓는 것</h3>
 <div class="tw"><table>
 <tr><th>물건</th><th>재료</th><th>하는 일</th><th>열리는 때</th></tr>
-<tr><td>🏮 졸음 등불</td><td>구리 2, 수정 1</td><td>가까이 온 콩콩이가 잠든다(몇 초)</td><td>2단계</td></tr>
-<tr><td>🚧 나무 울타리</td><td>나무판 3</td><td>길을 막아 늦춘다</td><td>2단계</td></tr>
-<tr><td>🔔 친구 종</td><td>구리 3</td><td>누르면 달랜 콩콩이가 도와주러 온다</td><td>3단계</td></tr>
-<tr><td>💜 친구 초소</td><td>달랜 콩콩이 5마리</td><td>친구 콩콩이가 한쪽을 지킨다</td><td>4단계</td></tr>
+<tr><td>🚧 나무 울타리 2개</td><td>나무판 3</td><td>친구가 4초 멈춘다(깡충이는 뛰어넘음)</td><td>집을 지은 뒤</td></tr>
+<tr><td>💤 졸음 등불</td><td>등불 1, 모래 2</td><td>가까이 오면 7초 잠든다. 두 번 자면 그냥 돌아간다</td><td>집을 지은 뒤</td></tr>
+<tr><td>🔔 친구 종</td><td>구리 3, 나무판 1</td><td>친구가 된 콩콩이가 와서 데려간다. 20초에 한 번</td><td>첫 밤을 지킨 뒤</td></tr>
+<tr><td>🏮 등불</td><td>구리 2, 수정 1</td><td>반짝이가 구경하다 돌아간다</td><td>처음부터</td></tr>
+<tr><td>🧱 블록 벽</td><td>아무 블록 3칸 높이</td><td>못 넘고 5초 뒤 돌아간다(깡충이는 5칸)</td><td>처음부터</td></tr>
 </table></div>
-<h3>▶ 콩콩이 종류</h3>
-<ul class="m">
-<li>보통 콩콩이: 천천히 걸어온다. 계산 문제.</li>
-<li>깡충 콩콩이: 울타리를 뛰어넘는다. 규칙 문제.</li>
-<li>대장 콩콩이: 마지막 물결에 1마리. 추론 문제 2개. 달래면 큰 선물.</li>
-</ul>
+<h3>▶ 밤 친구 5종</h3>
+<div class="tw"><table>
+<tr><th>친구</th><th>특징</th><th>달랠 때 문제</th><th>나오는 때</th></tr>
+<tr><td>콩콩이 (보라)</td><td>천천히 걷는다</td><td>계산 복습</td><td>첫 밤부터</td></tr>
+<tr><td>깡충이 (초록, 긴 귀)</td><td>빠르고 울타리를 뛰어넘는다</td><td>규칙</td><td>둘째 밤부터</td></tr>
+<tr><td>반짝이 (하늘색, 불빛 더듬이)</td><td>등불 빛을 좋아한다</td><td>묶음</td><td>셋째 밤부터</td></tr>
+<tr><td>뚱이 (주황, 넓은 몸)</td><td>느리지만 졸지 않는다. 온기 2. 달래면 구리 선물</td><td>구구단</td><td>넷째 밤 또는 2층집부터</td></tr>
+<tr><td>대장 콩콩이 (왕관)</td><td>크고 느리다. 온기 3. 문제 2개</td><td>구구단</td><td>셋째 밤부터, 곁방 이상일 때 마지막 물결</td></tr>
+</table></div>
 
 <h2>■ 지키는 기준</h2>
 <ul class="m">
-<li>싸움, 무기, 체력, 죽음 없음. "물리치기"가 아니라 "달래기와 재우기".</li>
-<li>한 번에 화면에 3마리까지. 한 밤 2~3분. 하루 1~2번.</li>
-<li>잃는 것 없음. 못 막아도 지은 것은 그대로.</li>
-<li>우리 그림과 이름만 쓴다. 다른 게임의 캐릭터, 화면, 이름을 가져오지 않는다.</li>
+<li>싸움, 무기, 체력, 죽음 없음. 잃는 것 없음.</li>
+<li>시간 압박 없음. 문제를 푸는 동안 모두 멈춘다.</li>
+<li>우리 그림과 이름만 쓴다.</li>
 </ul>
-<p class="note">※ 연준이는 집중이 흩어지기 쉬워, 실패 벌이 크면 금방 그만두거나 화를 낼 수 있다. 그래서 "지면 끝"이 아니라 "잘 지킬수록 더 받는" 구조로 잡았다.</p>
 
 <h2>■ 별</h2>
 <ul class="m">
-<li>집 단계마다 처음 한 번(3회). 밤 지키기는 첫 성공 한 번, 대장 달래기 한 번.</li>
-<li>매일 밤 지키기에는 별을 주지 않는다(게임 재료만). 별을 위해 반복하는 일을 막는다.</li>
-<li><span class="x">※ 서버의 미션 목록에 새 항목을 더하고 함수를 다시 배포해야 한다.</span></li>
+<li>미션 7~12에 한 번씩. 매일 밤 지키기에는 별이 없다(게임 재료만).</li>
+<li><span class="x">※ 서버 함수(family-action)를 다시 배포해야 미션 7~12의 별이 나간다.</span></li>
 </ul>
 
-<h2>■ 만드는 순서</h2>
-<div class="tw"><table>
-<tr><th>차례</th><th>내용</th><th>크기</th></tr>
-<tr><td>1차</td><td>집 2단계 키우기, 밤 준비 창, 밤 지키기 기본(보통 콩콩이, 등불, 울타리)</td><td>중간</td></tr>
-<tr><td>2차</td><td>집 3~4단계, 종과 친구 초소, 깡충 콩콩이와 대장</td><td>중간</td></tr>
-<tr><td>3차</td><td>별 연결(서버), 수치 조정, 컴퓨터용 타자 주문</td><td>작음</td></tr>
-</table></div>
-
-<h2>■ 정해 주실 것 <span class="st wait">결정 대기</span></h2>
-<div class="ask"><ul class="m">
-<li>① 분위기: "달래기와 재우기"(권장)로 갈지, 물총이나 눈덩이처럼 맞히는 재미를 조금 넣을지.</li>
-<li>② 못 막았을 때: 아침 선물만 줄어듦(권장), 또는 집 블록 몇 개가 어질러져 다시 놓기.</li>
-<li>③ 순서: 1차부터 바로 만들지.</li>
-</ul></div>
+<h2>■ 아직 안 한 것 <span class="st new">기획</span></h2>
+<ul class="m">
+<li>친구 초소(친구 콩콩이가 한쪽을 지킴), 밤 준비 창.</li>
+<li>위아래 거울, 돌리기 설계도(지금은 모두 좌우 거울).</li>
+<li>연준이가 실제로 해 본 뒤의 수치 조정(친구 수, 빠르기, 온기).</li>
+<li>컴퓨터용 타자 주문.</li>
+</ul>
 <nav class="foot"><span><a href="05_typing_v1.html">◀ 05 한글 타자 공방</a></span><a href="index.html">▣ 목차</a><span><a href="07_2d_3d_v1.html">07 화면 방식 검토 (2D와 3D) ▶</a></span></nav>
 </div></body></html>

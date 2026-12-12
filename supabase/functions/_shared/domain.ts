@@ -141,6 +141,7 @@ export const AUTO_SENDER = '칭찬 별나라';
  *  Must match the published game (tests/island-server.test.mjs compares them with games/island). */
 export const ISLAND_QUESTS: Readonly<Record<string, string>> = {
   'island-q01':'나무를 캐자','island-q02':'나무 곡괭이 만들기','island-q03':'돌을 캐자','island-q04':'다리를 놓자','island-q05':'돌 곡괭이 만들기','island-q06':'모모의 집 짓기',
+  'island-q07':'집 지킬 준비','island-q08':'첫 밤 지키기','island-q09':'집 키우기 · 곁방','island-q10':'집 키우기 · 2층','island-q11':'집 키우기 · 공방 탑','island-q12':'대장 콩콩이 달래기',
   'island-t01':'타자 공방 · 기본 자리 · 왼손','island-t02':'타자 공방 · 기본 자리 · 오른손','island-t03':'타자 공방 · 윗줄','island-t04':'타자 공방 · 아랫줄','island-t05':'타자 공방 · 받침 낱말','island-t06':'타자 공방 · 윗글쇠 글자','island-t07':'타자 공방 · 짧은 문장',
 };
 /** Island quests paid without a guardian per Korean day (plan 05); later ones wait in "확인할 별". */

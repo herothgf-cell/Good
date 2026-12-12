@@ -1,8 +1,8 @@
 // 모모의 블록 섬의 규칙(화면 없이): 지형, 문제, 한글 글쇠, 퀘스트, 저장.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {W,H,T,TILE,ITEMS,SPAWN,BENCH_X,DESK_X,generate,surface,bridgePlan,housePlan,planDone,planCount,planNeeds,canMine,mineTime,canPlace,afterMine,diff,applyDiff} from '../games/island/js/world.js';
-import {CALC_LEVELS,calcProblem,bundleProblem,patternProblem,labelProblem,reviewProblem,check,nextKind,remainingToday,countProblem,dayKey,josa,LABELS,DAILY_LIMIT} from '../games/island/js/problems.js';
+import {W,H,T,TILE,ITEMS,SPAWN,BENCH_X,DESK_X,generate,surface,bridgePlan,housePlan,growPlan,HOUSE_CX,planDone,planCount,planNeeds,canMine,mineTime,canPlace,afterMine,diff,applyDiff} from '../games/island/js/world.js';
+import {timesProblem,CALC_LEVELS,calcProblem,bundleProblem,patternProblem,labelProblem,reviewProblem,check,nextKind,remainingToday,countProblem,dayKey,josa,LABELS,DAILY_LIMIT} from '../games/island/js/problems.js';
 import {strokes,partial,jamoOf,hit,LESSONS,round,score,KEYS,SHIFT} from '../games/island/js/hangul.js';
 import {QUESTS,RECIPES,activeQuest,questProgress,canCraft,craft} from '../games/island/js/quests.js';
 import {parse,fresh,load,store} from '../games/island/js/save.js';
@@ -160,7 +160,9 @@ test('quests come in order and can all be finished with the recipes',()=>{
   const done=[];
   for(const q of QUESTS){
     if(q.id==='island-q02')ctx.pick=1;if(q.id==='island-q03')ctx.mined.stone=8;if(q.id==='island-q05')ctx.pick=2;
-    if(q.plan){const cells=q.plan==='bridge'?bridgePlan():housePlan().cells;for(const c of cells)grid[c.y*W+c.x]=c.t;}
+    if(q.plan){const cells=q.plan==='bridge'?bridgePlan():q.plan==='house'?housePlan().cells:growPlan(Number(q.plan.slice(5))).cells;for(const c of cells)grid[c.y*W+c.x]=c.t;}
+    if(q.id==='island-q07'){grid[20*W+HOUSE_CX-7]=T.FENCE;grid[20*W+HOUSE_CX+7]=T.FENCE;grid[20*W+HOUSE_CX+8]=T.SNOOZE;}
+    if(q.id==='island-q08')ctx.nights=1;if(q.id==='island-q12')ctx.boss=1;
     assert.equal(questProgress(q,ctx).done,true,q.id);done.push(q.id);
   }
   assert.equal(activeQuest(done),null);
@@ -184,9 +186,9 @@ test('a broken or foreign save becomes a new island, and a good one survives a r
   const s=fresh();s.inv={wood:3,nope:9,plank:-2};s.pick=7;s.done=['island-q01','x','island-q01'];s.starQueue=['island-q01','island-t01','chapter-01'];
   s.settings={calc:'C9',limit:99,english:false,sound:false};s.hidden={item:'wood',n:3};s.typing={t01:{speed:120,accuracy:95,clear:true},bad:{}};
   const back=parse(JSON.stringify(s));
-  assert.deepEqual(back.inv,{wood:6},'hidden blocks come back with the save');assert.equal(back.pick,2);
+  assert.deepEqual(back.inv,{wood:6},'hidden blocks come back with the save');assert.equal(back.pick,3);
   assert.deepEqual(back.done,['island-q01']);assert.deepEqual(back.starQueue,['island-q01','island-t01']);
-  assert.deepEqual(back.settings,{calc:'C3',pattern:2,limit:30,english:false,sound:false,hint:false});
+  assert.deepEqual(back.settings,{calc:'C3',pattern:2,times:true,limit:30,english:false,sound:false,hint:false});
   assert.deepEqual(back.typing,{t01:{speed:120,accuracy:95,clear:true}});assert.equal(back.hidden,null);
   const box=new Map(),storage={getItem:k=>box.get(k)??null,setItem:(k,v)=>box.set(k,v)};
   assert.equal(store(storage,back),true);assert.deepEqual(load(storage),back);
@@ -236,4 +238,50 @@ test('an old save with only a pickaxe level becomes owned, equipped pickaxes',()
   assert.equal(back.gear.tool,null,'a pickaxe taken off stays off');assert.equal(back.gear.head,'helmet');assert.equal(back.gear.feet,null);
   assert.deepEqual(back.owned,['pick1','pick2','helmet']);assert.deepEqual(back.bar,[null,'plank',null,null,null]);
   assert.deepEqual(parse(JSON.stringify(back)),back);
+});
+
+test('house growth plans stack on the first house, mirror left and right, and can be built from recipes',async()=>{
+  const first=new Set(housePlan().cells.map(c=>c.x+','+c.y)),seen=new Set(first),made=new Set(RECIPES.flatMap(r=>Object.keys(r.out??{})));
+  for(const level of [2,3,4]){
+    const plan=growPlan(level);assert.ok(plan.cells.length>=6,`level ${level}`);
+    for(const c of plan.cells){
+      const key=c.x+','+c.y;assert.ok(!seen.has(key),`level ${level} reuses ${key}`);seen.add(key);
+      if(c.half==='left')assert.ok(plan.cells.some(o=>o.half==='right'&&o.y===c.y&&o.t===c.t&&o.x-HOUSE_CX===HOUSE_CX-c.x),'mirror cell');
+      assert.ok(c.y<=20&&c.y>=5&&surface(c.x)===21,'on the flat house ground');
+    }
+    for(const item of Object.keys(planNeeds(plan.cells)))assert.ok(made.has(item),`${item} has a recipe`);
+  }
+  for(const id of ['ladder','fence','snooze','bell'])assert.ok(made.has(id)&&ITEMS[id].place&&!TILE[ITEMS[id].place].solid,id);
+});
+test('night defense waves grow gently, never crowd, and the morning gift never takes anything away',async()=>{
+  const {MOBS,WAVES,wavePlan,warmth,reward,houseLevel}=await import('../games/island/js/defense.js');
+  assert.deepEqual(wavePlan(0,1),[['kong'],['kong','kong'],['kong','kong','kong']],'the first night only has the plain friend');
+  for(let nights=0;nights<8;nights++)for(let level=1;level<=4;level++){
+    const waves=wavePlan(nights,level);assert.equal(waves.length,WAVES);
+    for(const w of waves){assert.ok(w.length>=1&&w.length<=6);for(const k of w)assert.ok(MOBS[k],k);}
+    assert.equal(waves.flat().includes('boss'),nights>=2&&level>=2);
+    for(const warm of [0,1,warmth(level)]){const gift=reward(warm,warmth(level),level);for(const [k,n] of Object.entries(gift)){assert.ok(ITEMS[k]);assert.ok(n>0);}}
+  }
+  assert.ok(new Set(wavePlan(4,3).flat()).size>=4,'later nights bring several kinds');
+  assert.equal(houseLevel([]),0);assert.equal(houseLevel(['island-q06','island-q09']),2);
+  for(const m of Object.values(MOBS))assert.ok(['calc','pattern','bundle','times'].includes(m.prob));
+});
+test('bundle problems can be solved by hand, and times tables start from meaning at 2',()=>{
+  const r=rng(11),views=new Set();
+  for(let i=0;i<200;i++){
+    const b=bundleProblem(r);views.add(b.view??'read');assert.equal(b.n,b.tens*10+b.ones);
+    assert.equal(b.answer,b.view==='tie'?b.tens:b.n);assert.ok(b.ones>=1&&b.ones<=9);
+  }
+  assert.deepEqual([...views].sort(),['build','read','tie']);
+  for(let i=0;i<60;i++){const p=timesProblem(2,0,r);assert.equal(p.dan,2);assert.equal(p.stage,0);assert.equal(p.answer,2*p.k);assert.match(p.equation,/^2( \+ 2)+ = □$/);assert.deepEqual(p.pic,{groups:p.k,per:2});}
+  const kinds=new Set();
+  for(let i=0;i<200;i++){
+    const p=timesProblem(4,i%14,r);assert.ok(p.dan>=2&&p.dan<=4);kinds.add(p.view??'keypad'+p.stage);
+    if(p.view==='make'){assert.equal(p.answer,p.k);assert.equal(p.total,p.dan*p.k);}
+    else if(p.view==='pattern'){assert.ok(p.choices.includes(p.answer));assert.equal(new Set(p.choices).size,3);assert.equal(Number(p.answer)%p.dan,0);}
+    else assert.equal(p.answer,p.dan*p.k);
+    assert.ok(check(p,p.answer));assert.equal(p.hint.length,2);
+  }
+  assert.deepEqual([...kinds].sort(),['keypad0','keypad2','make','pattern']);
+  assert.equal(timesProblem(99,0,r).dan<=9,true);assert.equal(timesProblem(-3,0,r).dan,2);
 });

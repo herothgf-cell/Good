@@ -10,15 +10,15 @@
 <a href="01_core_v1.html"><span class="num">01</span><span><b>놀이 뼈대</b><span class="d">돌아다니기, 캐기, 만들기, 짓기, 낮과 밤, 물</span></span><span class="tag">구현됨</span></a>
 <a href="02_bag_gear_v1.html"><span class="num">02</span><span><b>가방과 장비</b><span class="d">가방 화면, 직접 장착, 든 도구 표시</span></span><span class="tag">구현됨</span></a>
 <a href="03_quest_guide_v1.html"><span class="num">03</span><span><b>미션과 길 안내</b><span class="d">미션 6개, 가는 방향 화살표, 설계도</span></span><span class="tag">구현됨</span></a>
-<a href="04_problems_v1.html"><span class="num">04</span><span><b>게임 속 문제</b><span class="d">계산, 묶음(그림), 규칙, 영어 이름표</span></span><span class="tag">구현됨</span></a>
+<a href="04_problems_v1.html"><span class="num">04</span><span><b>게임 속 문제</b><span class="d">계산, 묶음(직접 묶기), 구구단, 규칙, 영어 이름표</span></span><span class="tag">구현됨</span></a>
 <a href="05_typing_v1.html"><span class="num">05</span><span><b>한글 타자 공방</b><span class="d">컴퓨터 전용 타자 연습 7단계</span></span><span class="tag">구현됨</span></a>
-<a href="06_house_defense_v1.html"><span class="num">06</span><span><b>집 키우기와 밤 지키기</b><span class="d">집 4단계 업그레이드, 밤에 집을 지키는 놀이</span></span><span class="tag">기획</span></a>
-<a href="07_2d_3d_v1.html"><span class="num">07</span><span><b>화면 방식 검토 (2D와 3D)</b><span class="d">3D로 바꿀지 따져 보고 권하는 방향</span></span><span class="tag">결정 대기</span></a>
+<a href="06_house_defense_v1.html"><span class="num">06</span><span><b>집 키우기와 밤 지키기</b><span class="d">집 4단계 업그레이드, 밤에 집을 지키는 놀이</span></span><span class="tag">일부 구현</span></a>
+<a href="07_2d_3d_v1.html"><span class="num">07</span><span><b>화면 방식 검토 (2D와 3D)</b><span class="d">3D로 바꿀지 따져 본 결과. 2D 유지로 결정</span></span><span class="tag">구현됨</span></a>
 </div>
 
 <h2>■ 한눈에</h2>
 <div class="tw"><table class="imgs">
-<tr><td><span class="k in">인게임</span><a href="img/in_world.jpg"><img src="img/in_world.jpg" alt="지금의 섬" loading="lazy"></a><b>지금의 섬</b><span>캐고, 만들고, 짓는다</span></td><td><span class="k in">인게임</span><a href="img/in_bag.jpg"><img src="img/in_bag.jpg" alt="가방과 장비" loading="lazy"></a><b>가방과 장비</b><span>직접 장착</span></td><td><span class="k in">인게임</span><a href="img/in_arrow_edge.jpg"><img src="img/in_arrow_edge.jpg" alt="길 안내" loading="lazy"></a><b>길 안내</b><span>가는 방향 화살표</span></td><td><span class="k mock">시안</span><a href="img/mock_defense.jpg"><img src="img/mock_defense.jpg" alt="다음: 밤 지키기" loading="lazy"></a><b>다음: 밤 지키기</b><span>집을 키우고 지킨다</span></td></tr>
+<tr><td><span class="k in">인게임</span><a href="img/in_world.jpg"><img src="img/in_world.jpg" alt="지금의 섬" loading="lazy"></a><b>지금의 섬</b><span>캐고, 만들고, 짓는다</span></td><td><span class="k in">인게임</span><a href="img/in_bag.jpg"><img src="img/in_bag.jpg" alt="가방과 장비" loading="lazy"></a><b>가방과 장비</b><span>직접 장착</span></td><td><span class="k in">인게임</span><a href="img/in_arrow_edge.jpg"><img src="img/in_arrow_edge.jpg" alt="길 안내" loading="lazy"></a><b>길 안내</b><span>가는 방향 화살표</span></td><td><span class="k in">인게임</span><a href="img/in_defense.jpg"><img src="img/in_defense.jpg" alt="밤 지키기" loading="lazy"></a><b>밤 지키기</b><span>집을 키우고 지킨다</span></td></tr>
 </table></div>
 
 <h2>■ 2026-12-12에 고친 것 (dev)</h2>
@@ -32,12 +32,17 @@
 <tr><td>"그대로 제작하기" 제거</td><td>없앴다. 닫으면 만들어지지 않는다</td><td><a href="01_core_v1.html">01</a></td></tr>
 </table></div>
 
-<h2>■ 정해 주실 것</h2>
-<div class="ask"><ul class="m">
-<li>① 집 지키기의 분위기와 못 막았을 때의 결과. <a href="06_house_defense_v1.html">06</a></li>
-<li>② 2D 유지(권장)인지 3D 맛보기를 해 볼지. <a href="07_2d_3d_v1.html">07</a></li>
-<li>③ 집 키우기 1차를 바로 만들지.</li>
-</ul></div>
+<h2>■ 2026-12-12에 더한 것 (dev, 둘째 묶음)</h2>
+<div class="tw"><table>
+<tr><th>정해 주신 것</th><th>만든 내용</th><th>쪽</th></tr>
+<tr><td>집 키우기와 밤 지키기</td><td>집 4단계, 밤 지키기 물결 3번, 미션 7~12</td><td><a href="06_house_defense_v1.html">06</a></td></tr>
+<tr><td>방어 물건을 만들어 설치</td><td>나무 울타리, 졸음 등불, 친구 종. 땅에 직접 놓는다</td><td><a href="06_house_defense_v1.html">06</a></td></tr>
+<tr><td>몬스터 다양화</td><td>밤 친구 5종(콩콩이, 깡충이, 반짝이, 뚱이, 대장)</td><td><a href="06_house_defense_v1.html">06</a></td></tr>
+<tr><td>위로 쌓기, 제작 다양화</td><td>사다리, 구리 곡괭이</td><td><a href="01_core_v1.html">01</a></td></tr>
+<tr><td>묶음을 직접 조작</td><td>10개씩 묶기, 묶음과 낱개 담기</td><td><a href="04_problems_v1.html">04</a></td></tr>
+<tr><td>구구단 2단부터 개념으로</td><td>묶음 그림, 접시 놓기, 뛰어 세기, 곱셈식 순서</td><td><a href="04_problems_v1.html">04</a></td></tr>
+<tr><td>2D 유지, 깊이감</td><td>먼 언덕 배경</td><td><a href="07_2d_3d_v1.html">07</a></td></tr>
+</table></div>
 
 <h2>■ 표시</h2>
 <div class="tw"><table>

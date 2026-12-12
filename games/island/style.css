@@ -155,3 +155,13 @@ body.test #hotbar{bottom:max(26px,calc(env(safe-area-inset-bottom) + 26px))}
 .bag-grid .cell.new{border-color:#d99a2b;background:#fff3c4;animation:pulse 1s infinite}
 .round{position:relative}
 .round .badge{position:absolute;right:-4px;bottom:-4px;min-width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:#fff3c4;border:2px solid #d99a2b;font-size:12px;line-height:1}
+/* 직접 만지는 문제: 묶기, 담기, 접시 놓기 */
+.bundle-pic button.ten{font:inherit;cursor:pointer}
+.loose{display:flex;flex-wrap:wrap;gap:2px 3px;justify-content:center;max-width:250px;margin:6px auto;padding:6px;border:2px dashed #d9cfb8;border-radius:10px;min-height:34px}
+.loose i,.group-pic i{font-style:normal;font-size:16px;line-height:1.2;width:20px;text-align:center}
+.count{text-align:center;margin:6px 0;font-weight:700;color:#5a4a2f}.count b{font-size:20px;color:#b8651a}
+.manip{justify-content:center}.manip.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.equation.target{font-size:44px;margin:4px 0}
+.group-pic{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0 2px;min-height:44px}
+.group-pic .plate{display:grid;grid-template-columns:repeat(3,auto);gap:1px;padding:4px 6px;border-radius:12px;background:#fff3c4;border:2px solid #d99a2b;align-content:center}
+.group-pic .plate.none{display:block;background:none;border-style:dashed;border-color:#d9cfb8;color:#8a7a5a;font-size:14px;padding:10px 14px}

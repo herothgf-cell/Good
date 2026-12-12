@@ -1,6 +1,6 @@
 // 모모의 블록 섬: 지형 데이터와 규칙. 화면과 무관한 순수 모듈이라 Node 테스트에서 그대로 불러 쓴다.
 export const W=120,H=44;
-export const T={AIR:0,GRASS:1,DIRT:2,STONE:3,TRUNK:4,LEAF:5,SAND:6,WATER:7,COPPER:8,CRYSTAL:9,PLANK:10,BRICK:11,BENCH:12,BEDROCK:13,DESK:14,LAMP:15,GLASS:16};
+export const T={AIR:0,GRASS:1,DIRT:2,STONE:3,TRUNK:4,LEAF:5,SAND:6,WATER:7,COPPER:8,CRYSTAL:9,PLANK:10,BRICK:11,BENCH:12,BEDROCK:13,DESK:14,LAMP:15,GLASS:16,LADDER:17,FENCE:18,SNOOZE:19,BELL:20};
 /** solid: 몸이 막힘. hard: 캐는 데 걸리는 초. drop: 얻는 재료. tool: 필요한 곡괭이 단계. */
 export const TILE={
   [T.AIR]:{name:'빈칸',solid:false},
@@ -20,11 +20,16 @@ export const TILE={
   [T.DESK]:{name:'타자 책상',solid:false},
   [T.LAMP]:{name:'등불',solid:false,hard:.2,drop:'lamp',tool:0},
   [T.GLASS]:{name:'유리',solid:true,hard:.3,drop:'glass',tool:0},
+  [T.LADDER]:{name:'사다리',solid:false,hard:.2,drop:'ladder',tool:0},
+  [T.FENCE]:{name:'나무 울타리',solid:false,hard:.3,drop:'fence',tool:0},
+  [T.SNOOZE]:{name:'졸음 등불',solid:false,hard:.2,drop:'snooze',tool:0},
+  [T.BELL]:{name:'친구 종',solid:false,hard:.2,drop:'bell',tool:0},
 };
 export const ITEMS={
   wood:{name:'나무',icon:'🪵'},stone:{name:'돌',icon:'🪨'},dirt:{name:'흙',icon:'🟫',place:T.DIRT},sand:{name:'모래',icon:'🟨',place:T.SAND},
   copper:{name:'구리',icon:'🟠'},crystal:{name:'수정',icon:'💎'},plank:{name:'나무판',icon:'🟧',place:T.PLANK},brick:{name:'돌벽돌',icon:'🧱',place:T.BRICK},
   glass:{name:'유리',icon:'🔷',place:T.GLASS},lamp:{name:'등불',icon:'🏮',place:T.LAMP},
+  ladder:{name:'사다리',icon:'🪜',place:T.LADDER},fence:{name:'나무 울타리',icon:'🚧',place:T.FENCE},snooze:{name:'졸음 등불',icon:'💤',place:T.SNOOZE},bell:{name:'친구 종',icon:'🔔',place:T.BELL},
 };
 export const SEA=22;          // 물이 시작하는 줄
 export const SPAWN={x:32.5,y:19};
@@ -115,6 +120,24 @@ export function housePlan(){
     cells.push({x:cx-d,y,t,half:'left'});cells.push({x:cx+d,y,t,half:'right'});
   }));
   return {cells,axis:cx};
+}
+/**
+ * 집 키우기 설계도 (2~4단계). 1단계 집 위와 옆에 덧붙인다. 좌우가 같은 모양이라 왼쪽 반만 보여 준다.
+ * 2단계 곁방: 양옆으로 한 칸 방. 3단계 2층: 지붕 위에 방 하나. 4단계 공방 탑: 꼭대기 탑과 등불.
+ */
+const GROW={
+  2:[[5,20,T.BRICK],[5,19,T.GLASS],[5,18,T.BRICK],[4,17,T.PLANK],[5,17,T.PLANK]],
+  3:[[3,16,T.BRICK],[3,15,T.GLASS],[3,14,T.BRICK],[0,13,T.PLANK],[1,13,T.PLANK],[2,13,T.PLANK],[3,13,T.PLANK],[0,12,T.PLANK],[1,12,T.PLANK]],
+  4:[[1,11,T.BRICK],[1,10,T.GLASS],[1,9,T.BRICK],[0,8,T.PLANK],[1,8,T.PLANK],[0,7,T.LAMP]],
+};
+export const HOUSE_CX=HOUSE_X+4;
+export function growPlan(level){
+  const cells=[];
+  for(const [d,y,t] of GROW[level]??[]){
+    if(d===0){cells.push({x:HOUSE_CX,y,t,half:'mid'});continue;}
+    cells.push({x:HOUSE_CX-d,y,t,half:'left'});cells.push({x:HOUSE_CX+d,y,t,half:'right'});
+  }
+  return {cells,axis:HOUSE_CX,top:Math.min(...cells.map(c=>c.y))};
 }
 export function planDone(grid,cells){return cells.every(c=>grid[c.y*W+c.x]===c.t);}
 export function planCount(grid,cells){return cells.filter(c=>grid[c.y*W+c.x]===c.t).length;}

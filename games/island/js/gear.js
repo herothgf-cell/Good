@@ -5,6 +5,7 @@ export const SLOTS=[{id:'tool',name:'도구'},{id:'head',name:'머리'},{id:'bod
 export const GEAR={
   pick1:{slot:'tool',name:'나무 곡괭이',icon:'⛏️',pick:1,note:'돌을 캘 수 있어.'},
   pick2:{slot:'tool',name:'돌 곡괭이',icon:'⚒️',pick:2,note:'수정도 캐고, 더 빨리 캐.'},
+  pick3:{slot:'tool',name:'구리 곡괭이',icon:'🛠️',pick:3,note:'무엇이든 아주 빨리 캐.'},
   helmet:{slot:'head',name:'잠수 헬멧',icon:'🤿',breath:30,note:'물속에서 숨을 훨씬 오래 참아.'},
   apron:{slot:'body',name:'공방 앞치마',icon:'🦺',mine:.75,note:'블록을 더 빨리 캐.'},
   boots:{slot:'feet',name:'스프링 장화',icon:'🥾',jump:14.6,note:'더 높이 뛰어.'},
