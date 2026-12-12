@@ -64,16 +64,49 @@ export function calcProblem(level,rng=Math.random){
     text:op==='+'?`${josa(name,['을','를'])} ${a}개 캤고, ${b}개를 더 캤어. 모두 몇 개일까?`:`${josa(name,['이','가'])} ${a}개 있었는데 ${b}개를 썼어. 몇 개 남았을까?`,
     hint:calcHint(a,b,op)};
 }
-/** 묶어 세기: 10개 묶음과 낱개. 그림(pic)으로 함께 보여 준다. */
+/**
+ * 묶어 세기: 10개 묶음과 낱개. 아이가 직접 만져서 맞춘다.
+ * view 'tie': 흩어진 것을 10개씩 묶는다(답: 묶음 수). 'build': 묶음과 낱개를 담아 수를 만든다(답: 그 수).
+ * view 없음: 묶인 그림을 보고 모두 몇 개인지 센다.
+ */
 export function bundleProblem(rng=Math.random){
-  const tens=int(rng,2,6),ones=int(rng,1,9),n=tens*10+ones,[name,icon]=pick(rng,THINGS.slice(0,2));
-  const count=Array.from({length:tens},(_,i)=>(i+1)*10).join(', ');
-  if(rng()<.6)return {kind:'bundle',icon,tens,ones,answer:n,pic:{tens,ones,tied:true},equation:`10개 묶음 ${tens}개 + 낱개 ${ones}개 = □`,
+  const tens=int(rng,2,5),ones=int(rng,1,9),n=tens*10+ones,[name,icon]=pick(rng,THINGS.slice(0,2));
+  const count=Array.from({length:tens},(_,i)=>(i+1)*10).join(', '),r=rng();
+  if(r<.4)return {kind:'bundle',view:'tie',icon,tens,ones,n,answer:tens,equation:`${n}개 → 10개 묶음 □개, 낱개 ${ones}개`,
+    text:`${josa(name,['이','가'])} ${n}개 흩어져 있어. "10개 묶기"를 눌러서 묶을 수 있는 만큼 묶어 줘!`,
+    hint:[`10개가 모이면 묶음 하나야. 더 묶을 수 있는지 봐`,`${count} 까지 묶을 수 있어. 묶음은 ${tens}개, 남는 낱개는 ${ones}개`]};
+  if(r<.75)return {kind:'bundle',view:'build',icon,tens,ones,n,answer:n,equation:`10개 묶음 ${tens}개 + 낱개 ${ones}개 = □`,
+    text:`${josa(name,['이','가'])} ${n}개 필요해. 묶음(10개)과 낱개를 담아서 ${n}개를 만들어 줘!`,
+    hint:[`${n}의 앞 숫자 ${tens}은 묶음 수, 뒤 숫자 ${ones}은 낱개 수야`,`묶음 ${tens}개(${tens*10}개)와 낱개 ${ones}개를 담아 봐`]};
+  return {kind:'bundle',icon,tens,ones,n,answer:n,pic:{tens,ones,tied:true},equation:`10개 묶음 ${tens}개 + 낱개 ${ones}개 = □`,
     text:`${name} 묶음 하나에는 10개가 들어 있어. 그림의 ${josa(name,['은','는'])} 모두 몇 개일까?`,
     hint:[`묶음을 10씩 세어 봐: ${count}`,`낱개를 더해: ${tens*10} + ${ones} = ${n}`]};
-  return {kind:'bundle',icon,tens,ones,answer:tens,pic:{tens,ones,tied:false},equation:`${n}개 → 10개 묶음 □개, 낱개 ${ones}개`,
-    text:`${josa(name,['을','를'])} ${n}개 모았어. 한 줄에 10개씩 놓았어. 10개가 꽉 찬 줄(묶음)은 몇 개일까?`,
-    hint:[`10개가 꽉 찬 줄만 세어 봐`,`${count} 까지 꽉 찼어. 그래서 묶음은 ${tens}개`]};
+}
+/**
+ * 구구단: 2단부터, 뜻을 먼저 익힌다. solved는 지금 단에서 맞힌 횟수.
+ * 0~2번: 같은 수 묶음 그림을 보고 거듭 더하기. 3~5번: 접시를 직접 놓아 만들기, 뛰어 세기.
+ * 6번부터: 곱셈식(그림과 함께). 앞 단은 가끔 다시 나온다.
+ */
+export const TIMES_PASS=12;
+export function timesProblem(dan=2,solved=0,rng=Math.random){
+  dan=Math.max(2,Math.min(9,Math.floor(dan)||2));
+  let d=dan,stage=solved<3?0:solved<6?1:2;
+  if(dan>2&&rng()<.25){d=int(rng,2,dan-1);stage=2;}
+  const icon=pick(rng,['🍎','🪵','🪨','⭐','🐟']),k=stage===0?int(rng,2,5):stage===1?int(rng,2,6):int(rng,1,9),total=d*k;
+  const add=Array(k).fill(d).join(' + '),skip=Array.from({length:k},(_,i)=>d*(i+1)).join(', ');
+  const base={kind:'times',dan:d,k,icon,stage},end=n=>[1,3,6,7,8].includes(n%10); // 숫자를 읽었을 때 받침이 있는지
+  if(stage===0)return {...base,answer:total,pic:{groups:k,per:d},equation:`${add} = □`,
+    text:`${icon} ${d}개씩 ${k}묶음이 있어. 모두 몇 개일까?`,hint:[`${d}씩 뛰어 세어 봐: ${skip}`,`${add} = ${total}. 이걸 ${d} × ${k} 라고 써`]};
+  if(stage===1&&rng()<.6)return {...base,view:'make',answer:k,total,equation:`${d} × □ = ${total}`,
+    text:`한 접시에 ${icon} ${d}개씩! "접시 놓기"를 눌러서 모두 ${total}개가 되게 해 줘.`,hint:[`접시를 놓을 때마다 ${d}씩 늘어나: ${skip}`,`접시 ${k}개면 ${total}개야. ${d} × ${k} = ${total}`]};
+  if(stage===1){
+    const seq=Array.from({length:5},(_,i)=>d*(i+1)),hole=int(rng,2,4),answer=seq[hole];
+    const wrong=shuffle(rng,[answer+1,answer-1,answer+d+1,answer-2].filter(v=>v>0&&!seq.includes(v))).slice(0,2);
+    return {...base,view:'pattern',numbers:true,seq:seq.map((v,i)=>i===hole?null:String(v)),choices:shuffle(rng,[answer,...wrong]).map(String),answer:String(answer),
+      text:`${d}씩 뛰어 세고 있어. 빈칸에 들어갈 수는?`,hint:[`앞의 수에 ${d}${end(d)?'을':'를'} 더해 봐`,`${seq[hole-1]} + ${d} = ${answer}`]};
+  }
+  return {...base,answer:total,pic:k<=6?{groups:k,per:d}:null,equation:`${d} × ${k} = □`,
+    text:`${d} × ${k}${end(k)?'은':'는'} "${d}개씩 ${k}묶음"이야. 모두 몇 개일까?`,hint:[`${d}씩 ${k}번 뛰어 세어 봐: ${skip}`,`${add} = ${total}`]};
 }
 const RULES=[[0,1],[0,0,1],[0,1,1],[0,1,2]];
 const RULES4=[[0,0,1,1],[0,1,0,2],[0,1,2,1],[0,0,1,2],[0,1,2,2]];

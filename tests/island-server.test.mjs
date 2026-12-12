@@ -50,7 +50,7 @@ test('confirm mode and the shared daily cap behave like chapters',()=>{
 });
 test('only a child reports, and only quests the game has',()=>{
   const s=start();
-  code(()=>clear(s,'island-q07'),'INVALID_INPUT');
+  code(()=>clear(s,'island-q13'),'INVALID_INPUT');
   for(const bad of ['island-q00','island-t08','chapter-01','toString','__proto__','',null,3,{id:'island-q01'}])code(()=>clear(s,bad),'INVALID_INPUT');
   code(()=>act(s,{type:'game/quest-clear',questId:'island-q01'},'admin'),'FORBIDDEN');
   code(()=>act(s,{type:'game/quest-clear',questId:'island-q01'},'giver'),'FORBIDDEN');
