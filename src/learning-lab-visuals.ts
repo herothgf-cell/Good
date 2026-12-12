@@ -13,7 +13,7 @@ function calendar(year:number,month:number,day:number,targetDay?:number,targetMo
 }
 /** Exact visual quantities come exclusively from reviewed structured content. */
 export function renderLabVisual(v:LabVisual,hideWord=false,revealAnswer=false):string{
- if(v.kind==='pairs'||v.kind==='tiles'||v.kind==='lines'||v.kind==='blocks'||v.kind==='scene')return '';
+ if(v.kind==='pairs'||v.kind==='tiles'||v.kind==='lines'||v.kind==='blocks'||v.kind==='scene'||v.kind==='bundle-mat'||v.kind==='group-mat'||v.kind==='times')return '';
  if(v.kind==='word')return `<div class="lab-word-visual"><span aria-hidden="true">${e(v.icon)}</span>${hideWord?'':`<strong lang="en">${e(v.label)}</strong>`}</div>`;
  if(v.kind==='clock')return `<div class="lab-visual lab-clock-pair">${clock(v.hour,v.minute)}${v.endHour!==undefined&&v.endMinute!==undefined?`<span aria-hidden="true">→</span>${clock(v.endHour,v.endMinute)}`:''}</div>`;
  if(v.kind==='calendar'){

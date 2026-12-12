@@ -4,11 +4,13 @@
  * No timers and no speed anywhere: the level rules only look at how much help a set needed. */
 import type {LabStep,LabChoiceStep,LabNumberStep,LabOrderStep,LabVisual} from './learning-lab-content.ts';
 
-export type TrackId='math-ladder'|'math-shapes'|'math-rules'|'math-order'|'think-analogy'|'think-odd'|'think-matrix'|'think-symbol'|'think-clue'|'think-why';
+export type TrackId='math-ladder'|'math-bundle'|'math-times'|'math-shapes'|'math-rules'|'math-order'|'think-analogy'|'think-odd'|'think-matrix'|'think-symbol'|'think-clue'|'think-why';
 export type TrackGroup='calc'|'thinking'|'inference';
-export interface TrackInfo {group:TrackGroup;levels:number;start:number;levelNames:readonly string[];}
+export interface TrackInfo {group:TrackGroup;levels:number;start:number;levelNames:readonly string[];/** Questions in one set, when it is not the usual size of the group. */size?:number;}
 export const TRACKS:Readonly<Record<TrackId,TrackInfo>>=Object.freeze({
   'math-ladder':{group:'calc',levels:7,start:3,levelNames:['C1 두 자리 ± 한 자리','C2 두 자리 ± 한 자리 (받아올림·내림)','C3 두 자리 ± 두 자리','C4 두 자리 + 두 자리 (받아올림)','C5 두 자리 − 두 자리 (받아내림)','C6 섞기와 □ 찾기','C7 세 수 계산과 문장제']},
+  'math-bundle':{group:'calc',levels:6,start:3,size:4,levelNames:['묶음과 낱개로 수 만들기','낱개를 10개씩 묶기','묶어서 더하기 · 두 자리 + 한 자리','묶음 풀어 빼기 · 두 자리 − 한 자리','묶어서 더하기 · 두 자리 + 두 자리','묶음 풀어 빼기 · 두 자리 − 두 자리']},
+  'math-times':{group:'calc',levels:11,start:1,levelNames:['2단 · 2개씩 묶어 세기','2단 · 곱셈식으로 쓰기','5단','3단','4단','2~5단 섞기','6단','7단','8단','9단','2~9단 섞기']},
   'math-shapes':{group:'thinking',levels:7,start:1,levelNames:['같은 모양 찾기','보이는 블록 세기','돌려도 같은 모양','빈 곳에 맞는 조각','반 바퀴 돌린 모양','가려진 블록 세기','거울에 비친 모양']},
   'math-rules':{group:'thinking',levels:6,start:1,levelNames:['AB 반복','AAB 반복','가운데 빈칸','규칙 이어 놓기','같은 수만큼 커지기','두 가지 변화 번갈아']},
   'math-order':{group:'thinking',levels:6,start:1,levelNames:['일의 순서 3장','키 순서 · 단서 1개','일의 순서 4장','키 순서 · 단서 2개','일의 순서 5장','키 순서 · 섞인 단서']},
@@ -32,6 +34,18 @@ export type Art=
   |{t:'poly';cells:Cell[];color:ColorName;holes?:Cell[]}
   |{t:'person';face:string;name:string;wear:string[]}
   |{t:'text';v:string};
+/** Things the child moves with a finger (plan 03, hands-on). The client keeps the moving state; the server
+ * only ever checks the number that comes out of it.
+ * - bundle-mat `build`: empty mat, the child lays tens bundles and ones to make the number in the question.
+ * - bundle-mat `tie`: loose ones on the mat; ten of them put in the frame become one bundle. `add` tells how
+ *   many of the starting pieces belong to the second number of a sum (drawn in a second colour).
+ * - bundle-mat `take`: the child moves `take` pieces off the mat and unties a bundle when the ones run out.
+ * - group-mat: empty plates; the child fills each with `size` things.
+ * - times: `groups` rows of `size`; `aid` rows stay hidden until the first hint. */
+export type MatVisual=
+  |{kind:'bundle-mat';mode:'build'|'tie'|'take';tens:number;ones:number;take:number;add?:{tens:number;ones:number}}
+  |{kind:'group-mat';size:number;groups:number;icon:string;box:string}
+  |{kind:'times';size:number;groups:number;icon:string;aid:boolean};
 export type ThinkVisual=
   |{kind:'pairs';rows:[Art,Art|null][]}
   |{kind:'tiles';items:(Art|null)[];cols?:number}
@@ -443,6 +457,87 @@ function why(level:number,rng:Rng):Draft<LabChoiceStep> {
     think:{clues:[item.scene[1]],look:'그림에서 무슨 일이 일어났는지 먼저 말해 봐요.',walk:[`그림을 봐요. ${item.scene[1]}`,next?'바로 다음에 일어날 일을 생각해요.':'그렇게 되려면 앞에 무슨 일이 있어야 할까요?',item.right[1]]}});
 }
 
+// ───────────────────────── Bundles of ten: hands-on ─────────────────────────
+const tensOnes=(n:number)=>`10개 묶음 ${Math.floor(n/10)}개와 낱개 ${n%10}개`;
+function bundleStep(level:number,rng:Rng):Draft<LabNumberStep> {
+  const skillId=`math.bundle.l${level}`;
+  if(level===1){
+    const t=rng(1,5),o=rng(1,9),n=t*10+o;
+    return numeric(skillId,'수 만들기',`묶음과 낱개를 놓아서 ${josa(n,'을','를')} 만들어요.`,n,{visual:{kind:'bundle-mat',mode:'build',tens:0,ones:0,take:0},
+      hint:`${josa(n,'은','는')} ${tensOnes(n)}예요.`,explanation:`${tensOnes(n)}를 놓으면 ${josa(n,'이에요','예요')}.`,
+      think:{say:'묶음 하나에는 10개가 들어 있어요.',look:'앞의 숫자는 묶음의 수, 뒤의 숫자는 낱개의 수예요.',walk:[`${n}의 앞 숫자는 ${t}. 묶음을 ${t}개 놓아요.`,`뒤 숫자는 ${o}. 낱개를 ${o}개 놓아요.`,`${tensOnes(n)}.`]}});
+  }
+  if(level===2){
+    const n=rng(11,29),m=n%10===0?n+rng(1,9):n,t=Math.floor(m/10),o=m%10;
+    return numeric(skillId,'10개씩 묶기','낱개를 10개씩 묶어요. 모두 몇 개일까요?',m,{visual:{kind:'bundle-mat',mode:'tie',tens:0,ones:m,take:0},
+      hint:`묶음은 10씩 세고, 남은 낱개를 이어서 세어요. 묶음 ${t}개는 ${t*10}.`,explanation:`10개씩 묶으면 ${tensOnes(m)}. 그래서 ${m}개예요.`,
+      think:{say:'낱개를 눌러서 틀에 담아요. 10개가 차면 묶음이 돼요.',look:'묶음이 몇 개 생겼는지 먼저 봐요.',walk:['낱개를 하나씩 눌러 틀에 담아요. 10개가 차면 묶음 하나가 돼요.',`다 묶으면 묶음 ${t}개, 낱개 ${o}개가 남아요.`,`묶음 ${t}개는 ${t*10}, 낱개 ${o}개를 더하면 ${m}.`]}});
+  }
+  const two=level>=5;
+  if(level===3||level===5){
+    let a=0,b=0;
+    do{a=rng(11,58);b=two?rng(11,38):rng(2,9);}while(a%10===0||b%10===0||a%10+b%10<10||a+b>79);
+    const ones=a%10+b%10,sum=a+b;
+    return numeric(skillId,'묶어서 더하기',`${a} + ${b} = ?`,sum,{visual:{kind:'bundle-mat',mode:'tie',tens:Math.floor(a/10)+Math.floor(b/10),ones,take:0,add:{tens:Math.floor(b/10),ones:b%10}},
+      hint:`낱개는 ${a%10} + ${b%10} = ${ones}개. 10개를 묶으면 묶음 하나가 늘고 낱개 ${ones-10}개가 남아요.`,explanation:`낱개 10개를 묶으면 ${tensOnes(sum)}. 그래서 ${a} + ${b} = ${sum}.`,
+      think:{say:'낱개가 10개 넘으면 10개를 묶어요.',look:'낱개가 모두 몇 개인지 먼저 봐요. 10개가 넘나요?',walk:[`낱개를 모으면 ${a%10} + ${b%10} = ${ones}개예요.`,`10개가 넘었어요. 10개를 틀에 담아 묶으면 낱개 ${ones-10}개가 남아요.`,`묶음은 모두 ${Math.floor(sum/10)}개. ${a} + ${b} = ${sum}.`]}});
+  }
+  let a=0,b=0;
+  do{a=rng(21,69);b=two?rng(11,48):rng(2,9);}while(a%10>=b%10||a-b<1||b%10===0);
+  const rest=a-b;
+  return numeric(skillId,'풀어서 빼기',`${a} − ${b} = ?`,rest,{visual:{kind:'bundle-mat',mode:'take',tens:Math.floor(a/10),ones:a%10,take:b},
+    hint:`낱개 ${a%10}개에서 ${b%10}개를 덜 수 없어요. 묶음 하나를 풀면 낱개가 ${a%10+10}개가 돼요.`,explanation:`묶음 하나를 풀어 ${josa(b,'을','를')} 덜어내면 ${tensOnes(rest)}가 남아요. 그래서 ${a} − ${b} = ${rest}.`,
+    think:{say:`${b}개를 덜어내요. 낱개가 모자라면 묶음을 눌러 풀어요.`,look:'낱개가 덜어낼 만큼 있는지 먼저 봐요.',walk:[`${a}에서 ${josa(b,'을','를')} 덜어내요. 낱개는 ${a%10}개뿐이에요.`,`묶음 하나를 풀면 낱개가 ${a%10+10}개가 돼요.${two?` 묶음 ${Math.floor(b/10)}개도 덜어내요.`:''}`,`남은 것은 ${tensOnes(rest)}. ${a} − ${b} = ${rest}.`]}});
+}
+
+// ───────────────────────── Times tables: groups first, then facts ─────────────────────────
+/** The table each level practises; 0 is a mixed level. Order follows the school order of ease: 2, 5, 3, 4, then 6 to 9. */
+export const TIMES_DAN:readonly number[]=[2,2,5,3,4,0,6,7,8,9,0];
+const GOODS:readonly {icon:string;name:string;box:string}[]=[{icon:'🍎',name:'사과',box:'접시'},{icon:'🍪',name:'쿠키',box:'접시'},{icon:'⚽',name:'공',box:'바구니'},{icon:'🔵',name:'구슬',box:'주머니'},{icon:'🧱',name:'블록',box:'상자'}];
+const skip=(d:number,k:number)=>Array.from({length:k},(_,i)=>d*(i+1)).join(', ');
+const sumOf=(d:number,k:number)=>Array.from({length:k},()=>d).join(' + ');
+type TimesKind='mat'|'skip'|'count'|'sum'|'name'|'fact'|'box'|'story';
+function timesItem(kind:TimesKind,d:number,k:number,rng:Rng):Draft<LabNumberStep> {
+  const p=d*k,good=pick(GOODS,rng),skillId=`math.times.d${d}.${kind}`,rows:MatVisual={kind:'times',size:d,groups:k,icon:good.icon,aid:true};
+  const grouped=`${d}개씩 ${k}묶음`,asSum=k>1?`${sumOf(d,k)} = ${p}`:`${d}`,fact=`${d} × ${k} = ${p}`;
+  const walk=[`한 묶음에 ${d}개씩 있어요.`,`묶음마다 뛰어 세면 ${skip(d,k)}.`,`${grouped}은 ${p}개. 곱셈으로 쓰면 ${fact}.`];
+  if(kind==='mat')return numeric(skillId,'똑같이 담기',`${good.box} ${k}개에 ${josa(good.name,'을','를')} ${d}개씩 담아요. 모두 몇 개일까요?`,p,{visual:{kind:'group-mat',size:d,groups:k,icon:good.icon,box:good.box},
+    hint:`${d}씩 뛰어 세어 봐요: ${skip(d,k)}.`,explanation:`${grouped}은 ${asSum}. 곱셈으로 쓰면 ${fact}.`,
+    think:{say:`${good.box}를 눌러서 ${d}개씩 똑같이 담아요.`,look:`${good.box} 하나에 몇 개씩 담는지 봐요.`,walk:[`${good.box} 하나에 ${d}개씩 담아요.`,`${good.box}마다 뛰어 세면 ${skip(d,k)}.`,`${grouped}은 ${p}개. 곱셈으로 쓰면 ${fact}.`]}});
+  if(kind==='skip'){
+    const values=Array.from({length:6},(_,i)=>d*(i+1)),hole=rng(3,5),items:(number|null)[]=[...values];items[hole]=null;
+    return numeric(skillId,'뛰어 세기',`${d}씩 뛰어 세요. 빈칸에 들어갈 수는 무엇일까요?`,values[hole]!,{visual:{kind:'sequence',items},
+      hint:`앞의 수에 ${josa(d,'을','를')} 더해요. ${values[hole-1]} + ${d}.`,explanation:`${values.join(', ')}. ${d}씩 커져요.`,
+      think:{look:'옆의 수와 얼마나 차이 나는지 봐요.',walk:[`${values[0]}, ${values[1]}. ${d}만큼 커졌어요.`,`계속 ${d}씩 더해요.`,`빈칸 앞의 수 ${values[hole-1]}에 ${josa(d,'을','를')} 더하면 ${values[hole]}.`]}});
+  }
+  if(kind==='count')return numeric(skillId,'묶어 세기',`${josa(good.name,'이','가')} ${d}개씩 ${k}묶음 있어요. 모두 몇 개일까요?`,p,{visual:{...rows,aid:false},
+    hint:`${d}씩 뛰어 세어 봐요: ${skip(d,k)}.`,explanation:`${grouped}은 ${asSum}. 곱셈으로 쓰면 ${fact}.`,think:{look:'한 줄이 한 묶음이에요. 한 줄에 몇 개인지 봐요.',walk}});
+  if(kind==='sum')return numeric(skillId,'같은 수 더하기',`${sumOf(d,k)} = ?`,p,{visual:rows,
+    hint:`${josa(d,'을','를')} ${k}번 더해요. 뛰어 세면 ${skip(d,k)}.`,explanation:`${asSum}. ${josa(d,'을','를')} ${k}번 더한 것은 ${fact}.`,think:{look:`${josa(d,'이','가')} 몇 번 나오는지 세어 봐요.`,walk:[`${josa(d,'이','가')} ${k}번 나와요.`,`차례로 더하면 ${skip(d,k)}.`,`${asSum}. 곱셈으로 쓰면 ${fact}.`]}});
+  if(kind==='name')return numeric(skillId,'곱셈식으로 쓰기',`${sumOf(d,k)} = ${d} × □`,k,{visual:rows,
+    hint:`${josa(d,'을','를')} 몇 번 더했는지 세어 봐요.`,explanation:`${josa(d,'을','를')} ${k}번 더했어요. 그래서 ${sumOf(d,k)} = ${d} × ${k}.`,think:{say:`같은 수를 여러 번 더하면 곱셈으로 짧게 쓸 수 있어요.`,look:`${josa(d,'이','가')} 몇 번 나오는지 세어 봐요.`,walk:[`더하는 수는 모두 ${d}예요.`,`${josa(d,'이','가')} ${k}번 나와요.`,`${d} × ${k}. □ = ${k}.`]}});
+  if(kind==='box')return numeric(skillId,'□ 찾기',`${d} × □ = ${p}`,k,{visual:rows,
+    hint:`${d}씩 뛰어 세다가 ${josa(p,'이','가')} 나오면 멈춰요: ${skip(d,k)}.`,explanation:`${d}씩 ${k}번 뛰어 세면 ${p}. 그래서 □ = ${k}. 확인: ${fact}.`,think:{look:`${d}씩 몇 번 뛰어 세면 ${josa(p,'이','가')} 되는지 봐요.`,walk:[`${d}씩 뛰어 세어요: ${skip(d,k)}.`,`${k}번째에 ${josa(p,'이','가')} 나왔어요.`,`□ = ${k}. 확인: ${fact}.`]}});
+  if(kind==='story')return numeric(skillId,'짧은 문장제',`${good.box} ${k}개에 ${josa(good.name,'이','가')} ${d}개씩 들어 있어요. ${josa(good.name,'은','는')} 모두 몇 개일까요?`,p,{visual:rows,
+    hint:`${grouped}이에요. 식으로 쓰면 ${d} × ${k}.`,explanation:`${grouped}은 ${fact}. 모두 ${p}개예요.`,think:{look:'한 묶음에 몇 개인지, 묶음이 몇 개인지 찾아봐요.',walk:[`한 ${good.box}에 ${d}개씩, ${good.box}는 ${k}개예요.`,`식으로 쓰면 ${d} × ${k}.`,`${fact}. 모두 ${p}개예요.`]}});
+  return numeric(skillId,`${d}단`,`${d} × ${k} = ?`,p,{visual:rows,
+    hint:k>=3?`${d} × ${k-1} = ${d*(k-1)}에 ${josa(d,'을','를')} 한 번 더 더해요.`:`${josa(d,'을','를')} ${k}번 더해요.`,explanation:`${d} × ${k}는 ${josa(d,'을','를')} ${k}번 더한 수예요. ${asSum}.`,
+    think:{look:`${d}개씩 ${k}묶음을 떠올려 봐요.`,walk:[`${d} × ${k}는 ${d}개씩 ${k}묶음이에요.`,`뛰어 세면 ${skip(d,k)}.`,`${fact}.`]}});
+}
+function timesStep(level:number,rng:Rng,index:number):Draft<LabNumberStep> {
+  const dan=TIMES_DAN[level-1]!;
+  if(!dan){
+    // Mixed levels: facts of every table learned so far, then one with a box and one story.
+    const d=level===6?pick([2,3,4,5],rng):rng(2,9),k=rng(2,9);
+    return timesItem(index===3?'box':index===4?'story':'fact',d,k,rng);
+  }
+  // Filling plates is the idea of multiplying; the number of touches stays small on a phone.
+  const few=rng(2,dan<=3?5:dan<=5?3:2),low=rng(2,5),high=rng(6,9);
+  if(level===1)return timesItem((['mat','skip','mat','count','sum'] as const)[index]!,dan,index===0?rng(2,3):index===2?rng(4,5):index===3?rng(3,6):index===4?rng(2,4):few,rng);
+  if(level===2)return timesItem((['name','fact','fact','fact','story'] as const)[index]!,dan,index===0?rng(2,5):index===1?low:index===2?high:rng(2,9),rng);
+  return timesItem((['mat','name','fact','fact',rng(0,1)?'box':'story'] as const)[index]!,dan,index===0?few:index===1?rng(2,5):index===2?low:index===3?high:rng(2,9),rng);
+}
+
 /** One set. Calculation: warm-up, three at the level, an easier last one. Thinking: three at the level and an
  * easier last one. Inference: three of one type, the first shown as a worked example by the client. */
 export function buildTrackSteps(id:TrackId,level:number,rng:Rng):LabStep[] {
@@ -450,8 +545,8 @@ export function buildTrackSteps(id:TrackId,level:number,rng:Rng):LabStep[] {
   if(!Number.isSafeInteger(level)||level<1||level>info.levels)throw new Error('단계를 확인해 주세요.');
   const below=Math.max(1,level-1);
   // The warm-up of the upper rungs is sometimes a C1 or C2 item, so the solid skills stay fresh.
-  const plan=info.group==='calc'?[level>=4&&rng(0,2)===0?rng(1,2):below,level,level,level,below]:info.group==='thinking'?[level,level,level,below]:[level,level,level];
-  const make=id==='math-ladder'?ladder:id==='math-shapes'?shapes:id==='math-rules'?rules:id==='math-order'?order:id==='think-analogy'?analogy:id==='think-odd'?oddOne:id==='think-matrix'?matrix:id==='think-symbol'?symbol:id==='think-clue'?deduce:why;
+  const plan=id==='math-bundle'?[level,level,level,below]:id==='math-times'?[level,level,level,level,level]:info.group==='calc'?[level>=4&&rng(0,2)===0?rng(1,2):below,level,level,level,below]:info.group==='thinking'?[level,level,level,below]:[level,level,level];
+  const make=id==='math-ladder'?ladder:id==='math-bundle'?bundleStep:id==='math-times'?timesStep:id==='math-shapes'?shapes:id==='math-rules'?rules:id==='math-order'?order:id==='think-analogy'?analogy:id==='think-odd'?oddOne:id==='think-matrix'?matrix:id==='think-symbol'?symbol:id==='think-clue'?deduce:why;
   const seen=new Set<string>(),steps:LabStep[]=[];
   plan.forEach((itemLevel,index)=>{
     let draft=make(itemLevel,rng,index);

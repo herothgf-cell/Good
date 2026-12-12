@@ -13,6 +13,7 @@ import {labEscape as e,renderLabVisual} from './learning-lab-visuals.ts';
 import {TRACKS,TRACK_IDS,isTrack,type TrackId} from '../supabase/functions/_shared/math-tracks.ts';
 import {earnNoticeLines} from './earn-notice.ts';
 import type {EarnOutcome,EarnRuleId} from '../supabase/functions/_shared/domain.ts';
+import {isMat,freshMat,matReady,matBuilds,matValue,matTodo,matTap,renderMat} from './learning-mat.ts';
 import {renderThinkStep,renderThinkVisual,isThinkVisual,freshThinkUi,thinkUnlocked,calcSlip,HINT_HELP,type ThinkUi} from './learning-think.ts';
 import {renderKidStep,renderKidSummary} from './learning-lab-kid.ts';
 import {englishToday,englishFor} from '../supabase/functions/_shared/english.ts';
@@ -51,7 +52,7 @@ export function labToday(s:Snapshot,now=new Date().toISOString()):{lessonId:LabL
     const items=area==='calc'?list.filter(l=>l.area==='calc'||!l.area):list.filter(l=>l.area===area);if(!items.length)return [];
     const did=items.find(l=>done.some(r=>r.lessonId===l.id));
     // The ladder leads; the other kinds take turns so each type comes back regularly.
-    const pick=did??(area==='calc'?items.find(l=>l.id==='math-ladder')??items[0]!:items[(week*2+(weekday>2?1:0))%items.length]!);
+    const pick=did??(area==='calc'?items.find(l=>l.id===(weekday===3?'math-bundle':weekday===5?'math-times':'math-ladder'))??items.find(l=>l.id==='math-ladder')??items[0]!:items[(week*2+(weekday>2?1:0))%items.length]!);
     return [{lessonId:pick.id,title:CHILD_TITLES[pick.id]??pick.title,icon:pick.icon,subject:subject as typeof LAB_SUBJECTS[number],done:!!did}];
    };
    if(weekday===0||weekday===6)return [];
@@ -64,8 +65,8 @@ export function labToday(s:Snapshot,now=new Date().toISOString()):{lessonId:LabL
   return [{lessonId:pick.id,title:CHILD_TITLES[pick.id]??pick.title,icon:pick.icon,subject:subject as typeof LAB_SUBJECTS[number],done:!!finished}];
  });
 }
-const CHILD_TITLES:Partial<Record<LabLessonId,string>>={'english-phonics':'파닉스','english-conversation':'AI 톡','math-calculation':'덧셈과 뺄셈','math-transfer':'돈으로 세기','math-clock':'시계 보기','math-calendar':'달력 보기','math-groups':'묶어 세기','math-patterns':'규칙 찾기','math-ladder':'계산 사다리','math-shapes':'도형','math-rules':'규칙','math-order':'순서','think-analogy':'짝 관계','think-odd':'하나만 달라요','think-matrix':'빠진 칸 찾기','think-symbol':'같은 모양의 값','think-clue':'단서 추리','think-why':'왜 그럴까','korean-dictation':'받아쓰기'};
-const CHILD_NOTES:Partial<Record<LabLessonId,string>>={'english-phonics':'두 낱말을 듣고, 읽고, 써 봐요','math-calculation':'두 자리 수 6문제','math-transfer':'돈과 그림과 식을 이어요','math-clock':'시계를 보고 시간을 생각해요','math-calendar':'며칠 뒤는 무슨 날일까요','math-groups':'같은 수만큼 묶어요','math-patterns':'빈칸에 들어갈 수를 찾아요','math-ladder':'다섯 문제 · 한 칸씩 올라가요','math-shapes':'모양을 돌리고 맞춰요','math-rules':'되풀이되는 묶음을 찾아요','math-order':'차례대로 놓아요','think-analogy':'짝이 된 까닭을 찾아요','think-odd':'다른 하나를 찾아요','think-matrix':'표의 빈칸을 채워요','think-symbol':'모양이 숨긴 수를 찾아요','think-clue':'단서에 맞는 친구를 찾아요','think-why':'왜 그런지 생각해요','korean-dictation':'잘 듣고 다섯 개를 써요'};
+const CHILD_TITLES:Partial<Record<LabLessonId,string>>={'english-phonics':'파닉스','english-conversation':'AI 톡','math-calculation':'덧셈과 뺄셈','math-transfer':'돈으로 세기','math-clock':'시계 보기','math-calendar':'달력 보기','math-groups':'묶어 세기','math-patterns':'규칙 찾기','math-ladder':'계산 사다리','math-bundle':'묶음 놀이','math-times':'구구단','math-shapes':'도형','math-rules':'규칙','math-order':'순서','think-analogy':'짝 관계','think-odd':'하나만 달라요','think-matrix':'빠진 칸 찾기','think-symbol':'같은 모양의 값','think-clue':'단서 추리','think-why':'왜 그럴까','korean-dictation':'받아쓰기'};
+const CHILD_NOTES:Partial<Record<LabLessonId,string>>={'english-phonics':'두 낱말을 듣고, 읽고, 써 봐요','math-calculation':'두 자리 수 6문제','math-transfer':'돈과 그림과 식을 이어요','math-clock':'시계를 보고 시간을 생각해요','math-calendar':'며칠 뒤는 무슨 날일까요','math-groups':'같은 수만큼 묶어요','math-patterns':'빈칸에 들어갈 수를 찾아요','math-ladder':'다섯 문제 · 한 칸씩 올라가요','math-bundle':'손으로 놓고, 묶고, 풀어요','math-times':'똑같이 담고 뛰어 세요','math-shapes':'모양을 돌리고 맞춰요','math-rules':'되풀이되는 묶음을 찾아요','math-order':'차례대로 놓아요','think-analogy':'짝이 된 까닭을 찾아요','think-odd':'다른 하나를 찾아요','think-matrix':'표의 빈칸을 채워요','think-symbol':'모양이 숨긴 수를 찾아요','think-clue':'단서에 맞는 친구를 찾아요','think-why':'왜 그런지 생각해요','korean-dictation':'잘 듣고 다섯 개를 써요'};
 /** Transient runner for the guardian test and for the activities opened to the child. It never persists transcripts, audio, or unfinished answers. */
 export class LearningLabController {
  /** The child's English path draws its own cards and the guardian's progress panel. */
@@ -250,6 +251,12 @@ export class LearningLabController {
    // Inference answers get one more look before they count; the worked example and the shown answer go straight through.
    if(inference&&!ui.demo&&ui.hint<3){ui.pick=id;s.feedback='';}else if(!((ui.demo||ui.hint===3)&&id!==q.answer))this.answer(id);
   }
+  else if(action==='think-mat'&&isMat(q.visual)&&open){ui.mat??=freshMat(q.visual);matTap(q.visual,ui.mat,source.dataset.op??'',Number(source.dataset.index??0));s.feedback='';}
+  else if(action==='think-mat-check'&&isMat(q.visual)&&matBuilds(q.visual)&&open){
+   // The laid pieces are the answer. A miss says what is on the mat now, so the child can compare and fix it.
+   const made=matValue(ui.mat??=freshMat(q.visual));this.answer(String(made));
+   if(!s.pending)s.feedback=made?`지금 놓은 것은 ${made}개예요. 묶음과 낱개를 다시 세어 봐요.`:'아직 아무것도 놓지 않았어요. 아래 단추를 눌러서 놓아요.';
+  }
   else if(action==='think-unpick')ui.pick=null;
   else if(action==='think-check'&&q.kind==='choice'&&ui.pick)this.answer(ui.pick);
   else if(action==='think-place'&&q.kind==='order'&&open&&ui.hint<3){const id=source.dataset.itemId??'';if(ui.demo&&q.answer.split(',')[ui.order.length]!==id)return;if(q.items.some(item=>item.id===id)&&!ui.order.includes(id))ui.order.push(id);s.feedback='';}
@@ -260,9 +267,12 @@ export class LearningLabController {
  private renderThink(q:LabStep,s:Session,total:number):string{
   const info=TRACKS[s.lesson.id as TrackId],ui=s.think,glow=ui.hint>=1||ui.demo?q.think?.focus??[]:[];
   // Rods and bars are help, not decoration: they appear with the worked example or the first hint.
-  const aid=!!q.visual&&(q.visual.kind==='place-value'||q.visual.kind==='bar');
-  const visual=!q.visual||(aid&&!ui.demo&&ui.hint<1&&!s.pending)?'':isThinkVisual(q.visual)?renderThinkVisual(q.visual,glow):renderLabVisual(q.visual,false,ui.hint===3||ui.demo||!!s.pending);
-  return `<section class="lab-question think-question think-${info.group}" aria-labelledby="lab-question-title">${renderThinkStep({q,ui,pending:!!s.pending,light:s.light,inference:info.group==='inference',child:s.child,last:s.index+1===total,feedback:s.feedback||(ui.demo?'':'천천히 해도 괜찮아요. 시간은 재지 않아요.'),numberForm:q.kind==='number'?this.renderNumber(q,s):'',visual})}</section>`;
+  const aid=!!q.visual&&(q.visual.kind==='place-value'||q.visual.kind==='bar'||(q.visual.kind==='times'&&q.visual.aid));
+  const mat=isMat(q.visual)?q.visual:undefined,state=mat?(ui.mat??=freshMat(mat)):undefined,open=thinkUnlocked(q,ui,s.light);
+  // Hands-on questions: the number pad comes after the hands. Hint ③ (the answer together) opens it right away.
+  const numberForm=q.kind!=='number'?'':mat&&state&&!s.pending&&matBuilds(mat)?`<div class="lab-actions">${btn('다 놓았어요 ✓','think-mat-check','','primary')}</div>`:mat&&state&&!s.pending&&ui.hint<3&&!matReady(mat,state)?`<p class="mat-wait">${e(matTodo(mat,state))}</p>`:this.renderNumber(q,s);
+  const visual=!q.visual||(aid&&!ui.demo&&ui.hint<1&&!s.pending)?'':mat&&state?renderMat(mat,state,!open||!!s.pending,ui.hint>=2||!!s.pending):isThinkVisual(q.visual)?renderThinkVisual(q.visual,glow):renderLabVisual(q.visual,false,ui.hint===3||ui.demo||!!s.pending);
+  return `<section class="lab-question think-question think-${info.group}" aria-labelledby="lab-question-title">${renderThinkStep({q,ui,pending:!!s.pending,light:s.light,inference:info.group==='inference',child:s.child,last:s.index+1===total,feedback:s.feedback||(ui.demo?'':'천천히 해도 괜찮아요. 시간은 재지 않아요.'),numberForm,visual})}</section>`;
  }
  /** Where the child stands on each plan-03 track, and a way for the guardian to put the level right. */
  private renderLevels(snapshot:Snapshot):string{
@@ -321,6 +331,8 @@ export class LearningLabController {
   const labels:Record<string,string>={model:'뜻·소리 시범',recall:'낱말 떠올리기',reuse:'새 상황에서 쓰기',decode:'스스로 읽기',transfer:'새 낱말·상황에 적용',connected:'짧은 글 읽기',meaning:'뜻 확인',money:'돈으로 나타내기',groups:'묶음으로 나타내기',symbolic:'식으로 나타내기',fresh:'새 문제에 적용',equal:'같은 수 묶기',addition:'덧셈으로 연결',multiply:'곱셈으로 연결','within-hour':'한 시간 안의 관계','across-hour':'시간을 넘는 관계',start:'시작 시각',duration:'걸린 시간','within-month':'같은 달 날짜','across-month':'달을 넘는 날짜',constant:'일정한 간격',alternating:'번갈아 규칙'};
   if(id.startsWith('korean.dictation.'))return `받아쓰기 · ${DICTATION_LEVELS.find(l=>`l${l.level}`===last)?.title??last}`;
   if(id.startsWith('math.ladder.c'))return `계산 사다리 · ${TRACKS['math-ladder'].levelNames[Number(last.slice(1))-1]??last}`;
+  if(id.startsWith('math.bundle.l'))return `묶음 놀이 · ${TRACKS['math-bundle'].levelNames[Number(last.slice(1))-1]??last}`;
+  if(id.startsWith('math.times.d'))return `구구단 ${(parts[2]??'').slice(1)}단 · ${{mat:'똑같이 담기',skip:'뛰어 세기',count:'묶어 세기',sum:'같은 수 더하기',name:'곱셈식으로 쓰기',fact:'곱셈',box:'□ 찾기',story:'문장제'}[last]??last}`;
   if(id.startsWith('think.')){const names:Record<string,string>={shapes:'도형',rules:'규칙',order:'순서',analogy:'짝 관계',odd:'하나만 달라요',matrix:'빠진 칸 찾기',symbol:'같은 모양의 값',clue:'단서 추리',why:'왜 그럴까'};const kinds:Record<string,string>={same:'같은 모양',turned:'돌린 모양','half-turn':'반 바퀴','mirror':'거울',blocks:'보이는 블록','blocks-hidden':'가려진 블록',fit:'조각 맞추기',ab:'AB 반복',aab:'AAB 반복',middle:'가운데 빈칸',extend:'이어 놓기',constant:'같은 수만큼',alternating:'번갈아',color:'색',shape:'모양',kind:'종류',use:'쓰임새',number:'수',word:'말',next:'다음에 일어날 일'};return `${names[parts[1]??'']??'사고력'} · ${kinds[last]??last.replace(/^l(\d)$/,'$1단계').replace(/^picture(\d)$/,'그림 $1단계').replace(/^story(\d)$/,'일의 순서 $1장').replace(/^height(\d)$/,'키 순서 $1').replace(/^cause(\d)$/,'원인 $1단계')}`;}
   if(id.startsWith('english.phonics.'))return `파닉스 ${getPhonicsUnit(parts[2]??'')?.title??parts[2]} · ${{listen:'듣기',read:'읽기',copy:'따라 쓰기',spell:'철자 떠올리기',recall:'낱말 떠올리기',sentence:'문장 읽기',meaning:'뜻 확인'}[last]??last}`;
   if(id.startsWith('english.conversation.'))return `영어 대화 · ${{play:'함께 놀기',shop:'가게 놀이',build:'만들기'}[last]??'시나리오'}`;

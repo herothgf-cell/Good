@@ -1,5 +1,5 @@
 import {PHONICS_UNITS,buildPhonicsSteps} from './phonics-curriculum.ts';
-import {TRACKS,isTrack,buildTrackSteps,type TrackId,type TrackGroup,type Art,type ThinkVisual,type ThinkMeta} from './math-tracks.ts';
+import {TRACKS,isTrack,buildTrackSteps,type TrackId,type TrackGroup,type Art,type ThinkVisual,type MatVisual,type ThinkMeta} from './math-tracks.ts';
 import {buildDictationSteps,normalizeDictation,type DictationLevel} from './dictation-content.ts';
 /** Reviewed, deterministic guardian-preview curriculum. No transcripts or rewards. */
 export const LAB_CONTENT_VERSION = '2026-11-02.2';
@@ -40,7 +40,8 @@ export type LabVisual =
  | {kind:'bar';parts:(number|null)[];total:number|null;labels:string[]}
  | {kind:'sequence';items:(number|null)[]}
  | {kind:'word';icon:string;label:string}
- | ThinkVisual;
+ | ThinkVisual
+ | MatVisual;
 export interface LabSource {title:string;origin:'source'|'supplement';pdfPages:number[];printedPages:number[];}
 interface LabBaseStep {readingKey?:string;source?:LabSource;id:string;skillId:string;title:string;prompt:string;hint:string;explanation:string;visual?:LabVisual;context:'familiar'|'changed'|'symbolic';think?:ThinkMeta;}
 export interface LabNumberStep extends LabBaseStep {kind:'number';answer:string;format:'integer'|'time'|'date';}
@@ -66,6 +67,8 @@ export const LAB_CATALOG:ReadonlyArray<Omit<LabLesson,'steps'>> = Object.freeze(
   {id:'math-patterns',subject:'math',title:'규칙을 읽고 빈칸 채우기',description:'명시된 한 가지 규칙으로 수 배열의 빈칸을 채워요.',goal:'같은 변화와 번갈아 바뀌는 변화를 설명해요.',icon:'🔎'},
   {id:'korean-dictation',subject:'korean',title:'한글 받아쓰기',description:'기기가 읽어 주는 낱말이나 문장을 듣고 한글로 받아써요. 한 번에 5개예요.',goal:'소리와 다르게 쓰는 받침과 헷갈리는 맞춤법을 바르게 써요.',icon:'📝'},
   {id:'math-ladder',subject:'math',area:'calc',title:'계산 사다리',description:'C1부터 C7까지 한 칸씩. 다섯 문제를 풀면 맞는 단계로 저절로 맞춰져요.',goal:'두 자리 ± 두 자리를 받아올림·받아내림까지 안정시켜요.',icon:'🪜'},
+  {id:'math-bundle',subject:'math',area:'calc',title:'묶음 놀이',description:'10개 묶음과 낱개를 손으로 놓고, 묶고, 풀면서 두 자리 수의 덧셈과 뺄셈을 해요.',goal:'낱개 10개가 묶음 하나라는 것을 손으로 익혀 받아올림·받아내림을 이해해요.',icon:'🎀'},
+  {id:'math-times',subject:'math',area:'calc',title:'구구단',description:'2단부터. 똑같이 담고 뛰어 세면서 뜻을 먼저 알고, 곱셈식으로 넘어가요.',goal:'곱셈이 같은 수를 여러 번 더하는 것임을 알고 2단부터 9단까지 익혀요.',icon:'✖️'},
   {id:'math-shapes',subject:'math',area:'thinking',title:'도형',description:'같은 모양 찾기, 돌리기와 뒤집기, 조각 맞추기, 쌓기 블록 세기.',goal:'모양을 머릿속에서 돌리고 가려진 부분을 떠올려요.',icon:'🔷'},
   {id:'math-rules',subject:'math',area:'thinking',title:'규칙',description:'되풀이되는 묶음을 찾고, 이어 놓고, 수가 커지는 규칙을 찾아요.',goal:'되풀이되는 묶음과 변화를 찾아 다음을 알아내요.',icon:'🧩'},
   {id:'math-order',subject:'math',area:'thinking',title:'순서',description:'일이 일어난 차례와 키 순서를 단서로 정해요.',goal:'앞뒤 관계를 이어서 전체 순서를 세워요.',icon:'🔢'},

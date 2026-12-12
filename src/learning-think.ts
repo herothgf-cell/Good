@@ -1,6 +1,7 @@
 /** Screens for plan 03: calculation ladder, thinking and inference sets.
  * Design rules from the plan: one question per screen, clues stay visible, no timer, a wrong answer costs
  * nothing and offers "one step", and the child touches every clue before the answers unlock. */
+import type {MatState} from './learning-mat.ts';
 import type {LabStep,LabVisual,LabHelp} from '../supabase/functions/_shared/learning-lab-content.ts';
 import {artLabel,type Art,type Cell,type ColorName,type ShapeName,type ThinkVisual} from '../supabase/functions/_shared/math-tracks.ts';
 import {labEscape as e} from './learning-lab-visuals.ts';
@@ -64,6 +65,8 @@ export function renderThinkVisual(v:ThinkVisual,glow:readonly number[]=[]):strin
 export interface ThinkUi {
   demo:boolean;walk:number;asked:boolean;clues:number[];pick:string|null;wrong:string[];order:string[];hint:0|1|2|3;
   reason:'none'|'ask'|'right'|'wrong';
+  /** Where the pieces of a hands-on mat are now; made on the first look at the question. */
+  mat?:MatState;
 }
 export function freshThinkUi(demo:boolean):ThinkUi {return {demo,walk:demo?1:0,asked:false,clues:[],pick:null,wrong:[],order:[],hint:0,reason:'none'};}
 export const HINT_HELP:readonly LabHelp[]=['none','replay','hint','model'];
@@ -97,11 +100,11 @@ function option(o:{id:string;label:string;art?:Art},v:ThinkView,open:boolean,ans
 /** The whole question card of a track step. The caller supplies the number pad and the drawn visual. */
 export function renderThinkStep(v:ThinkView):string {
   const {q,ui,pending,light}=v,think=q.think,clues=think?.clues??[],walk=think?.walk??[],open=thinkUnlocked(q,ui,light);
-  const gated=v.inference&&!ui.demo&&!light&&clues.length>0;
+  const gated=v.inference&&!ui.demo&&!light&&clues.length>0,hands=q.visual?.kind==='bundle-mat'||q.visual?.kind==='group-mat';
   const say=ui.demo?'모모가 먼저 풀어 볼게요. 잘 봐요.':think?.say??'';
   const strip=v.inference&&!ui.demo?`<ol class="think-steps" aria-label="말하고, 묻고, 확인하기">${gated?`<li class="${ui.asked||pending?'done':'now'}">① 무엇을 찾나요</li><li class="${pending||(ui.asked&&ui.clues.length>=clues.length)?'done':ui.asked?'now':''}">② 단서</li>`:''}<li class="${pending?'done':open&&ui.pick?'now':''}">${gated?'③ ':''}맞나요?</li></ol>`:'';
   const clueList=clues.length?`<div class="think-clues" aria-label="단서">${clues.map((clue,i)=>{const used=ui.clues.includes(i)||(ui.demo&&ui.walk>i)||pending;return `<button type="button" class="think-clue${used?' used':''}${ui.hint>=1&&i===0&&!used?' think-glow':''}" data-lab-action="think-clue" data-index="${i}"${gated&&!ui.asked?' disabled':''}><span aria-hidden="true">${used?'✓':'👆'}</span> ${e(clue)}</button>`;}).join('')}</div>`:'';
-  const demo=ui.demo&&!pending?`<div class="think-walk" role="status">${walk.slice(0,ui.walk).map((line,i)=>`<p><b>${i+1}</b> ${e(line)}</p>`).join('')}${ui.walk<walk.length?button('다음 ▶','think-walk','','primary'):`<p class="think-now">${q.kind==='number'?'이제 답을 숫자로 눌러 봐요.':q.kind==='order'?'이제 빛나는 것부터 차례로 눌러 봐요.':'이제 빛나는 답을 눌러 봐요.'}</p>`}</div>`:'';
+  const demo=ui.demo&&!pending?`<div class="think-walk" role="status">${walk.slice(0,ui.walk).map((line,i)=>`<p><b>${i+1}</b> ${e(line)}</p>`).join('')}${ui.walk<walk.length?button('다음 ▶','think-walk','','primary'):`<p class="think-now">${hands?'이제 직접 해 봐요.':q.kind==='number'?'이제 답을 숫자로 눌러 봐요.':q.kind==='order'?'이제 빛나는 것부터 차례로 눌러 봐요.':'이제 빛나는 답을 눌러 봐요.'}</p>`}</div>`:'';
   let answers='';
   if(q.kind==='choice'){
     const people=q.options.some(o=>o.art?.t==='person');
@@ -113,7 +116,7 @@ export function renderThinkStep(v:ThinkView):string {
     answers=`<div class="think-slots" aria-label="내가 놓은 순서"><small>${e(q.slots[0])}</small>${q.items.map((_,i)=>{const item=show[i];return `<span class="think-slot${item?' filled':''}">${item?`${item.art?renderArt(item.art):''}<small>${e(item.label)}</small>`:i+1}</span>`;}).join('<b aria-hidden="true">→</b>')}<small>${e(q.slots[1])}</small></div>`+
       (pending?'':`<div class="think-options think-cards think-count-${q.items.length}">${q.items.map(item=>{const lead=ui.demo&&open&&q.answer.split(',')[ui.order.length]===item.id;return `<button type="button" class="think-option${lead?' lead':''}" data-lab-action="think-place" data-item-id="${e(item.id)}" aria-label="${e(item.label)}"${!open||ui.order.includes(item.id)||ui.hint===3||(ui.demo&&!lead)?' disabled':''}>${item.art?renderArt(item.art):''}<small>${e(item.label)}</small></button>`;}).join('')}</div><div class="lab-actions">${ui.hint===3?button('이 순서로 확인 ✓','think-order-model','','primary'):button('이 순서로 확인 ✓','think-order-check','','primary',!done)}${button('↺ 다시 놓기','think-order-reset','','quiet',!ui.order.length||ui.hint===3)}</div>`);
   }else answers=open?v.numberForm:'';
-  const hints=!pending&&!ui.demo?`${ui.hint>=1&&think?`<p class="lab-hint">👀 ${e(think.look)}</p>`:''}${ui.hint>=2?`<p class="lab-hint">💡 ${e(q.hint)}</p>`:''}${ui.hint>=3?`<div class="lab-model think-model"><p>${e(q.explanation)}</p>${q.kind==='number'?`<p>답: <strong>${e(q.answer)}</strong> · 숫자를 눌러서 써 봐요.</p>`:q.kind==='choice'?'<p>빛나는 답을 눌러 봐요.</p>':''}</div>`:''}`:'';
+  const hints=!pending&&!ui.demo?`${ui.hint>=1&&think?`<p class="lab-hint">👀 ${e(think.look)}</p>`:''}${ui.hint>=2?`<p class="lab-hint">💡 ${e(q.hint)}</p>`:''}${ui.hint>=3?`<div class="lab-model think-model"><p>${e(q.explanation)}</p>${q.kind==='number'?`<p>답: <strong>${e(q.answer)}</strong> · ${q.visual?.kind==='bundle-mat'&&q.visual.mode==='build'?'그대로 놓아 봐요.':'숫자를 눌러서 써 봐요.'}</p>`:q.kind==='choice'?'<p>빛나는 답을 눌러 봐요.</p>':''}</div>`:''}`:'';
   const reason=pending&&think?.reason&&ui.reason!=='none'?`<div class="think-reason" role="status"><p>${e(think.reason.prompt)}</p>${ui.reason==='ask'?`<div class="think-reason-options">${think.reason.options.map(o=>`<button type="button" class="lab-button lab-choice" data-lab-action="think-reason" data-option-id="${e(o.id)}">${e(o.label)}</button>`).join('')}</div>`:`<p class="think-reason-answer">${ui.reason==='right'?'맞아요! ':'이유는 이거예요: '}<strong>${e(think.reason.options.find(o=>o.id===think.reason!.answer)!.label)}</strong></p>`}</div>`:'';
   const next=pending&&ui.reason!=='ask'?button(v.last?(v.child?'다 했어요! ✦':'활동 마치고 기록하기'):'다음 →','next','','primary'):'';
   const hintLabel=['💡 한 단계 보기','💡 한 단계 더 보기','💡 같이 답 보기'][ui.hint];

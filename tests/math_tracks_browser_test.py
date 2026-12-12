@@ -86,7 +86,7 @@ def main():
         tab.set_content(html, wait_until='load')
         expect(tab.locator('#main-content')).to_be_visible()
         nav(tab, 'learning')
-        expect(action(tab, 'set-level')).to_have_count(10)
+        expect(action(tab, 'set-level')).to_have_count(12)
         # Guardian tries a higher level without moving the child, then opens every new set to the child.
         card = tab.locator('article:has([data-lesson-id="think-matrix"])')
         card.locator('select').select_option('5'); card.locator('[data-lab-action="start"]').click()

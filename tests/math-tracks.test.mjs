@@ -26,7 +26,7 @@ function done(state,n,lessonId,help=()=>'none',seed=n,level=lab.labTrackFor(stat
 
 test('every track builds at every level with the planned set size, and the same seed gives the same set',()=>{
  for(const id of TRACK_IDS)for(let level=1;level<=TRACKS[id].levels;level++)for(let seed=0;seed<120;seed++){
-  const lesson=build(id,level,seed),size={calc:5,thinking:4,inference:3}[TRACKS[id].group];
+  const lesson=build(id,level,seed),size=TRACKS[id].size??{calc:5,thinking:4,inference:3}[TRACKS[id].group];
   assert.equal(lesson.steps.length,size);assert.deepEqual(build(id,level,seed),lesson);
   assert.equal(new Set(lesson.steps.map(step=>step.id)).size,size);
   // No question repeats inside one set.
@@ -203,7 +203,8 @@ test('older activities build exactly as before and their stored records keep mat
 test('today card follows the week of the plan: calculation Mon/Wed/Fri, inference then thinking Tue/Thu, rest at the weekend',()=>{
  const state=open(demoState(now)),snap={state,me:{id:'tablet',name:'연준',role:'child'},members:[],familyId:'f',revision:1};
  const at=day=>labToday(snap,`2026-12-${day}T04:00:00.000Z`).map(job=>job.lessonId);
- for(const day of ['07','09','11'])assert.deepEqual(at(day),['math-ladder']);
+ // Calculation days take turns: ladder on Monday, bundles on Wednesday, times tables on Friday.
+ assert.deepEqual(['07','09','11'].map(day=>at(day)),[['math-ladder'],['math-bundle'],['math-times']]);
  for(const day of ['08','10']){const [first,second]=at(day);assert.equal(TRACKS[first].group,'inference');assert.equal(TRACKS[second].group,'thinking');}
  assert.deepEqual(at('12'),[]);assert.deepEqual(at('13'),[]);
  // Late Sunday evening in UTC is already Monday in Korea.
@@ -252,7 +253,7 @@ test('screen: a wrong sum gets a pointed nudge, never a penalty, and the guardia
  assert.match(calcSlip('47 + 38 = ?','75'),/십 하나를 더 올려/);assert.match(calcSlip('62 − 28 = ?','44'),/십의 자리가 하나 줄어요/);
  assert.match(calcSlip('62 − 28 = ?','46'),/빌려 와요/);assert.match(calcSlip('47 + 38 = ?','55'),/십의 자리도 더해요/);assert.equal(calcSlip('63 − 28 = ?','35'),'');assert.equal(calcSlip('45 + □ = 72','3'),'');
  const g=fixture('admin');let html=g.html();
- assert.match(html,/연준이?의 단계|의 단계/);assert.equal((html.match(/data-lab-action="set-level"/g)||[]).length,10);assert.equal((html.match(/data-preview-level/g)||[]).length,10);
+ assert.match(html,/연준이?의 단계|의 단계/);assert.equal((html.match(/data-lab-action="set-level"/g)||[]).length,12);assert.equal((html.match(/data-preview-level/g)||[]).length,12);
  await g.c.handleClick({dataset:{labAction:'set-level',trackId:'math-ladder'},closest:()=>({querySelector:()=>({value:'6'})})});
  assert.deepEqual(g.actions.at(-1),{type:'learning-lab/set-level',lessonId:'math-ladder',level:6});assert.equal(lab.labTrackFor(g.snapshot.state,'math-ladder').level,6);
  const k=fixture('child',['math-ladder']);assert.doesNotMatch(k.html(),/set-level|data-preview-level/);await k.c.handleClick({dataset:{labAction:'set-level',trackId:'math-ladder'},closest:()=>({querySelector:()=>({value:'1'})})});assert.equal(k.actions.length,0);
