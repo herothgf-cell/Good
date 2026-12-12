@@ -330,6 +330,7 @@ function dexSheet(){
 
 // ---------- 가방과 장비 ----------
 function bagSheet(fresh=null){
+  if(!Object.hasOwn(GEAR,fresh??''))fresh=null;
   let picked=null,note=fresh?`새 장비 ${GEAR[fresh].icon} ${GEAR[fresh].name}! 반짝이는 칸을 눌러서 장착해 봐.`:'장비를 누르면 입거나 벗어. 블록을 누른 다음 빠른 칸을 누르면 그 칸에 들어가.';
   let checkLater=false;
   const view=sheet('',{label:'가방과 장비',wide:true,onClose:()=>{hud();persist();if(checkLater)setTimeout(checkQuests,200);}});
@@ -579,7 +580,7 @@ document.getElementById('hotbar').addEventListener('click',e=>{const b=e.target.
 document.getElementById('quest').addEventListener('click',()=>questSheet());
 document.getElementById('menu').addEventListener('click',menuSheet);
 document.getElementById('dex').addEventListener('click',dexSheet);
-document.getElementById('bagbtn').addEventListener('click',bagSheet);
+document.getElementById('bagbtn').addEventListener('click',()=>bagSheet());
 window.addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){keys.left=keys.right=keys.jump=false;persist();}});
 window.addEventListener('pagehide',persist);
