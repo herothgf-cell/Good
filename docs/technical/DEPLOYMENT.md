@@ -36,6 +36,8 @@ npx supabase link --project-ref YOUR_PROJECT_REF
 npx supabase functions deploy family-action
 ```
 
+가족 PC(Windows)에서는 저장소 루트의 `deploy-functions.cmd`를 더블클릭하면 됩니다. `scripts/deploy-functions.ps1`이 `origin/dev`를 받아 임시 worktree에 꺼낸 뒤, 확인(Y)을 받고 `family-action`, `learning-coach`, `learning-realtime`을 프로젝트 `oqygpsltwyvwdfiyhzdw`에 배포합니다. 이어서 `functions list`로 버전을 보여주고 `tests/cloud-smoke.mjs`를 실행한 뒤 임시 폴더를 지웁니다. 로컬 폴더의 저장 안 된 변경은 배포에 들어가지 않습니다. `main`을 배포하려면 `deploy-functions.cmd main`, 함수 하나만은 `.\scripts\deploy-functions.ps1 -Functions learning-coach`를 씁니다. 처음 한 번은 `npx supabase login`이 필요합니다.
+
 `supabase/config.toml`은 기본으로 `verify_jwt = true`입니다. 함수 내부에서도 Auth `/user`로 사용자 토큰을 검증하고 가족 역할을 DB에서 다시 읽습니다. 클라이언트가 보낸 역할을 신뢰하지 않습니다.
 
 **서명 키 호환성 확인:** Supabase의 Edge 인증 안내와 서명 키 전환 안내는 플랫폼 JWT 검사에 관한 조건이 다릅니다. 비대칭 서명 키 프로젝트에서 플랫폼 검사 때문에 정상 사용자 요청이 401로 거절되면 공식 서명 키 안내를 확인하세요. 플랫폼 검사를 끄는 구성을 선택하더라도 이 함수의 Bearer 검사와 Auth `/user` 검증은 절대 제거하지 않으며, 로그인하지 않은 요청이 401이고 정상 사용자만 접근하는지 다시 검사해야 합니다. 이 프로젝트에서는 실제 Supabase 서명 키 환경의 동작을 아직 검증하지 않았습니다.
