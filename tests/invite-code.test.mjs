@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {normalizeInviteCode} from '../dist/src/invite-code.js';import {childJoinForm,onboarding} from '../dist/src/ui.js';
+test('short invite code ignores case, spaces and hyphens',()=>{assert.equal(normalizeInviteCode(' k7mp-3xqa '),'K7MP3XQA');assert.equal(normalizeInviteCode('K7MP 3XQA'),'K7MP3XQA');});
+test('look-alike letters and wrong lengths are rejected',()=>{for(const c of ['K7MP3XQ','K7MP3XQAB','O7MP3XQA','I7MP3XQA','L7MP3XQA','07MP3XQA','17MP3XQA',''])assert.equal(normalizeInviteCode(c),'',c);});
+test('old 64-hex invite code still works until it expires',()=>{const hex='AB'.repeat(32);assert.equal(normalizeInviteCode(hex),hex.toLowerCase());});
+test('join forms use a one-line code field',()=>{for(const html of [childJoinForm('K7MP3XQA'),onboarding(true,'K7MP3XQA')]){assert.match(html,/<input name="code"[^>]*value="K7MP3XQA"/);assert.doesNotMatch(html,/<textarea name="code"/);}});
+test('server issues 8-character codes from the same alphabet the client accepts',()=>{const sql=fs.readFileSync('supabase/migrations/20261220010000_short_invite_codes.sql','utf8');assert.match(sql,/'ABCDEFGHJKMNPQRSTUVWXYZ23456789'/);assert.match(sql,/\^\[A-HJKMNP-Z2-9\]\{8\}\$/);assert.match(sql,/\^\[a-fA-F0-9\]\{64\}\$/);});

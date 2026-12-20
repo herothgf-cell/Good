@@ -86,10 +86,24 @@ call('family_join',[giver_code,'다른 사람'],role='authenticated',user=users[
 passed('one-use invitation joins once and rejects replay')
 admin_code=invite('admin')
 call('family_join',[admin_code,'아이'],role='authenticated',user=users['anon'],anonymous=True,fail='성인 가족')
+import re
+codes=[invite('giver') for _ in range(5)]
+assert all(re.fullmatch(r'[A-HJKMNP-Z2-9]{8}',c) for c in [giver_code,admin_code,*codes]),codes
+assert len(set(codes))==5
+sql('update family_invites set revoked_at=now() where used_at is null and role=\'giver\';')
+passed('invite codes are 8 characters without look-alike letters')
 child_code=invite('child')
-call('family_join',[child_code,'아이'],role='authenticated',user=users['child'],anonymous=True)
+typed=(child_code[:4]+' - '+child_code[4:]).lower()
+call('family_join',[typed,'아이'],role='authenticated',user=users['child'],anonymous=True)
 call('family_issue_invite',[family,'admin'],role='authenticated',user=users['child'],anonymous=True,fail='권한')
 passed('anonymous child invitation allowed, admin elevation denied')
+legacy='ab'*32
+sql("insert into family_invites(family_id,token_hash,role,created_by,expires_at) values("+lit(family)+",encode(sha256(convert_to("+lit(legacy)+",'UTF8')),'hex'),'giver',"+lit(users['dad'])+",now()+interval '1 hour');")
+call('family_join',['ABC2345','다른 사람'],role='authenticated',user=users['extra'],fail='초대 코드와 별명')
+call('family_join',['O0I1L2AB','다른 사람'],role='authenticated',user=users['extra'],fail='초대 코드와 별명')
+assert call('family_join',[legacy.upper(),'예전 코드'],role='authenticated',user=users['extra'])==family
+sql('delete from family_members where user_id='+lit(users['extra'])+';')
+passed('old 64-hex codes still join; malformed short codes rejected')
 assert call('game_save_get',['mazemath'],role='authenticated',user=users['child'],anonymous=True)==''
 save=json.dumps({'v':3,'seed':7,'xp':5})
 assert json.loads(call('game_save_put',['mazemath',0,save],role='authenticated',user=users['child'],anonymous=True))=={'revision':1}
