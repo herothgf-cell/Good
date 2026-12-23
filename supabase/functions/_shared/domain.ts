@@ -44,6 +44,7 @@ export type Action =
   | {type:'letters/read';ids:string[]}
   | {type:'stars/reverse';id:string;reason:string}
   | {type:'coupon/revoke';id:string;reason:string;usageVersion?:number}
+  | {type:'coupon/use-direct';id:string;minutes?:number;usageVersion?:number}
   | {type: 'stars/grant'; stars: number; reason: string}
   | {type: 'reward/grant'; rewardId: string; version: number; reason: string; quantity?: number; minutes?: number}
   | {type: 'praise/give'; stars: number; category: string; reason: string; praiseDate?: string}
@@ -666,6 +667,27 @@ export function applyAction(original: State, input: unknown, ctx: Context): Tran
       s.draws.push({id:ctx.newId(),cost:s.box.cost,couponId:coupon.id,rewardId:selected.reward.id,boxTitle:s.box.title,day:dayKey(ctx.now),createdAt:ctx.now,
         odds:pool.map(i=>({rewardId:i.reward.id,title:i.reward.title,probability:i.probability}))});
       result={message:'선물이 도착했어요!',coupon}; break;
+    }
+    // A guardian records a use the child never requested on screen. Its own action, so a late coupon/use can never land on an available coupon.
+    case 'coupon/use-direct': {
+      allow(ctx.actor,['admin']);
+      const c=s.inventory.find(c=>c.id===action.id);
+      if(!c)fail('NOT_FOUND','보상 쿠폰을 찾지 못했어요.');
+      const time=couponTime(c);
+      if(time)captureTime(c,time,action.usageVersion);
+      if(c.status!=='available')fail('INVALID_STATE','쿠폰 상태가 바뀌었어요. 새로 확인해 주세요.');
+      if(time) {
+        integer(action.minutes,1,time.remainingMinutes,'사용 시간은 남은 시간 이내인 양의 정수로 입력해 주세요.');
+        c.remainingMinutes=time.remainingMinutes-action.minutes;
+        c.usageHistory!.push({id:ctx.newId(),minutes:action.minutes,usedAt:ctx.now,actorId:ctx.actor.id,actorName:ctx.actor.name});
+        c.status=c.remainingMinutes===0?'used':'available';c.usedAt=c.remainingMinutes===0?ctx.now:undefined;
+        result={message:`${action.minutes}분 사용을 완료했어요! 남은 시간은 ${c.remainingMinutes}분이에요.`};
+      } else {
+        if(hasOwn(action,'minutes'))fail('INVALID_INPUT','시간을 나눠 쓰는 쿠폰이 아니에요.');
+        c.status='used';c.usedAt=ctx.now;result={message:'쿠폰을 사용 완료로 처리했어요!'};
+      }
+      c.note=undefined;
+      break;
     }
     case 'coupon/request': case 'coupon/cancel': case 'coupon/approve': case 'coupon/reject': case 'coupon/use': {
       const adminAction=['coupon/approve','coupon/reject','coupon/use'].includes(action.type);

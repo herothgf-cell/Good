@@ -25,11 +25,12 @@ export function grantTimeFields(reward:Reward):string{
   return `<div class="time-grant-fields"><label>한 장당 지급할 시간 (분)<input name="minutes" type="number" min="1" max="${duration}" step="1" value="${duration}" required></label>${minutePresets(duration)}<p class="minute-summary" data-minute-summary aria-live="polite">${duration}분 × 1장 · 총 ${duration}분 지급</p>${reward.stock!==null?'<p class="small subtle">짧게 나눠 지급해도 쿠폰 한 장당 재고 1개를 사용해요.</p>':''}</div>`;
 }
 
-export function timeRequestForm(coupon:Coupon):string{
+/** direct: the guardian records minutes already used, without a request from the child. */
+export function timeRequestForm(coupon:Coupon,direct=false):string{
   const time=couponTime(coupon);
   if(!time||time.remainingMinutes<1)return '';
   const selected=Math.min(10,time.remainingMinutes);
-  return `<form id="coupon-minutes-form" data-id="${escape(coupon.id)}"${couponVersionAttribute(coupon)} data-remaining-minutes="${time.remainingMinutes}"><div class="dialog-heading"><h2>얼마나 사용할까요?</h2><p>${escape(coupon.title)}</p></div><div class="time-request-balance">지금 남은 시간 <strong>${time.remainingMinutes}분</strong></div><label>사용할 시간 (분)<input name="minutes" type="number" min="1" max="${time.remainingMinutes}" step="1" value="${selected}" required autofocus></label>${minutePresets(time.remainingMinutes)}<p class="minute-summary" data-minute-summary aria-live="polite">${selected}분 사용 완료 후 ${time.remainingMinutes-selected}분이 남아요.</p><p class="small subtle">보호자가 승인하고 사용 완료를 눌렀을 때만 시간이 줄어요.</p><button class="button primary full" type="submit">이 시간으로 사용 요청</button></form>`;
+  return `<form id="coupon-minutes-form"${direct?' data-direct="true"':''} data-id="${escape(coupon.id)}"${couponVersionAttribute(coupon)} data-remaining-minutes="${time.remainingMinutes}"><div class="dialog-heading"><h2>${direct?'얼마나 사용했나요?':'얼마나 사용할까요?'}</h2><p>${escape(coupon.title)}</p></div><div class="time-request-balance">지금 남은 시간 <strong>${time.remainingMinutes}분</strong></div><label>${direct?'사용한 시간 (분)':'사용할 시간 (분)'}<input name="minutes" type="number" min="1" max="${time.remainingMinutes}" step="1" value="${selected}" required autofocus></label>${minutePresets(time.remainingMinutes)}<p class="minute-summary" data-minute-summary aria-live="polite">${selected}분 사용 완료 후 ${time.remainingMinutes-selected}분이 남아요.</p><p class="small subtle">${direct?'누르면 바로 시간이 줄고 사용 내역에 남아요. 되돌릴 수 없으니 시간을 확인해 주세요.':'보호자가 승인하고 사용 완료를 눌렀을 때만 시간이 줄어요.'}</p><button class="button primary full" type="submit">${direct?'이 시간만큼 사용 완료':'이 시간으로 사용 요청'}</button></form>`;
 }
 
 export function couponTimeDetails(coupon:Coupon):string{

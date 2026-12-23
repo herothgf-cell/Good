@@ -88,3 +88,10 @@ test('legacy terminal time coupons display no reusable balance or request contro
     assert.doesNotMatch(html,/data-action="coupon\/request"/);
   }
 });
+test('only a guardian sees direct use, only on available coupons, with the visible version',()=>{
+  const timed=coupon({durationMinutes:30,remainingMinutes:20,usageVersion:3});
+  assert.match(button(inventory([timed],admin),'use-coupon-direct'),/data-usage-version="3"/);
+  assert.match(inventory([coupon({durationMinutes:null,source:'shop'})],admin),/바로 사용 완료/);
+  assert.equal(button(inventory([timed],child),'use-coupon-direct'),'');
+  for(const status of ['requested','approved','used','revoked'])assert.equal(button(inventory([coupon({status})],admin),'use-coupon-direct'),'');
+});

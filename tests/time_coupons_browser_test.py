@@ -351,6 +351,34 @@ def main():
         assert coupon(tab, ordinary["id"])["status"] == "used"
         passed("ordinary coupon request, approval and completion continue without a minutes form")
 
+        # A guardian records a use the child never requested.
+        direct = page(partial_seed, width=390)
+        role(direct, "dad")
+        inventory(direct, "available")
+        no_overflow(direct, "guardian direct-use buttons")
+        direct.screenshot(path=str(OUT / "direct-use-list-390.png"), full_page=True)
+        action(direct, "use-coupon-direct").click()
+        expect(direct.locator("#coupon-minutes-form")).to_contain_text("사용한 시간")
+        direct.locator('#coupon-minutes-form [name="minutes"]').fill("5")
+        no_overflow(direct, "guardian direct-use form")
+        direct.screenshot(path=str(OUT / "direct-use-form-390.png"))
+        direct.locator('#coupon-minutes-form button[type="submit"]').click()
+        expect(direct.locator("#modal")).not_to_be_visible()
+        assert coupon(direct)["remainingMinutes"] == 15 and coupon(direct)["status"] == "available"
+        assert [item["minutes"] for item in coupon(direct)["usageHistory"]] == [10, 5]
+        plain = next(c for c in state(direct)["inventory"] if c["title"] == "놀이 선택권" and c["status"] == "available")
+        inventory(direct, "available")
+        action(direct, "use-coupon-direct", plain["id"]).click()
+        assert coupon(direct, plain["id"])["status"] == "available", "opening the dialog must not use the coupon"
+        direct.screenshot(path=str(OUT / "direct-use-confirm-390.png"))
+        confirm(direct)
+        assert coupon(direct, plain["id"])["status"] == "used"
+        role(direct, "child")
+        inventory(direct)
+        expect(direct.locator('[data-action="use-coupon-direct"]')).to_have_count(0)
+        direct.context.close()
+        passed("guardian marks timed minutes and an ordinary coupon used without a child request")
+
         # Reload is a fresh app instance over persisted JSON, not in-memory UI state.
         reloaded = page(partial_seed)
         assert coupon(reloaded)["remainingMinutes"] == 20

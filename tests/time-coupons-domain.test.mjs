@@ -103,3 +103,21 @@ test('ordinary coupons retain request approve use and revoke without timed versi
 test('legacy pending timed coupon can finish existing full request using captured zero version',()=>{
   let s=legacy('requested');s=lifecycle(s,'approve');assert.equal(s.inventory[0].requestedMinutes,30);assert.equal(s.inventory[0].usageVersion,1);s=lifecycle(s,'use');assert.equal(s.inventory[0].remainingMinutes,0);assert.equal(s.inventory[0].status,'used');assert.equal(s.inventory[0].usageHistory[0].minutes,30);
 });
+test('guardian direct use spends an available timed coupon without a request and stays guarded',()=>{
+  const s=grant(),id=s.inventory[0].id;const direct=(from,extra={},actor=admin)=>act(from,{type:'coupon/use-direct',id,usageVersion:from.inventory[0].usageVersion??0,...extra},actor);
+  for(const actor of [child,giver])assert.throws(()=>direct(s,{minutes:10},actor),code('FORBIDDEN'));
+  for(const minutes of [undefined,0,31,1.5,'10'])assert.throws(()=>direct(s,{minutes}),code('INVALID_INPUT'));
+  assert.throws(()=>direct(s,{minutes:10,usageVersion:7}),code('QUOTE_CHANGED'));
+  const part=direct(s,{minutes:10}),c=part.inventory[0];
+  assert.equal(c.status,'available');assert.equal(c.remainingMinutes,20);assert.equal(c.usageVersion,1);assert.equal(c.usageHistory[0].minutes,10);assert.equal(c.usageHistory[0].actorName,'아빠');assert.equal(part.balance,s.balance);
+  assert.throws(()=>direct(part,{minutes:10,usageVersion:0}),code('QUOTE_CHANGED'));
+  const done=direct(part,{minutes:20});assert.equal(done.inventory[0].status,'used');assert.equal(done.inventory[0].usedAt,now);assert.throws(()=>direct(done,{minutes:1}),code('INVALID_STATE'));
+  assert.throws(()=>direct(lifecycle(s,'request',{minutes:10}),{minutes:10}),code('INVALID_STATE'));
+});
+test('guardian direct use completes an ordinary coupon once and clears an old note',()=>{
+  const s=grant(state({durationMinutes:null})),id=s.inventory[0].id;s.inventory[0].note='이번 주말에 함께 사용해요.';
+  assert.throws(()=>act(s,{type:'coupon/use-direct',id},child),code('FORBIDDEN'));
+  assert.throws(()=>act(s,{type:'coupon/use-direct',id,minutes:5}),code('INVALID_INPUT'));
+  const done=act(s,{type:'coupon/use-direct',id});assert.equal(done.inventory[0].status,'used');assert.equal(done.inventory[0].usedAt,now);assert.equal(done.inventory[0].note,undefined);
+  assert.throws(()=>act(done,{type:'coupon/use-direct',id}),code('INVALID_STATE'));
+});
